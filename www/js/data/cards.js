@@ -107,7 +107,7 @@
     atk: [A('Martelada', 'Hammer Blow', 'INN', 50)],
     fl: ['Ela não forja armas. Forja vontades.', 'She does not forge weapons. She forges resolve.'] });
   cr('h3_16', { aff: 'ign', race: 'mon', hp: 130, ret: 3, reg: 'valc', rar: 'C', n: ['Grukk Cravejado', 'Grukk the Studded'], s: ['O Ogro das Correntes', 'The Chain Ogre'],
-    atk: [A('Pancada', 'Wallop', 'INN', 50), A('Fúria Cravejada', 'Studded Fury', 'IINN', 80, [{ t: 'perDmg', v: 10 }])],
+    atk: [A('Pancada', 'Wallop', 'INN', 50), A('Fúria Cravejada', 'Studded Fury', 'IINN', 70, [{ t: 'perDmg', pct: 40, max: 60 }])],
     fl: ['Quanto mais apanha, mais ri.', 'The more he is hit, the more he laughs.'] });
   cr('h3_05', { aff: 'ign', race: 'hero', hp: 100, ret: 2, reg: 'valc', rar: 'C', n: ['Morra Grilhão', 'Morra Shackle'], s: ['Gladiadora de Valcoroa', 'Gladiator of Valcrown'],
     ab: ab('Escudo de Arena', 'Arena Shield', 'dr', { v: 10 }),
@@ -615,7 +615,9 @@
     expose: (f, l) => l === 'en' ? `Until the end of your next turn, the opponent’s Active takes ${f.v} more damage from attacks.` : `Até o fim do seu próximo turno, o Ativo do oponente sofre ${f.v} a mais de dano de ataques.`,
     coinFail: (f, l) => l === 'en' ? 'Flip a coin. If Moon, this attack does nothing.' : 'Lance a moeda. Se der Lua, este ataque não faz nada.',
     perCharge: (f, l) => l === 'en' ? `Does ${f.v} more damage for each Charge attached to ${f.who === 'self' ? 'this creature' : 'the opponent’s Active'}.` : `Causa ${f.v} a mais para cada Carga ligada a ${f.who === 'self' ? 'esta criatura' : 'o Ativo do oponente'}.`,
-    perDmg: (f, l) => l === 'en' ? `Does ${f.v} more damage for each 10 damage on this creature.` : `Causa ${f.v} a mais para cada 10 de dano nesta criatura.`,
+    perDmg: (f, l) => f.pct != null
+      ? (l === 'en' ? `Does additional damage equal to ${f.pct}% of the damage on this creature${f.max ? ` (max +${f.max})` : ''}.` : `Causa dano adicional igual a ${f.pct}% do dano nesta criatura${f.max ? ` (máx. +${f.max})` : ''}.`)
+      : (l === 'en' ? `Does ${f.v} more damage for each 10 damage on this creature.` : `Causa ${f.v} a mais para cada 10 de dano nesta criatura.`),
     perBench: (f, l) => l === 'en' ? `Does ${f.v} more damage for each creature in ${f.who === 'self' ? 'your' : 'the opponent’s'} Reserve.` : `Causa ${f.v} a mais para cada criatura na ${f.who === 'self' ? 'sua Reserva' : 'Reserva do oponente'}.`,
     discardSelf: (f, l) => l === 'en' ? `Discard ${f.n} ${f.aff ? aN(f.aff, l) + ' ' : ''}${plC(f.n, l)} from this creature.` : `Descarte ${f.n} ${plC(f.n, l)}${f.aff ? ' ' + aN(f.aff, l, f.n > 1) : ''} desta criatura.`,
     stripOpp: (f, l) => (f.coin ? coinPre(l) : '') + (l === 'en' ? 'discard 1 Charge from the opponent’s Active.' : 'descarte 1 Carga do Ativo do oponente.'),
@@ -699,7 +701,7 @@
     drawTo: (f, l) => l === 'en' ? `Draw cards until you have ${f.n} cards in your hand.` : `Compre cartas até ter ${f.n} cartas na mão.`,
     moveCharge: (f, l) => l === 'en' ? 'Move 1 Charge from 1 of your creatures to another of your creatures.' : 'Mova 1 Carga de uma de suas criaturas para outra criatura sua.',
     tutor: (f, l) => l === 'en' ? 'Play only if you have at least 2 other cards in hand. Discard 2 cards from your hand. Then, search your deck for any 1 card and put it into your hand. Shuffle your deck.' : 'Só pode ser jogada se você tiver pelo menos 2 outras cartas na mão. Descarte 2 cartas da sua mão. Depois, procure no seu deck qualquer carta e coloque-a na mão. Embaralhe o deck.',
-    discardGod: (f, l) => l === 'en' ? 'Discard the God in the Dominion.' : 'Descarte o Deus que está no Domínio.',
+    discardGod: (f, l) => l === 'en' ? 'Discard the opponent’s God.' : 'Descarte o Deus do oponente.',
     // contínuos
     atkUp: (f, l) => l === 'en' ? `Attacks of your creatures do ${f.v} more damage to the opponent’s Active.` : `Os ataques das suas criaturas causam ${f.v} a mais ao Ativo do oponente.`,
     affAtkUp: (f, l) => l === 'en' ? `Attacks of your ${aN(f.aff, l, true)} creatures do ${f.v} more damage to the opponent’s Active.` : `Os ataques das suas criaturas ${aN(f.aff, l, true)} causam ${f.v} a mais ao Ativo do oponente.`,
@@ -780,13 +782,13 @@
   };
 
   const GODT = {
-    kragmor: (l) => l === 'en' ? 'Attacks of Ember creatures (of both players) do 10 more damage to the opposing Active.' : 'Os ataques de criaturas Ígneas (de ambos os jogadores) causam 10 a mais ao Ativo adversário.',
-    aurelia: (l) => l === 'en' ? 'Between Turns, heal 10 damage from each Sacred creature in play (both players).' : 'No Entre Turnos, cure 10 de dano de cada criatura Sagrada em jogo (de ambos os jogadores).',
-    morvath: (l) => l === 'en' ? 'Whenever an attack of an Occult creature (of either player) does damage, heal 20 damage from the attacking creature.' : 'Sempre que o ataque de uma criatura Oculta (de qualquer jogador) causar dano, cure 20 de dano da criatura atacante.',
-    sylvarok: (l) => l === 'en' ? 'Primal creatures (of both players) take 20 less damage from attacks.' : 'Criaturas Primais (de ambos os jogadores) sofrem 20 a menos de dano de ataques.',
-    nyxara: (l) => l === 'en' ? 'Once during each player’s turn, that player may attach 1 extra Storm Charge from their hand to 1 of their Storm creatures.' : 'Uma vez durante o turno de cada jogador, ele pode ligar 1 Carga Energética extra da mão a 1 de suas criaturas Energéticas.'
+    kragmor: (l) => l === 'en' ? 'Attacks of your Ember creatures do 10 more damage to the opposing Active.' : 'Os ataques das suas criaturas Ígneas causam 10 a mais ao Ativo adversário.',
+    aurelia: (l) => l === 'en' ? 'Between Turns, heal 10 damage from each of your Sacred creatures in play.' : 'No Entre Turnos, cure 10 de dano de cada criatura Sagrada sua em jogo.',
+    morvath: (l) => l === 'en' ? 'Whenever an attack of your Occult creature does damage, heal 20 damage from the attacking creature.' : 'Sempre que o ataque de uma criatura Oculta sua causar dano, cure 20 de dano da criatura atacante.',
+    sylvarok: (l) => l === 'en' ? 'Your Primal creatures take 20 less damage from attacks.' : 'Suas criaturas Primais sofrem 20 a menos de dano de ataques.',
+    nyxara: (l) => l === 'en' ? 'Once during your turn, you may attach 1 extra Storm Charge from your hand to 1 of your Storm creatures.' : 'Uma vez durante o seu turno, você pode ligar 1 Carga Energética extra da mão a 1 de suas criaturas Energéticas.'
   };
-  G.godText = (card, lang) => GODT[card.god](lang) + (lang === 'en' ? ' Only one God reigns in the Dominion: a new God replaces the old one.' : ' Apenas um Deus reina no Domínio: um novo Deus substitui o anterior.');
+  G.godText = (card, lang) => GODT[card.god](lang) + (lang === 'en' ? ' Each player may have their own God in play: playing a new God replaces your previous one.' : ' Cada jogador pode ter seu próprio Deus em jogo: jogar um novo Deus substitui o seu anterior.');
 
   const ACT = {
     swapDraw: (l) => l === 'en' ? 'Switch your Active with 1 of your Reserve creatures. Then, draw 2 cards.' : 'Troque o seu Ativo por 1 criatura da sua Reserva. Depois, compre 2 cartas.',
@@ -842,7 +844,7 @@
           if (f.t === 'coins') d += f.n * f.v * 0.5; if (f.t === 'coinPlus') d += f.v * 0.5; if (f.t === 'vsCond' || f.t === 'vsDamaged') d += f.v * 0.4;
           if (f.t === 'cond') d += f.coin ? 6 : 12; if (f.t === 'benchHit') d += f.all ? f.v * 1.5 : f.v * 0.8; if (f.t === 'healSelf' || f.t === 'healTeam') d += f.v * 0.5;
           if (f.t === 'recoil') d -= f.v * 0.5; if (f.t === 'exhaust') d -= 25; if (f.t === 'discardSelf') d -= f.n * 12; if (f.t === 'tag') d += f.v * 0.6;
-          if (f.t === 'perBench') d += f.v * 1.8; if (f.t === 'perCharge') d += f.v * 3; if (f.t === 'perDmg') d += f.v * 3; if (f.t === 'seal') d += 6;
+          if (f.t === 'perBench') d += f.v * 1.8; if (f.t === 'perCharge') d += f.v * 3; if (f.t === 'perDmg') d += f.pct != null ? Math.min(f.max || 60, f.pct * 0.6) : f.v * 3; if (f.t === 'seal') d += 6;
           if (f.t === 'switchSelf' || f.t === 'forceSwitch') d += 8; if (f.t === 'weaken' || f.t === 'expose') d += f.v * 0.6; if (f.t === 'guard') d += f.v * 0.4; if (f.t === 'handDisrupt') d += 8; if (f.t === 'stripOpp') d += 10; if (f.t === 'steal') d += 16;
         });
         if (a.snipe) d += 10;

@@ -6,8 +6,18 @@
     G.lang = d.lang || ((navigator.language || '').toLowerCase().startsWith('pt') ? 'pt' : 'en');
     document.documentElement.lang = G.lang === 'pt' ? 'pt-BR' : 'en';
     G.fx.init(); G.audio.vol.music = d.settings.music; G.audio.vol.sfx = d.settings.sfx;
-    const unlock = () => { G.audio.unlock(); G.audio.setVol(d.settings.music, d.settings.sfx); G.audio.mood = null; G.audio.music(G.App.cur === 'duel' ? (G.audio.arenaMood || 'duel') : 'menu'); window.removeEventListener('pointerdown', unlock); };
+    const unlock = () => {
+      G.audio.unlock(); G.audio.setVol(d.settings.music, d.settings.sfx); G.audio.mood = null;
+      G.audio.music(G.App.cur === 'duel' ? (G.audio.arenaMood || 'duel') : 'menu');
+      if (d.settings.fullscreen && G.fullscreen && G.fullscreen.supported() && !G.fullscreen.is()) G.fullscreen.set(true);
+      window.removeEventListener('pointerdown', unlock);
+    };
     window.addEventListener('pointerdown', unlock);
+    if (G.fullscreen && G.fullscreen.supported()) {
+      G.fullscreen.syncStartup(!!d.settings.fullscreen);
+      if (d.settings.fullscreen && window.orvalonDesktop) G.fullscreen.set(true);
+      window.addEventListener('keydown', (e) => { if (e.key === 'F11' && !window.orvalonDesktop) { e.preventDefault(); G.fullscreen.toggle(); } });
+    }
     try {
       const Cap = window.Capacitor;
       if (Cap && Cap.Plugins && Cap.Plugins.App) Cap.Plugins.App.addListener('backButton', () => {

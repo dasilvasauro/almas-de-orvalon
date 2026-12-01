@@ -23,7 +23,9 @@
     trophy: sv('M7 4h10v5a5 5 0 01-10 0zM5 5H3a3 3 0 003 4M19 5h2a3 3 0 01-3 4M12 14v4M8 21h8', 1),
     pause: sv('M7 5h3v14H7zM14 5h3v14h-3z'), resume: sv('M7 4l13 8-13 8z'), log: sv('M5 6h14M5 12h14M5 18h9', 1), flag: sv('M5 21V4h11l-2 4 2 4H5', 1), eye: sv('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', 1),
     sun: '<svg viewBox="0 0 24 24" width="1em" height="1em"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4 4l3 3M17 17l3 3M4 20l3-3M17 7l3-3" stroke="currentColor" stroke-width="2"/></svg>',
-    moon: '<svg viewBox="0 0 24 24" width="1em" height="1em"><path d="M20 15A8 8 0 019 4a8 8 0 1011 11z" fill="currentColor"/></svg>'
+    moon: '<svg viewBox="0 0 24 24" width="1em" height="1em"><path d="M20 15A8 8 0 019 4a8 8 0 1011 11z" fill="currentColor"/></svg>',
+    fs: sv('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 1),
+    fsExit: sv('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 1)
   };
   G.orb = (aff) => el('span.orb.' + aff, { html: I[aff], title: G.L(G.AFF[aff]) });
   G.costEl = (cost) => el('span.cost', cost.map((a) => G.orb(a)));

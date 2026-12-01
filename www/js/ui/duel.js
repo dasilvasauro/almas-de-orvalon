@@ -45,8 +45,8 @@
       this.root = el('div.duel', el('div.arena.arena-' + arena.id));
       const z = this.z = {};
       z.bar1 = el('div.pbar'); z.bench1 = el('div.bench', { dataset: { drop: 'bench1' } }); z.row1 = el('div.arow');
-      z.dom = el('div.dom'); z.tools = el('div.tools'); z.info = el('div.info'); z.btns = el('div.btns');
-      z.mid = el('div.mid' + (this.cfg.spectate ? '.spec' : ''), el('div.midL', z.dom, z.tools), z.info, z.btns);
+      z.tools = el('div.tools'); z.info = el('div.info'); z.btns = el('div.btns');
+      z.mid = el('div.mid' + (this.cfg.spectate ? '.spec' : ''), el('div.midL', z.tools), z.info, z.btns);
       addEventListener('resize', () => this.fanHand());
       z.row0 = el('div.arow'); z.bench0 = el('div.bench', { dataset: { drop: 'bench0' } }); z.bar0 = el('div.pbar'); z.hand = el('div.hand');
       this.board = el('div.board', z.bar1, z.bench1, z.row1, z.mid, z.row0, z.bench0, z.bar0, z.hand);
@@ -55,7 +55,7 @@
       this.root.append(this.board, this.side);
       this.root.addEventListener('click', (e) => {
         const tk = e.target.closest('.tok[data-u]'); if (tk) { this.onTok(tk.dataset.u); return; }
-        const ct = e.target.closest('.cont[data-u],.dom .card'); if (ct) { const u = ct.dataset.u || (this.g.domain && this.g.domain.uid); if (u) G.ui.zoom(this.g.inst[u].id); return; }
+        const ct = e.target.closest('.cont[data-u],.pdom .card[data-u]'); if (ct) { const u = ct.dataset.u; if (u && this.g.inst[u]) G.ui.zoom(this.g.inst[u].id); return; }
         const pl = e.target.closest('[data-pile]'); if (pl && pl.dataset.pile.startsWith('discard')) this.showDiscard(+pl.dataset.pile.slice(-1));
       });
       this.root.addEventListener('mouseover', (e) => { const n = e.target.closest('[data-u]'); if (n && this.g.inst[n.dataset.u] && (n.classList.contains('tok') || !n.classList.contains('cback'))) this.preview(this.g.inst[n.dataset.u].id); });
@@ -80,6 +80,7 @@
       if (!this.prevId) { const a = this.g.P[this.handP()].active; if (a) this.preview(this.g.inst[a].id); }
     }
     pileEl(p, k) { return this.root.querySelector(`[data-pile="${k}${p}"]`); }
+    godEl(p) { return this.root.querySelector(`.pdom[data-god="${p}"]`); }
     rectOf(n) { return n ? n.getBoundingClientRect() : null; }
     destRect(u) {
       const g = this.g; const I = g.inst[u]; if (!I) return null; const pl = g.P[I.owner];
@@ -87,7 +88,7 @@
       if (pl.deck.includes(u)) return this.rectOf(this.pileEl(I.owner, 'deck'));
       if (pl.prizes.includes(u)) return this.rectOf(this.pileEl(I.owner, 'prize'));
       for (const x of g.allInPlay()) { const J = g.inst[x]; if ((J.att || []).includes(u) || J.relic === u || (J.under || []).includes(u)) return this.rectOf(this.tokEl(x)); }
-      if (this.g.domain && this.g.domain.uid === u) return this.rectOf(this.z.dom);
+      if (pl.god === u) return this.rectOf(this.godEl(I.owner));
       return null;
     }
     flip(before) {
@@ -214,11 +215,13 @@
     renderRow(p) {
       const g = this.g; const pl = g.P[p]; const z = this.z['row' + p];
       const conts = el('div.side', pl.conts.map((x) => el('div.cont', { dataset: { u: x.uid } }, G.ui.card(g.inst[x.uid].id, { mini: true, noW: true }), el('b', String(Math.max(1, Math.ceil((x.exp - g.turn + 1) / 2)))))));
-      G.fill(z, conts, pl.active ? this.token(pl.active, true) : el('div.aslot', el('small.muted', t('d.active'))), el('div.side'));
+      const godCard = pl.god ? (() => { const c = G.ui.card(g.inst[pl.god].id, { mini: true, noW: true }); c.dataset.u = pl.god; return c; })() : t('d.dominion');
+      const godAff = pl.god ? G.AFF[g.c(pl.god).aff] : null;
+      const dom = el('div.dom.pdom' + (pl.god ? '.hasgod' : ''), { dataset: { god: p }, style: godAff ? { '--gc': godAff.color, '--gg': godAff.glow } : null }, godCard);
+      G.fill(z, conts, pl.active ? this.token(pl.active, true) : el('div.aslot', el('small.muted', t('d.active'))), el('div.side.godside', dom));
     }
     renderMid() {
       const g = this.g; const z = this.z;
-      G.fill(z.dom, g.domain ? (() => { const c = G.ui.card(g.inst[g.domain.uid].id, { mini: true, noW: true }); c.dataset.u = g.domain.uid; return c; })() : t('d.dominion'));
       const pl = g.P[g.cur]; const f = pl.flags || {};
       const chip = (on, k) => el('span', { style: { color: on ? 'var(--bone2)' : 'var(--soul)', marginRight: '.4em' } }, (on ? '✓ ' : '○ ') + t(k));
       G.fill(z.info, el('b', g.turn ? t('d.turnN', { n: g.turn }) : t('d.setup')), g.turn ? el('span', g.P[g.cur].name) : null, (this.canAct() || (this.humans[g.cur] && !this.cfg.spectate)) && g.turn ? el('div', chip(f.attached, 'd.fCharge'), chip(f.action, 'd.fAction'), chip(f.retreated, 'd.fRetreat')) : null);
@@ -273,13 +276,18 @@
       const r = card.getBoundingClientRect(); const clone = card.cloneNode(true); clone.classList.add('dragging'); clone.style.width = r.width + 'px'; clone.style.height = r.height + 'px';
       clone.style.left = ev.clientX + 'px'; clone.style.top = ev.clientY + 'px'; this.root.appendChild(clone); card.style.opacity = 0.3;
       const acts = this.actsFor(u);
-      acts.forEach((a) => { if (a.target) { const n = this.tokEl(a.target); if (n) n.classList.add('pick'); } if (a.type === 'bench') this.z['bench' + this.g.cur].classList.add('drop'); if (['effect', 'action', 'god'].includes(a.type)) this.z.mid.classList.add('zoneglow'); });
+      acts.forEach((a) => {
+        if (a.target) { const n = this.tokEl(a.target); if (n) n.classList.add('pick'); }
+        if (a.type === 'bench') this.z['bench' + this.g.cur].classList.add('drop');
+        if (['effect', 'action'].includes(a.type)) this.z.mid.classList.add('zoneglow');
+        if (a.type === 'god') { const gd = this.godEl(this.g.cur); if (gd) gd.classList.add('zoneglow'); this.z.mid.classList.add('zoneglow'); }
+      });
       G.audio.play('card');
       return { el: clone, acts, card };
     }
     endDrag(u, ev, drag) {
       drag.el.remove(); drag.card.style.opacity = '';
-      G.$$('.pick', this.root).forEach((n) => n.classList.remove('pick')); G.$$('.drop', this.root).forEach((n) => n.classList.remove('drop')); this.z.mid.classList.remove('zoneglow');
+      G.$$('.pick', this.root).forEach((n) => n.classList.remove('pick')); G.$$('.drop', this.root).forEach((n) => n.classList.remove('drop')); G.$$('.zoneglow', this.root).forEach((n) => n.classList.remove('zoneglow'));
       const hit = document.elementFromPoint(ev.clientX, ev.clientY); if (!hit) return;
       const tk = hit.closest('.tok[data-u]'); const bench = hit.closest('[data-drop]'); const handR = this.z.hand.getBoundingClientRect();
       let a = null;
@@ -364,6 +372,7 @@
     menu() {
       let m; const g = this.g;
       m = G.ui.modal(el('div.col', el('button.btn', { onclick: () => { m.close(); G.ui.modal(el('div.prose', G.TUT_QUICK ? G.L(G.TUT_QUICK).map((s) => el('p', { html: s })) : null), { title: t('d.quick') }); } }, t('d.quick')),
+        G.fullscreen && G.fullscreen.supported() ? el('button.btn', { onclick: () => { m.close(); G.fullscreen.toggle(); } }, t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter')) : null,
         el('button.btn', { onclick: () => { this.mentorOn = !this.mentorOn; m.close(); if (!this.mentorOn && this.mentorEl) { this.mentorEl.remove(); this.mentorEl = null; } this.refreshMentor(); } }, this.mentorOn ? t('d.mentorOff') : t('d.mentorOn')),
         el('button.btn.primary', { onclick: async () => { m.close(); if (await G.ui.confirm(t('d.concedeQ'), t('d.concede'))) g.concede(this.hotseat ? g.cur : 0); } }, t('d.concede'))), { title: t('d.menu'), narrow: true });
     }
@@ -539,6 +548,60 @@
       const s = el('div.slash', { style: { left: (x - rr.left) + 'px', top: (y - rr.top) + 'px' }, html: `<svg viewBox="0 0 100 100" width="180" height="180"><path d="M8 88 L92 12" stroke="${color}" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M18 94 L96 26" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>` });
       this.root.appendChild(s); setTimeout(() => s.remove(), this.dur(450));
     }
+    async godWave(p, u, opts) {
+      opts = opts || {};
+      const g = this.g; const pl = g.P[p];
+      const godCard = u && g.inst[u] ? g.c(u) : (pl.god ? g.c(pl.god) : null);
+      const aff = godCard && G.AFF[godCard.aff] ? G.AFF[godCard.aff] : { color: '#e8c25a', glow: '#fff1b0' };
+      const dz = this.godEl(p);
+      if (dz) {
+        dz.style.setProperty('--gc', aff.color); dz.style.setProperty('--gg', aff.glow);
+        dz.classList.remove('god-pulse'); void dz.offsetWidth; dz.classList.add('god-pulse');
+        const [gx, gy] = this.center(dz);
+        G.fx.ring(gx, gy, [aff.glow, aff.color]);
+        G.fx.burst(gx, gy, { n: 16, color: [aff.glow, aff.color, '#fff'], spd: 2.2, grav: -0.02, size: 2.2, life: 32 });
+      }
+      // Onda luminosa percorrendo todo o lado / deck daquele jogador
+      const zones = [this.z['row' + p], this.z['bench' + p], this.z['bar' + p]];
+      if (this.handP() === p && this.z.hand) zones.push(this.z.hand);
+      const rects = zones.map((z) => z && z.getBoundingClientRect()).filter((r) => r && r.width > 0 && r.height > 0);
+      if (rects.length) {
+        const rr = this.root.getBoundingClientRect();
+        const left = Math.min(...rects.map((r) => r.left)) - rr.left;
+        const right = Math.max(...rects.map((r) => r.right)) - rr.left;
+        const top = Math.min(...rects.map((r) => r.top)) - rr.top;
+        const bottom = Math.max(...rects.map((r) => r.bottom)) - rr.top;
+        const wave = el('div.godwave' + (p === 1 ? '.top' : '.bot'), {
+          style: {
+            left: left + 'px', top: top + 'px', width: (right - left) + 'px', height: (bottom - top) + 'px',
+            '--gc': aff.color, '--gg': aff.glow, animationDuration: this.dur(opts.passive ? 650 : 780) + 'ms'
+          }
+        });
+        this.root.appendChild(wave);
+        setTimeout(() => wave.remove(), this.dur(opts.passive ? 700 : 840));
+      }
+      // Pulso em cascata por todas as cartas do jogador (Ativo -> Reserva -> Deck -> Mão)
+      const nodes = [];
+      if (pl.active) { const n = this.tokEl(pl.active); if (n) nodes.push(n); }
+      pl.bench.forEach((x) => { const n = this.tokEl(x); if (n) nodes.push(n); });
+      const dk = this.pileEl(p, 'deck'); if (dk) nodes.push(dk);
+      if (this.handP() === p && this.z.hand) Array.from(this.z.hand.children).forEach((c) => nodes.push(c));
+      const stepMs = this.dur(opts.passive ? 45 : 55);
+      nodes.forEach((n, idx) => {
+        setTimeout(() => {
+          if (!n.isConnected) return;
+          n.style.setProperty('--gc', aff.color); n.style.setProperty('--gg', aff.glow);
+          n.classList.remove('god-pulse'); void n.offsetWidth; n.classList.add('god-pulse');
+          if (!opts.passive || idx < 6) {
+            const [cx, cy] = this.center(n);
+            G.fx.burst(cx, cy, { n: opts.passive ? 5 : 9, color: [aff.glow, aff.color, '#fff'], spd: 1.4, grav: -0.04, size: 1.9, life: 26 });
+          }
+          setTimeout(() => n.classList.remove('god-pulse'), this.dur(650));
+        }, idx * stepMs);
+      });
+      if (!opts.passive) G.audio.play('charge');
+      return this.wait(opts.passive ? 220 : 380);
+    }
     async ev(type, d) {
       await this.gate(); const g = this.g;
       switch (type) {
@@ -551,7 +614,8 @@
         case 'attach': { G.audio.play('charge'); const col = G.AFF[g.c(d.u).aff].glow; const src = d.from ? this.tokEl(d.from) : null; const sc = src ? this.center(src) : null; this.render(); await this.wait(d.steal ? 120 : 300); const n = this.tokEl(d.target); if (n) { const [x, y] = this.center(n); if (sc) await this.orbFly(sc[0], sc[1], x, y, [col, '#fff'], this.dur(420)); G.fx.ring(x, y, [col]); G.fx.burst(x, y, { n: 14, color: [col, '#fff'], spd: 1.8, grav: -0.04, size: 2, life: 30 }); if (d.steal) { this.floatAt(n, t('d.stolen'), 'txt'); await this.wait(420); } } return; }
         case 'relic': { G.audio.play('place'); this.render(); await this.wait(300); const n = this.tokEl(d.target || d.u); if (n) { const [x, y] = this.center(n); G.fx.ring(x, y, ['#ffe08a']); this.mcircle(n, '#e7c873'); } return this.wait(200); }
         case 'ascend': { G.audio.play('rare'); this.render(); await this.wait(380); const n = this.tokEl(d.u); if (n) { const [x, y] = this.center(n); this.beam(x, y, G.AFF[g.c(d.u).aff].glow); G.fx.soul(x, y, [G.AFF[g.c(d.u).aff].glow, '#fff']); } return this.wait(350); }
-        case 'god': { G.audio.play('choir', [57, 64, 69]); await this.showcase(d.u, 1000); this.render(); const dz = this.z.dom; if (dz) { const [x, y] = this.center(dz); this.beam(x, y, '#ffe08a'); } return this.wait(400); }
+        case 'god': { G.audio.play('choir', [57, 64, 69]); await this.showcase(d.u, 900); this.render(); const dz = this.godEl(d.p); if (dz) { const [x, y] = this.center(dz); this.beam(x, y, G.AFF[g.c(d.u).aff].glow || '#ffe08a'); } await this.godWave(d.p, d.u); return; }
+        case 'godPassive': return this.godWave(d.p, d.u, { passive: !!d.passive });
         case 'reveal': { const kk = g.c(d.u).kind; if (kk === 'effect' || kk === 'action' || kk === 'god') this.mcircleXY(innerWidth / 2, innerHeight * 0.45, kk === 'action' ? '#7fa8ff' : kk === 'god' ? '#ffe08a' : '#6fe3d6'); return this.showcase(d.u, d.marker ? 900 : (this.humans[d.p] && !this.cfg.spectate ? 550 : 1000)); }
         case 'ability': { const n = this.tokEl(d.u); G.audio.play('charge'); this.mcircle(n, '#c98bff'); this.floatAt(n, t('gift') + ': ' + G.L(d.a.name), 'txt'); return this.wait(550); }
         case 'attackStart': { const n = this.tokEl(d.u); if (n) n.classList.add('acting'); G.audio.play('whoosh'); this.floatAt(n, G.L(g.c(d.u).attacks[d.i].name), 'txt', -40); await this.wait(480); if (n) n.classList.remove('acting'); return; }

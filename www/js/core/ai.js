@@ -18,41 +18,86 @@
     g.c(u).attacks.forEach((a, i) => { if (!GM().canPay(g.attachedAffs(u), g.attackCost(u, a))) return; best = Math.max(best, g.previewAttack(u, i, def).dmg); });
     return best;
   };
-  H.threat = (g, p) => {
-    const oa = g.P[1 - p].active, me = g.P[p].active; if (!oa || !me) return 0; let best = 0;
+  H.threat = (g, p) => H.oppThreatOn(g, p, g.P[p].active);
+  H.oppThreatOn = (g, p, me) => {
+    const oa = g.P[1 - p].active; if (!oa || !me) return 0; let best = 0;
     g.c(oa).attacks.forEach((a, i) => { if (GM().missing(g.attachedAffs(oa), g.attackCost(oa, a)) > 1) return; best = Math.max(best, g.previewAttack(oa, i, me).dmg); });
+    return best;
+  };
+  H.dmgWith = (g, u, extraAffs, def) => {
+    const p = g.I(u).owner; def = def || g.P[1 - p].active; if (!def) return 0;
+    const affs = g.attachedAffs(u).concat(extraAffs || []); let best = 0;
+    g.c(u).attacks.forEach((a, i) => { if (!GM().canPay(affs, g.attackCost(u, a))) return; best = Math.max(best, g.previewAttack(u, i, def).dmg); });
+    return best;
+  };
+  H.canKO = (g, u, def, extraAffs) => {
+    if (!u || !def) return false;
+    return H.dmgWith(g, u, extraAffs, def) >= g.hpLeft(def);
+  };
+  H.winningKO = (g, p, target) => {
+    if (!target) return false;
+    return H.prizesFor(g, target) >= g.P[p].prizes.length || g.inPlay(1 - p).length <= 1;
+  };
+  H.weakMod = (g, att, def) => {
+    if (!att || !def) return 0;
+    const ac = g.c(att), dc = g.c(def);
+    if (G.WEAK[dc.aff] === ac.aff) return 30;
+    if (dc.res && dc.res === ac.aff) return -20;
+    return 0;
+  };
+  H.bestMovePlan = (g, p) => {
+    const pl = g.P[p]; const mine = g.inPlay(p); const oa = g.P[1 - p].active;
+    let best = null;
+    for (const to of mine) {
+      const nb = H.need(g, to); if (nb === 0) continue;
+      for (const from of mine) {
+        if (from === to) continue;
+        const att = g.I(from).att || []; if (!att.length) continue;
+        const fromReadyBefore = H.readyAttacks(g, from).length > 0;
+        for (const ch of att) {
+          const aff = g.c(ch).aff;
+          const na = H.need(g, to, [aff]);
+          if (na >= nb) continue;
+          let s = (na === 0 ? 50 : 18) + (to === pl.active ? 25 : 0);
+          if (to === pl.active && na === 0 && oa && H.canKO(g, to, oa, [aff])) s += H.winningKO(g, p, oa) ? 180 : 70;
+          if (from === pl.active && fromReadyBefore) s -= 45;
+          if (s > 0 && (!best || s > best.s)) best = { from, ch, to, s };
+        }
+      }
+    }
     return best;
   };
   H.canStrike = (g, p) => { const a = g.P[p].active; return !!a && g.c(a).attacks.some((_, i) => { const b = g.attackBlocked(p, i); return b === null || b === 'cost'; }) && !(p === g.first && g.turn === 1); };
 
-  H.attackScore = (g, p, i) => {
+  H.attackScore = (g, p, i, smartOverkill) => {
     const a = g.P[p].active; const atk = g.c(a).attacks[i]; const op = g.P[1 - p];
     let best = { s: -1, target: op.active, dmg: 0, ko: false };
     const targets = atk.snipe ? g.inPlay(1 - p) : [op.active];
     for (const t of targets) {
       const dmg = t === op.active ? g.previewAttack(a, i, t).dmg : (g.benchProtected(1 - p) ? 0 : g.baseDamage(a, t, atk, {}));
-      const left = g.hpLeft(t); let s = dmg;
-      if (dmg >= left) s += 110 * H.prizesFor(g, t) + 20; else s += Math.min(dmg, left) * 0.2;
+      const left = g.hpLeft(t);
+      let s = smartOverkill ? Math.min(dmg, left) : dmg;
+      if (dmg >= left) s += 110 * H.prizesFor(g, t) + 20 + (H.winningKO(g, p, t) ? 350 : 0); else s += Math.min(dmg, left) * 0.2;
       if (s > best.s) best = { s, target: t, dmg, ko: dmg >= left };
     }
     let s = best.s;
     atk.fx.forEach((f) => {
       switch (f.t) {
-        case 'cond': if (op.active && !g.hasCond(op.active, f.c) && !g.condImmune(op.active, f.c)) s += (f.coin ? 8 : 16) * (f.c === 'stun' || f.c === 'trance' ? 1.4 : 1); break;
-        case 'recoil': s -= f.v * 0.6; if (g.hpLeft(a) <= f.v) s -= 60 * H.prizesFor(g, a); break;
+        case 'cond': if (op.active && !best.ko && !g.hasCond(op.active, f.c) && !g.condImmune(op.active, f.c)) s += (f.coin ? 8 : 16) * (f.c === 'stun' || f.c === 'trance' ? 1.4 : 1); break;
+        case 'recoil': s -= f.v * (smartOverkill ? 0.9 : 0.6); if (g.hpLeft(a) <= f.v) s -= 60 * H.prizesFor(g, a); break;
         case 'healSelf': s += Math.min(g.I(a).dmg || 0, f.v) * 0.7; break;
         case 'healTeam': s += G.sum(g.inPlay(p), (x) => Math.min(g.I(x).dmg || 0, f.v)) * 0.6; break;
         case 'benchHit': if (op.bench.length && !g.benchProtected(1 - p)) {
           if (f.all) op.bench.forEach((x) => { s += f.v * 0.8; if (g.hpLeft(x) <= f.v) s += 80 * H.prizesFor(g, x); });
           else s += op.bench.some((x) => g.hpLeft(x) <= f.v) ? 90 : f.v * 0.8;
         } break;
-        case 'discardSelf': s -= 12 * f.n; break;
-        case 'stripOpp': s += op.active && (g.I(op.active).att || []).length ? (f.coin ? 10 : 20) : 0; break;
+        case 'discardSelf': s -= (smartOverkill ? 22 : 12) * f.n; break;
+        case 'stripOpp': s += !best.ko && op.active && (g.I(op.active).att || []).length ? (f.coin ? 10 : 20) : 0; break;
         case 'steal': s += op.active && (g.I(op.active).att || []).length ? (f.coin ? 14 : 26) : 0; break;
         case 'draw': s += 8 * f.n; break;
-        case 'seal': s += 4; break;
+        case 'seal': s += best.ko ? 0 : 4; break;
         case 'guard': s += 8; break;
-        case 'exhaust': s -= best.ko ? 5 : 25; break;
+        case 'exhaust': s -= smartOverkill ? (best.ko ? 18 : 30) : (best.ko ? 5 : 25); break;
         case 'handDisrupt': s += op.hand.length ? 8 : 0; break;
         case 'switchSelf': s += 4; break;
         case 'forceSwitch': s += best.ko ? 0 : 10; break;
@@ -62,9 +107,9 @@
     });
     return { i, s, target: best.target, dmg: best.dmg, ko: best.ko };
   };
-  H.bestAttack = (g, p) => {
+  H.bestAttack = (g, p, smartOverkill) => {
     const a = g.P[p].active; if (!a) return null; let best = null;
-    g.c(a).attacks.forEach((_, i) => { if (!g.canAttack(p, i)) return; const r = H.attackScore(g, p, i); if (!best || r.s > best.s) best = r; });
+    g.c(a).attacks.forEach((_, i) => { if (!g.canAttack(p, i)) return; const r = H.attackScore(g, p, i, smartOverkill); if (!best || r.s > best.s) best = r; });
     return best && best.s > 0 ? best : null;
   };
   H.koTargetOnBench = (g, p) => {
@@ -84,20 +129,22 @@
     async pause(g, f) { if (g.view && g.view.aiWait) await g.view.aiWait(f || 1); }
     async main(g, p) {
       const noise = 1 - this.skill; let fails = 0;
+      const pickNoise = this.skill >= 0.85 ? 0 : (this.skill >= 0.65 ? noise * 0.22 : noise * 0.55);
+      const stopNoise = this.skill >= 0.7 ? 0 : noise * 0.16;
       for (let k = 0; k < 45; k++) {
         if (g.over || g.turnEnded || g.cur !== p) return;
         const scored = g.legalActions(p).map((a) => ({ a, s: this.score(g, p, a) })).filter((x) => x.s > 0).sort((x, y) => y.s - x.s);
         if (!scored.length) break;
         let pick = scored[0];
-        if (scored.length > 1 && this.rng() < noise * 0.55) pick = scored[1 + this.rng.int(Math.min(2, scored.length - 1))];
-        if (k > 1 && this.rng() < noise * 0.16) break;
+        if (scored.length > 1 && pickNoise > 0 && this.rng() < pickNoise) pick = scored[1 + this.rng.int(Math.min(2, scored.length - 1))];
+        if (k > 1 && stopNoise > 0 && this.rng() < stopNoise) break;
         await this.pause(g, 1);
         const ok = await g.perform(p, pick.a);
         if (!ok && ++fails > 4) break;
       }
       if (g.over || g.turnEnded || g.cur !== p) return;
-      let best = H.bestAttack(g, p);
-      if (best && this.skill < 0.6 && this.rng() < noise * 0.55) {
+      let best = H.bestAttack(g, p, this.skill >= 0.65);
+      if (best && this.skill < 0.6 && this.rng() < noise * 0.5) {
         const okI = g.c(g.P[p].active).attacks.map((_, i) => i).filter((i) => g.canAttack(p, i));
         best = { i: okI[this.rng.int(okI.length)], target: best.target };
       }
@@ -107,29 +154,56 @@
     }
     score(g, p, a) {
       const pl = g.P[p];
+      const drawFirst = this.skill >= 0.55 && !pl.flags.attached ? 14 * this.skill : 0;
       switch (a.type) {
-        case 'bench': { const c = g.c(a.u); let s = 38 + G.cardPower(c) / 4; if (pl.hand.some((x) => g.c(x).from === c.id)) s += 20; if (pl.bench.length >= 3 && c.legend) s -= 15; return s; }
-        case 'ascend': return 90;
+        case 'bench': {
+          const c = g.c(a.u); let s = 38 + G.cardPower(c) / 4;
+          if (pl.hand.some((x) => g.c(x).from === c.id)) s += 20;
+          if (pl.bench.length >= 3 && c.legend) s -= 15;
+          if (drawFirst && c.ab && (c.ab.k === 'enterDraw' || c.ab.k === 'enterSearch')) s += drawFirst + 10;
+          return s;
+        }
+        case 'ascend': return 92 + (pl.active === a.target ? 8 : 0);
         case 'attach': return this.scoreAttach(g, p, a);
         case 'relic': return this.scoreRelic(g, p, a);
-        case 'effect': return this.scoreEffect(g, p, g.c(a.u));
-        case 'action': return this.scoreAction(g, p, g.c(a.u));
+        case 'effect': return this.scoreEffect(g, p, g.c(a.u), drawFirst);
+        case 'action': return this.scoreAction(g, p, g.c(a.u), drawFirst);
         case 'god': return this.scoreGod(g, p, g.c(a.u));
-        case 'ability': return this.scoreAbility(g, p, a);
+        case 'ability': return this.scoreAbility(g, p, a, drawFirst);
         case 'retreat': return this.scoreRetreat(g, p, a);
       }
       return 0;
     }
     scoreAttach(g, p, a) {
-      const pl = g.P[p]; const t = a.target; const ch = g.c(a.u); const isAct = pl.active === t;
+      const pl = g.P[p]; const t = a.target; const ch = g.c(a.u); const isAct = pl.active === t; const oa = g.P[1 - p].active;
       const prog = H.progress(g, t, ch.aff); let s;
       const nb = H.need(g, t), na = H.need(g, t, [ch.aff]);
+      const thr = isAct ? H.threat(g, p) : 0;
+      const doomed = isAct && thr >= g.hpLeft(t);
+      const canKOAfter = isAct && oa && H.canStrike(g, p) && H.canKO(g, t, oa, [ch.aff]);
+      const canKOBefore = isAct && oa && H.canStrike(g, p) && H.canKO(g, t, oa);
       if (prog > 0) {
         s = 25 + prog * 0.25;
-        if (isAct) { s += 20; if (nb > 0 && na === 0) s += 40; } else s += Math.min(20, H.value(g, t) / 6);
-        if (isAct && H.threat(g, p) >= g.hpLeft(t) && na > 0) s -= 18;
+        if (isAct) {
+          s += 20;
+          if (nb > 0 && na === 0) s += 40;
+          if (this.skill >= 0.45 && canKOAfter && !canKOBefore) {
+            s += (H.winningKO(g, p, oa) ? 150 : 55) * this.skill;
+          }
+          if (doomed && na > 0 && !canKOAfter) {
+            s -= this.skill >= 0.65 ? (34 * this.skill) : 18;
+          }
+        } else {
+          s += Math.min(24, H.value(g, t) / 5.5);
+          if (this.skill >= 0.5) {
+            if (pl.active && H.threat(g, p) >= g.hpLeft(pl.active) && !H.canKO(g, pl.active, oa)) s += 20 * this.skill;
+            if (nb === 1 && na === 0) s += 16 * this.skill;
+            if (pl.hand.some((x) => g.c(x).from === g.I(t).id)) s += 10 * this.skill;
+            if (oa && H.weakMod(g, t, oa) > 0) s += 10 * this.skill;
+          }
+        }
       } else s = isAct ? (g.retreatCost(t) > (g.I(t).att || []).length ? 9 : 4) : 3;
-      if (ch.aff === 'neu' && g.c(t).aff === 'pri' && g.I(t).dmg) s += 3;
+      if (ch.aff === 'neu' && g.c(t).aff === 'pri' && g.I(t).dmg) s += 4;
       if (this.skill < 0.35) s += this.rng() * 20;
       return s;
     }
@@ -165,50 +239,75 @@
       if (H.threat(g, p) >= g.hpLeft(act) && (g.c(act).legend || (g.I(act).att || []).length >= 2)) s = Math.max(s, 30);
       return s;
     }
-    scoreEffect(g, p, c) {
+    scoreEffect(g, p, c, drawFirst) {
       const pl = g.P[p]; const op = g.P[1 - p]; const hand = pl.hand.length; let s = 0;
       const ba = () => H.bestAttack(g, p); const dk = pl.deck.length < 10 ? 0.15 : 1;
+      const df = drawFirst || 0;
+      const thr = H.threat(g, p);
       for (const f of c.fx) {
         switch (f.t) {
-          case 'discardDraw': s += dk * (hand <= 4 ? 30 : 12); break;
-          case 'drawDiscard': s += dk * (hand <= 5 ? 26 : 10); break;
-          case 'heal': { const h = this.healBest(g, p, f.v); s += h >= 20 ? 10 + h * 0.6 - (f.cost ? 10 : 0) : 0; break; }
-          case 'healActive': s += pl.active ? Math.min(g.I(pl.active).dmg || 0, f.v) * 0.6 : 0; break;
-          case 'healAll': s += G.sum(g.inPlay(p), (x) => Math.min(g.I(x).dmg || 0, f.v)) * 0.45; break;
-          case 'cure': s += pl.active && g.anyCond(pl.active) ? (g.hasCond(pl.active, 'stun') || g.hasCond(pl.active, 'trance') ? 40 : 26) : 0; break;
+          case 'discardDraw': s += dk * (hand <= 4 ? 30 : 12) + (hand <= 5 ? df : 0); break;
+          case 'drawDiscard': s += dk * (hand <= 5 ? 26 : 10) + (hand <= 5 ? df : 0); break;
+          case 'heal': {
+            const h = this.healBest(g, p, f.v);
+            s += h >= 20 ? 10 + h * 0.6 - (f.cost ? 10 : 0) : 0;
+            if (this.skill >= 0.5 && pl.active && g.canBeHealed(pl.active) && thr >= g.hpLeft(pl.active) && g.hpLeft(pl.active) + Math.min(g.I(pl.active).dmg || 0, f.v) > thr) s += 34 * this.skill;
+            break;
+          }
+          case 'healActive': {
+            const h = pl.active && g.canBeHealed(pl.active) ? Math.min(g.I(pl.active).dmg || 0, f.v) : 0;
+            s += h * 0.6;
+            if (this.skill >= 0.5 && pl.active && h > 0 && thr >= g.hpLeft(pl.active) && g.hpLeft(pl.active) + h > thr) s += 32 * this.skill;
+            break;
+          }
+          case 'healAll': s += G.sum(g.inPlay(p), (x) => g.canBeHealed(x) ? Math.min(g.I(x).dmg || 0, f.v) : 0) * 0.45; break;
+          case 'cure': s += pl.active && g.anyCond(pl.active) ? (g.hasCond(pl.active, 'stun') || g.hasCond(pl.active, 'trance') ? 44 : 26) : 0; break;
           case 'revive': s += pl.bench.length < 3 ? 30 : 12; break;
-          case 'tempAtk': { const b = ba(); if (b && !b.ko && b.target === op.active) { if (b.dmg > 0 && b.dmg + f.v >= g.hpLeft(op.active)) s += 80; } break; }
+          case 'tempAtk': {
+            const b = ba();
+            if (b && !b.ko && b.target === op.active && b.dmg > 0 && b.dmg + f.v >= g.hpLeft(op.active)) {
+              s += H.winningKO(g, p, op.active) ? 200 : 85;
+            }
+            break;
+          }
           case 'attachDiscard': s += g.inPlay(p).some((x) => H.need(g, x) > 0) ? 38 + 8 * f.n - (f.dmg ? 8 : 0) : 6; break;
-          case 'spread': s += 15 + g.inPlay(1 - p).filter((x) => g.hpLeft(x) <= f.v).length * 60; break;
+          case 'spread': {
+            s += 15 + g.inPlay(1 - p).filter((x) => g.hpLeft(x) <= f.v).length * 60;
+            if (this.skill >= 0.5 && op.active) {
+              const b = ba();
+              if (b && !b.ko && b.target === op.active && b.dmg + f.v >= g.hpLeft(op.active)) s += 70 * this.skill;
+            }
+            break;
+          }
           case 'recover': s += pl.hand.filter((x) => g.c(x).kind === 'creature').length < 2 ? 26 : 8; break;
           case 'discardOppRelic': s += op.active && g.I(op.active).relic ? 34 : 16; break;
-          case 'searchAsc': s += g.inPlay(p).some((x) => G.ascensionsOf(g.I(x).id).length && !pl.hand.some((h) => g.c(h).from === g.I(x).id)) ? 44 : 4; break;
-          case 'searchBasic': s += f.to === 'bench' ? (pl.bench.length < 4 ? 40 : 0) : (pl.bench.length < 4 && !pl.hand.some((x) => G.isBasicCreature(g.c(x))) ? 36 : 12); break;
-          case 'searchCharge': s += pl.hand.filter((x) => g.c(x).kind === 'charge').length === 0 ? 36 : 10; break;
-          case 'searchRelic': s += 16; break;
-          case 'topLook': s += 20; break;
-          case 'tutor': s += hand <= 4 ? 22 : 10; break;
+          case 'searchAsc': s += (g.inPlay(p).some((x) => G.ascensionsOf(g.I(x).id).length && !pl.hand.some((h) => g.c(h).from === g.I(x).id)) ? 46 + df : 4); break;
+          case 'searchBasic': s += f.to === 'bench' ? (pl.bench.length < 4 ? 40 + df * 0.5 : 0) : (pl.bench.length < 4 && !pl.hand.some((x) => G.isBasicCreature(g.c(x))) ? 36 + df : 12); break;
+          case 'searchCharge': s += pl.hand.filter((x) => g.c(x).kind === 'charge').length === 0 ? 38 + df : 10; break;
+          case 'searchRelic': s += 16 + df * 0.5; break;
+          case 'topLook': s += 20 + df; break;
+          case 'tutor': s += (hand <= 4 ? 22 : 10) + df * 0.5; break;
           case 'sealOpp': s += 6; break;
-          case 'draw': s += dk * (hand < 6 ? 14 * f.n : 4); break;
-          case 'drawTo': s += dk * Math.max(0, f.n - (hand - 1)) * 15; break;
+          case 'draw': s += dk * (hand < 6 ? 14 * f.n + df : 4); break;
+          case 'drawTo': s += dk * (Math.max(0, f.n - (hand - 1)) * 15 + (hand < f.n ? df : 0)); break;
           case 'switchOwn': s += this.switchValue(g, p); break;
-          case 'tempShield': { const thr = H.threat(g, p); s += pl.active && thr >= g.hpLeft(pl.active) && thr - f.v < g.hpLeft(pl.active) ? 40 : 0; break; }
-          case 'stripOpp': s += op.active && (g.I(op.active).att || []).length ? 24 : 0; break;
+          case 'tempShield': { s += pl.active && thr >= g.hpLeft(pl.active) && thr - f.v < g.hpLeft(pl.active) ? 45 : 0; break; }
+          case 'stripOpp': s += op.active && (g.I(op.active).att || []).length ? 26 : 0; break;
           case 'condOpp': s += op.active && !g.hasCond(op.active, f.c) ? 24 : 0; break;
-          case 'gustOpp': { const k = H.koTargetOnBench(g, p); s += k ? 70 + k.v * 0.3 : 0; break; }
+          case 'gustOpp': { const k = H.koTargetOnBench(g, p); s += k ? (70 + k.v * 0.3 + (this.skill >= 0.5 && H.winningKO(g, p, k.u) ? 200 : 0)) : 0; break; }
           case 'shuffleHands': s += hand <= 3 && op.hand.length >= 5 ? 50 : 0; break;
           case 'bounceOwn': s += pl.bench.some((x) => (g.I(x).dmg || 0) >= 50 && !g.I(x).att.length) ? 30 : 0; break;
           case 'revealHand': s += op.hand.length >= 4 ? 30 : 10; break;
           case 'attachHandBench': s += pl.hand.filter((x) => g.c(x).kind === 'charge').length >= 1 && pl.bench.some((x) => H.need(g, x) > 0) ? 40 : 0; break;
           case 'recoverCharges': s += pl.hand.filter((x) => g.c(x).kind === 'charge').length === 0 ? 30 : 8; break;
           case 'forceSwitchOpp': s += op.active && H.bestDmg(g, pl.active || op.active) < g.hpLeft(op.active) && (g.I(op.active).att || []).length >= 2 ? 24 : 0; break;
-          case 'moveCharge': s += this.moveValue(g, p) ? 45 : 0; break;
-          case 'discardGod': { if (!g.domain) break; const da = g.c(g.domain.uid).aff; const dm = g.inPlay(p).filter((x) => g.c(x).aff === da).length, dt = g.inPlay(1 - p).filter((x) => g.c(x).aff === da).length; s += dt > dm ? 34 : 0; break; }
+          case 'moveCharge': { const mp = this.skill >= 0.5 ? H.bestMovePlan(g, p) : null; s += mp ? Math.min(120, 35 + mp.s * 0.5) : (this.moveValue(g, p) ? 45 : 0); break; }
+          case 'discardGod': { if (!op.god) break; const da = g.c(op.god).aff; const dt = g.inPlay(1 - p).filter((x) => g.c(x).aff === da).length; s += 16 + dt * 16; break; }
           case 'atkUp': s += H.canStrike(g, p) ? 34 : 18; break;
           case 'affAtkUp': { const n = g.inPlay(p).filter((x) => g.c(x).aff === f.aff).length; s += pl.active && g.c(pl.active).aff === f.aff ? 40 : n ? 18 : 0; break; }
           case 'dmgDown': case 'activeDmgDown': s += 28; break;
           case 'healEnd': s += G.sum(g.inPlay(p), (x) => g.I(x).dmg || 0) >= 30 ? 28 : 8; break;
-          case 'drawExtra': s += pl.deck.length > 12 ? 38 : 0; break;
+          case 'drawExtra': s += pl.deck.length > 12 ? 40 + df * 0.5 : 0; break;
           case 'condWard': s += g.inPlay(p).some((x) => g.anyCond(x)) ? 40 : 8; break;
           case 'retreatDown': s += pl.active && g.retreatCost(pl.active) >= 2 && this.switchValue(g, p) > 0 ? 26 : 4; break;
           case 'benchGuard': s += 14; break;
@@ -223,50 +322,72 @@
       for (const b of pl.bench) for (const ch of (g.I(b).att || [])) { const aff = g.c(ch).aff; if (H.need(g, act, [aff]) === 0) return 1; }
       return 0;
     }
-    scoreAction(g, p, c) {
-      const pl = g.P[p]; const hand = pl.hand.length;
+    scoreAction(g, p, c, drawFirst) {
+      const pl = g.P[p]; const hand = pl.hand.length; const df = drawFirst || 0;
       switch (c.act) {
-        case 'draw3': return pl.deck.length > 10 ? (hand <= 4 ? 52 : 22) : (hand <= 1 && pl.deck.length > 4 ? 28 : 0);
-        case 'reshuffle6': return hand <= 2 ? 58 : hand <= 3 ? 40 : hand <= 4 ? 18 : 0;
-        case 'swapDraw': { const sv = this.switchValue(g, p); return sv > 0 ? 45 + sv * 0.4 : (hand <= 3 ? 22 : 0); }
-        case 'seal': { const k = H.koTargetOnBench(g, p); return k ? 95 + k.v * 0.2 : 0; }
+        case 'draw3': return pl.deck.length > 10 ? (hand <= 4 ? 54 + df : 24 + df * 0.5) : (hand <= 1 && pl.deck.length > 4 ? 28 : 0);
+        case 'reshuffle6': return hand <= 2 ? 60 + df : hand <= 3 ? 42 + df * 0.5 : hand <= 4 ? 18 : 0;
+        case 'swapDraw': { const sv = this.switchValue(g, p); return sv > 0 ? 45 + sv * 0.4 : (hand <= 3 ? 22 + df * 0.5 : 0); }
+        case 'seal': { const k = H.koTargetOnBench(g, p); return k ? 95 + k.v * 0.2 + (this.skill >= 0.5 && H.winningKO(g, p, k.u) ? 200 : 0) : 0; }
         case 'sacrifice': return hand <= 3 && pl.bench.some((x) => H.value(g, x) < 35) ? 26 : 0;
       }
       return 0;
     }
     scoreGod(g, p, c) {
-      const pl = g.P[p]; const mine = g.inPlay(p).filter((x) => g.c(x).aff === c.aff).length; const theirs = g.inPlay(1 - p).filter((x) => g.c(x).aff === c.aff).length;
-      if (!mine) return 0; let s = 10 + (mine - theirs) * 14;
-      if (g.domain) { const da = g.c(g.domain.uid).aff; const dm = g.inPlay(p).filter((x) => g.c(x).aff === da).length, dt = g.inPlay(1 - p).filter((x) => g.c(x).aff === da).length; s += (dt - dm) * 10; }
-      if (c.god === 'nyxara' && !pl.hand.some((x) => g.c(x).kind === 'charge' && g.c(x).aff === 'ene')) s -= 10;
+      const pl = g.P[p];
+      const mine = g.inPlay(p).filter((x) => g.c(x).aff === c.aff).length;
+      const inHand = this.skill >= 0.5 ? pl.hand.filter((x) => g.c(x).kind === 'creature' && g.c(x).aff === c.aff).length : 0;
+      if (!mine && !inHand) return 0;
+      let s = 18 + mine * 16 + inHand * 5;
+      if (pl.god) {
+        const curAff = g.c(pl.god).aff;
+        const curMine = g.inPlay(p).filter((x) => g.c(x).aff === curAff).length;
+        const curHand = this.skill >= 0.5 ? pl.hand.filter((x) => g.c(x).kind === 'creature' && g.c(x).aff === curAff).length : 0;
+        s -= (16 + curMine * 16 + curHand * 5);
+      }
+      if (c.god === 'nyxara' && !pl.hand.some((x) => g.c(x).kind === 'charge' && g.c(x).aff === 'ene')) s -= 8;
       return s;
     }
-    scoreAbility(g, p, a) {
-      const s0 = g.abilitySource(a.u).find((x) => x.src === (a.src || 'ab')); if (!s0) return 0; const pl = g.P[p];
+    scoreAbility(g, p, a, drawFirst) {
+      const s0 = g.abilitySource(a.u).find((x) => x.src === (a.src || 'ab')); if (!s0) return 0; const pl = g.P[p]; const df = drawFirst || 0;
       switch (s0.a.k) {
-        case 'drawA': return pl.deck.length > 8 ? 48 : 0;
+        case 'drawA': return pl.deck.length > 8 ? 50 + df : 0;
         case 'healA': { const m = this.healBest(g, p, s0.a.v); return m >= 20 ? 30 + m * 0.4 : 0; }
-        case 'accelA': { const opts = g.inPlay(p).filter((x) => g.c(x).aff === s0.a.aff && g.hpLeft(x) > 20); return Math.max(0, ...opts.map((x) => H.progress(g, x, s0.a.aff))) > 0 ? 45 : 0; }
-        case 'condA': return 42;
-        case 'swapA': { const act = pl.active; const actD = H.readyAttacks(g, act).length ? H.bestDmg(g, act) : 0; const myD = H.readyAttacks(g, a.u).length ? H.bestDmg(g, a.u) : 0; return myD > actD + 10 ? 50 : 0; }
-        case 'searchA': return pl.hand.filter((x) => g.c(x).kind === 'charge').length < 2 ? 34 : 5;
-        case 'moveA': return this.moveValue(g, p) ? 40 : 0;
+        case 'accelA': { const opts = g.inPlay(p).filter((x) => g.c(x).aff === s0.a.aff && g.hpLeft(x) > 20); return Math.max(0, ...opts.map((x) => H.progress(g, x, s0.a.aff))) > 0 ? 48 : 0; }
+        case 'condA': return 44;
+        case 'swapA': {
+          const act = pl.active; const oa = g.P[1 - p].active;
+          const actD = H.readyAttacks(g, act).length ? H.bestDmg(g, act) : 0;
+          const myD = H.readyAttacks(g, a.u).length ? H.bestDmg(g, a.u) : 0;
+          if (this.skill >= 0.5 && oa && myD >= g.hpLeft(oa) && actD < g.hpLeft(oa)) return 95;
+          return myD > actD + 10 ? 50 : 0;
+        }
+        case 'searchA': return pl.hand.filter((x) => g.c(x).kind === 'charge').length < 2 ? 36 + df : 5;
+        case 'moveA': { const mp = this.skill >= 0.5 ? H.bestMovePlan(g, p) : null; return mp ? Math.min(115, 34 + mp.s * 0.5) : (this.moveValue(g, p) ? 40 : 0); }
       }
       return 0;
     }
     scoreRetreat(g, p, a) {
-      const pl = g.P[p]; const act = pl.active; const t = a.target; const cost = g.retreatCost(act);
+      const pl = g.P[p]; const act = pl.active; const t = a.target; const cost = g.retreatCost(act); const oa = g.P[1 - p].active;
       if (p === g.first && g.turn === 1) return 0;
+      const b = H.bestAttack(g, p);
+      if (b && b.ko && this.skill >= 0.55) return 0;
       const actReady = H.readyAttacks(g, act).length > 0 && !g.hasEff(act, 'noAtk');
       const actD = actReady ? H.bestDmg(g, act) : 0; const tD = H.readyAttacks(g, t).length ? H.bestDmg(g, t) : 0;
       let s = 0;
       if (tD > actD + 20) s = 40 + (tD - actD) * 0.3;
+      if (this.skill >= 0.5 && oa && tD >= g.hpLeft(oa) && actD < g.hpLeft(oa)) {
+        s = Math.max(s, (H.winningKO(g, p, oa) ? 160 : 78) * this.skill);
+      }
       const thr = H.threat(g, p);
-      if (thr >= g.hpLeft(act) && (g.c(act).legend || (g.I(act).att || []).length >= 2) && g.hpLeft(t) > thr) s = Math.max(s, 35);
+      const tThr = this.skill >= 0.5 ? H.oppThreatOn(g, p, t) : thr;
+      if (thr >= g.hpLeft(act) && (g.c(act).legend || (g.I(act).att || []).length >= 2) && g.hpLeft(t) > tThr) s = Math.max(s, 40);
+      if (this.skill >= 0.5 && g.hasEff(act, 'noAtk') && tD > 0) s = Math.max(s, 36);
       if ((g.hasCond(act, 'poison') || g.hasCond(act, 'burn') || g.hasCond(act, 'madness')) && !actReady) s = Math.max(s, 25);
       if (s <= 0) return 0;
+      if (this.skill >= 0.55 && tThr >= g.hpLeft(t) && (!oa || tD < g.hpLeft(oa)) && H.prizesFor(g, t) >= H.prizesFor(g, act)) s -= 32 * this.skill;
       s -= cost * 12;
-      const b = H.bestAttack(g, p); if (b && b.ko) s -= 50;
+      if (b && b.ko) s -= 50;
       return s;
     }
     // ---------- escolhas ----------
@@ -279,9 +400,19 @@
     }
     promoteScore(g, u) {
       if (!u) return -999;
+      const p = g.I(u).owner; const oa = g.P[1 - p].active;
       const ready = H.readyAttacks(g, u).length; const c = g.c(u);
-      let s = (ready ? 40 + H.bestDmg(g, u) * 0.5 : 0) + (g.I(u).att || []).length * 10 + g.hpLeft(u) / 5 - c.ret * 3;
+      const dmg = ready ? H.bestDmg(g, u) : 0;
+      let s = (ready ? 40 + dmg * 0.5 : 0) + (g.I(u).att || []).length * 10 + g.hpLeft(u) / 5 - c.ret * 3;
       if (c.ab && ['drawA', 'healA', 'accelA', 'searchA', 'moveA'].includes(c.ab.k)) s -= 15;
+      if (this.skill >= 0.45 && oa) {
+        const wm = H.weakMod(g, u, oa);
+        const oppWm = H.weakMod(g, oa, u);
+        s += wm * 0.65 * this.skill - Math.max(0, oppWm) * 0.6 * this.skill;
+        if (ready && dmg >= g.hpLeft(oa)) s += (H.winningKO(g, p, oa) ? 220 : 90) * this.skill;
+        const thr = H.oppThreatOn(g, p, u);
+        if (thr >= g.hpLeft(u) && (!ready || dmg < g.hpLeft(oa))) s -= (20 + H.prizesFor(g, u) * 18) * this.skill;
+      }
       return s;
     }
     targetScore(g, p, u, purpose, v) {
@@ -309,17 +440,43 @@
       const aff = g.c(u).aff; const targets = src && g.isInPlay && g.inst[src] && g.isInPlay(src) ? [src] : g.inPlay(p);
       return Math.max(0, ...targets.map((x) => H.progress(g, x, aff))) + (aff === 'neu' ? -1 : 0);
     }
+    stripImpact(g, target, chU) {
+      const att = g.I(target).att || []; const idx = att.indexOf(chU); if (idx < 0) return 0;
+      const before = att.map((x) => g.c(x).aff);
+      const after = att.filter((_, i) => i !== idx).map((x) => g.c(x).aff);
+      let impact = 0;
+      g.c(target).attacks.forEach((a) => {
+        const cost = g.attackCost(target, a);
+        const mb = GM().missing(before, cost), ma = GM().missing(after, cost);
+        if (ma > mb) impact += (mb === 0 ? 3 : 1) + (a.dmg || 20) / 50;
+      });
+      return impact;
+    }
     ask(g, req) { try { return this.choose(g, req); } catch (e) { return req.options.slice(0, req.min == null ? 1 : req.min); } }
     choose(g, req) {
       const p = req.p; const pl = g.P[p]; const O = req.options; const max = req.max == null ? 1 : req.max; const min = req.min == null ? 1 : req.min;
-      const by = (f, n) => O.slice().sort((x, y) => f(y) - f(x)).slice(0, n == null ? max : n);
+      const by = (f, n) => {
+        const sorted = O.slice().sort((x, y) => f(y) - f(x));
+        if (this.skill < 0.35 && sorted.length > 1 && this.rng() < (0.4 - this.skill)) {
+          const tmp = sorted[0]; sorted[0] = sorted[1]; sorted[1] = tmp;
+        }
+        return sorted.slice(0, n == null ? max : n);
+      };
       if (!O.length) return [];
       switch (req.purpose) {
         case 'setupActive': return by((u) => this.activeScore(g, u), 1);
         case 'setupBench': return O.slice(0, max);
         case 'promote': case 'switchOwn': case 'forcedSwitch': return by((u) => this.promoteScore(g, u), 1);
         case 'switchSelf': { const b = by((u) => this.promoteScore(g, u), 1)[0]; return this.promoteScore(g, b) > this.promoteScore(g, pl.active) + 15 ? [b] : []; }
-        case 'heal': return by((u) => Math.min(g.I(u).dmg || 0, req.v || 30) + H.value(g, u) * 0.1 + (g.isActive(u) ? 5 : 0), 1);
+        case 'heal': return by((u) => {
+          const v = req.v || 30; const gain = Math.min(g.I(u).dmg || 0, v);
+          let sc = gain + H.value(g, u) * 0.1 + (g.isActive(u) ? 5 : 0);
+          if (this.skill >= 0.5 && g.isActive(u)) {
+            const thr = H.threat(g, p);
+            if (thr >= g.hpLeft(u) && g.hpLeft(u) + gain > thr) sc += 45 * this.skill;
+          }
+          return sc;
+        }, 1);
         case 'attachTo': { const aff = req.aff || (req.charge ? g.c(req.charge).aff : null); return by((u) => (aff ? H.progress(g, u, aff) : 20 - H.need(g, u)) + (g.isActive(u) ? 10 : 0) - (g.hpLeft(u) <= 10 ? 100 : 0), 1); }
         case 'gust': case 'benchHit': return by((u) => this.targetScore(g, p, u, req.purpose, req.v), 1);
         case 'snipe': { if (this._snipe && O.includes(this._snipe)) return [this._snipe]; return by((u) => this.targetScore(g, p, u, 'snipe', req.v), 1); }
@@ -331,14 +488,31 @@
         case 'discardOppRelic': return by((u) => (g.isActive(u) ? 20 : 0) + H.value(g, u) * 0.1, 1);
         case 'revealHand': return by((u) => this.cardWant(g, 1 - p, u), 1);
         case 'viewOnly': return [];
-        case 'moveFrom': return by((u) => (g.isActive(u) ? -10 : (g.I(u).att || []).length), 1);
-        case 'moveWhich': return [O[0]];
-        case 'moveTo': return by((u) => (g.isActive(u) ? 20 : 0) + (req.charge ? H.progress(g, u, g.c(req.charge).aff) : 0), 1);
+        case 'moveFrom': {
+          const mp = this.skill >= 0.5 ? H.bestMovePlan(g, p) : null;
+          if (mp && O.includes(mp.from)) { this._movePlan = mp; return [mp.from]; }
+          return by((u) => (g.isActive(u) ? -10 : (g.I(u).att || []).length), 1);
+        }
+        case 'moveWhich': {
+          if (this._movePlan && O.includes(this._movePlan.ch)) return [this._movePlan.ch];
+          return [O[0]];
+        }
+        case 'moveTo': {
+          if (this._movePlan && O.includes(this._movePlan.to)) { const to = this._movePlan.to; this._movePlan = null; return [to]; }
+          return by((u) => (g.isActive(u) ? 20 : 0) + (req.charge ? H.progress(g, u, g.c(req.charge).aff) : 0), 1);
+        }
         case 'sacrifice': return by((u) => -H.value(g, u), 1);
         case 'sacCharges': return O.slice(0, max);
         case 'bounceOwn': return by((u) => (g.I(u).dmg || 0) + (g.c(u).ab && /^enter/.test(g.c(u).ab.k) ? 30 : 0), 1);
-        case 'stealWhich': return by((u) => H.progress(g, pl.active, g.c(u).aff) + 1, 1);
-        case 'stripWhich': return by((u) => (g.c(u).aff === 'neu' ? 0 : 1), 1);
+        case 'stealWhich': return by((u) => {
+          let sc = H.progress(g, pl.active, g.c(u).aff) + 1;
+          if (this.skill >= 0.55 && req.src) sc += this.stripImpact(g, req.src, u) * 18;
+          return sc;
+        }, 1);
+        case 'stripWhich': return by((u) => {
+          if (this.skill >= 0.55 && req.src) return this.stripImpact(g, req.src, u) * 20 + (g.c(u).aff === 'neu' ? 0 : 2);
+          return g.c(u).aff === 'neu' ? 0 : 1;
+        }, 1);
       }
       return O.slice(0, Math.max(min, Math.min(1, O.length)));
     }

@@ -34,7 +34,7 @@
       this.mode = o.mode || 'quick';
       this.turn = 0; this.cur = 0; this.first = 0;
       this.over = false; this.winner = null; this.endReason = null;
-      this.inst = {}; this.uidN = 1; this.domain = null; this.log = [];
+      this.inst = {}; this.uidN = 1; this.log = [];
       this.turnEnded = false; this.busy = false; this._turnWait = null;
       this.abortP = new Promise((_, rej) => { this._abort = rej; }); this.abortP.catch(() => { });
       this.P = [0, 1].map((i) => this.makePlayer(i, o.players[i]));
@@ -42,7 +42,7 @@
     }
     makePlayer(i, p) {
       const pl = {
-        i, name: p.name, avatar: p.avatar, title: p.title || '', deck: [], hand: [], discard: [], prizes: [], active: null, bench: [], conts: [], flags: {}, mulligans: 0, pendingMk: [],
+        i, name: p.name, avatar: p.avatar, title: p.title || '', deck: [], hand: [], discard: [], prizes: [], active: null, bench: [], conts: [], god: null, flags: {}, mulligans: 0, pendingMk: [],
         st: { dmg: 0, kos: 0, kosAff: {}, prizes: 0, effects: [], relics: [], creatures: [], gods: [], actions: 0, conds: {}, heals: 0, attacks: 0, ascends: 0, maxHit: 0, turns: 0, charges: 0, retreats: 0, abilities: 0, markers: 0, legendKos: 0, minDiff: 0 }
       };
       p.deck.forEach((id) => pl.deck.push(this.newInst(id, i)));
@@ -61,7 +61,7 @@
     relic(u) { const r = this.inst[u].relic; return r ? this.c(r).r : null; }
     maxHP(u) { const c = this.c(u); const r = this.relic(u); return c.hp + (r && r.hp && (!r.only || r.only === c.aff) ? r.hp : 0); }
     hpLeft(u) { return this.maxHP(u) - (this.inst[u].dmg || 0); }
-    godIs(g) { return this.domain && this.c(this.domain.uid).god === g; }
+    godIs(p, g) { return !!(this.P[p] && this.P[p].god && this.c(this.P[p].god).god === g); }
     isFirstTurn(p) { return (p === this.first && this.turn === 1) || (p !== this.first && this.turn === 2); }
     hasCond(u, k) { const cs = this.inst[u].conds; return !!(cs && cs[k]); }
     anyCond(u) { const cs = this.inst[u].conds; return !!cs && Object.keys(cs).some((k) => cs[k]); }
@@ -160,9 +160,9 @@
       for (const pl of this.P) {
         for (const z of ['deck', 'hand', 'discard', 'prizes', 'bench']) { const i = pl[z].indexOf(u); if (i >= 0) pl[z].splice(i, 1); }
         if (pl.active === u) pl.active = null;
+        if (pl.god === u) pl.god = null;
         pl.conts = pl.conts.filter((x) => x.uid !== u);
       }
-      if (this.domain && this.domain.uid === u) this.domain = null;
     }
     toDiscard(u) {
       const o = this.inst[u].owner; this.removeFromZones(u);
@@ -307,6 +307,7 @@
       if (this.rk(p, 'surge') && pl.st.turns === 2) await this.draw(p, 1);
       { const a = pl.active; if (a && (this.inst[a].dmg || 0) > 0) { let hv = 0; if (this.rk(p, 'prayer') && pl.st.turns === 2) hv += 10; if (this.rk(p, 'dawn') && (this.inst[a].dmg || 0) >= 50 && (this.rs(p).dawn || 0) < 2) { this.rs(p).dawn = (this.rs(p).dawn || 0) + 1; hv += 10; } if (hv) { const h = this.heal(a, hv); if (h) await this.emit('heal', { u: a, v: h }); } } }
       await this.resolveMarkers();
+      if (pl.god) await this.emit('godPassive', { p, god: this.c(pl.god).god, u: pl.god, passive: true });
       await this.sync();
     }
     // Esgotamento: sem carta para comprar, o oponente pega 1 Alma (em vez de derrota imediata)
@@ -333,7 +334,7 @@
       const ch = this.c(chargeU); if (ch.kind !== 'charge') return false;
       if (!this.inPlay(p).includes(target)) return false;
       if (!pl.flags.attached) return true;
-      return this.godIs('nyxara') && !pl.flags.nyx && ch.aff === 'ene' && this.c(target).aff === 'ene';
+      return this.godIs(p, 'nyxara') && !pl.flags.nyx && ch.aff === 'ene' && this.c(target).aff === 'ene';
     }
     canBench(p, u) { const pl = this.P[p]; return pl.hand.includes(u) && G.isBasicCreature(this.c(u)) && pl.bench.length < CFG.BENCH; }
     canAscend(p, u, target) {
@@ -354,7 +355,7 @@
     canGod(p, u) {
       const pl = this.P[p]; const c = this.c(u);
       if (!pl.hand.includes(u) || c.kind !== 'god' || pl.flags.god) return false;
-      return !(this.domain && this.inst[this.domain.uid].id === c.id);
+      return !(pl.god && this.inst[pl.god].id === c.id);
     }
     canAction(p, u) {
       const pl = this.P[p]; const c = this.c(u);
@@ -413,7 +414,7 @@
           case 'drawTo': ok = pl.deck.length > 0 && others.length < f.n; break;
           case 'moveCharge': ok = mine.length > 1 && mine.some((x) => (this.inst[x].att || []).length > 0); break;
           case 'tutor': ok = others.length >= 2 && pl.deck.length > 0; break;
-          case 'discardGod': ok = !!this.domain; break;
+          case 'discardGod': ok = !!op.god; break;
         }
         if (!ok) {
           // efeitos compostos: basta o efeito principal ser possível
@@ -572,11 +573,13 @@
     }
     async doAttach(p, u, target) {
       const pl = this.P[p];
-      if (pl.flags.attached) pl.flags.nyx = true; else pl.flags.attached = true;
+      const usedNyx = !!pl.flags.attached;
+      if (usedNyx) pl.flags.nyx = true; else pl.flags.attached = true;
       this.removeFromZones(u); this.inst[target].att.push(u); pl.st.charges++;
       const ch = this.c(u);
       this.addLog('attach', { p, id: ch.id, to: this.inst[target].id });
       await this.emit('attach', { p, u, target });
+      if (usedNyx && pl.god) await this.emit('godPassive', { p, god: 'nyxara', u: pl.god, target });
       if (ch.aff === 'neu' && this.c(target).aff === 'pri') this.heal(target, 10);
       const r = this.relic(target);
       if (r && r.attachDraw && this.inst[target].inkT !== this.turn) { this.inst[target].inkT = this.turn; await this.draw(p, 1); }
@@ -602,8 +605,8 @@
     }
     async doGod(p, u) {
       const pl = this.P[p]; pl.flags.god = true;
-      if (this.domain) { const old = this.domain.uid; this.toDiscard(old); }
-      this.removeFromZones(u); this.domain = { uid: u, owner: p };
+      if (pl.god) this.toDiscard(pl.god);
+      this.removeFromZones(u); pl.god = u;
       pl.st.gods.push(this.inst[u].id);
       this.addLog('god', { p, id: this.inst[u].id });
       await this.emit('god', { p, u }); await this.sync();
@@ -839,7 +842,7 @@
           picks.forEach((x) => this.toHand(p, x)); break;
         }
         case 'moveCharge': await this.moveChargeFlow(p, null); break;
-        case 'discardGod': if (this.domain) { const g = this.domain.uid; this.toDiscard(g); await this.emit('godGone', {}); } break;
+        case 'discardGod': if (op.god) { const g = op.god; this.toDiscard(g); await this.emit('godGone', { p: 1 - p, u: g }); } break;
       }
     }
 
@@ -901,7 +904,13 @@
           case 'coins': d += (ctx.heads != null ? ctx.heads : f.n * 0.5) * f.v; break;
           case 'coinPlus': d += ctx.coinPlus == null ? f.v * 0.5 : (ctx.coinPlus ? f.v : 0); break;
           case 'perCharge': d += f.v * (this.inst[f.who === 'self' ? att : def].att || []).length; break;
-          case 'perDmg': d += f.v * Math.floor((this.inst[att].dmg || 0) / 10); break;
+          case 'perDmg': {
+            const dmgOn = this.inst[att].dmg || 0;
+            let bonus = f.pct != null ? Math.floor((dmgOn * f.pct) / 100 / 10) * 10 : f.v * Math.floor(dmgOn / 10);
+            if (f.max != null) bonus = Math.min(f.max, bonus);
+            d += bonus;
+            break;
+          }
           case 'perBench': d += f.v * this.P[f.who === 'self' ? p : op].bench.length; break;
           case 'vsRace': if (def && this.c(def).race === f.race) d += f.v; break;
           case 'vsCond': if (def && this.anyCond(def)) d += f.v; break;
@@ -931,7 +940,7 @@
       this.contsOf(p, 'atkUp').forEach((f) => { d += f.v; });
       this.contsOf(p, 'affAtkUp').forEach((f) => { if (f.aff === ac.aff) d += f.v; });
       this.passivesOf(p, 'affBoost').forEach(({ a }) => { if (a.aff === ac.aff) d += a.v; });
-      if (this.godIs('kragmor') && ac.aff === 'ign') d += 10;
+      if (this.godIs(p, 'kragmor') && ac.aff === 'ign') { d += 10; if (ctx) ctx.godAtk = 'kragmor'; }
       d += this.effSum(att, 'atk');
       if (this.hasEff(att, 'force')) { d += 20; if (ctx) ctx.useForce = true; }
       if (this.P[p].bench.some((x) => { const r = this.relic(x); return r && r.benchAura; })) d += 10;
@@ -949,7 +958,7 @@
         if (dr && dr.dr) d -= dr.dr;
         this.contsOf(op, 'dmgDown').forEach((f) => { d -= f.v; });
         this.contsOf(op, 'activeDmgDown').forEach((f) => { d -= f.v; });
-        if (this.godIs('sylvarok') && dc.aff === 'pri') d -= 20;
+        if (this.godIs(op, 'sylvarok') && dc.aff === 'pri') { d -= 20; if (ctx) ctx.godDef = 'sylvarok'; }
         d -= this.effSum(def, 'guard');
         if (this.hasEff(def, 'aegis')) { d -= 30; if (ctx) ctx.useAegis = true; }
         { const q = this.inst[def].owner; const R = (k) => this.rk(q, k); const nb = this.P[q].bench.length;
@@ -1010,6 +1019,8 @@
         const base = this.baseDamage(att, target, atk, ctx);
         if (target === op.active) {
           const r = this.finalDamage(att, target, base, ctx);
+          if (ctx.godAtk === 'kragmor' && pl.god) await this.emit('godPassive', { p, god: 'kragmor', u: pl.god, target: att });
+          if (ctx.godDef === 'sylvarok' && op.god) await this.emit('godPassive', { p: 1 - p, god: 'sylvarok', u: op.god, target });
           dealt = r.dmg;
           if (ctx.useForce) this.inst[att].effs = this.inst[att].effs.filter((e) => e.k !== 'force');
           if (ctx.useAegis) this.inst[target].effs = this.inst[target].effs.filter((e) => e.k !== 'aegis');
@@ -1026,7 +1037,7 @@
             if (thorns) { this.placeDamage(att, thorns); await this.emit('damage', { u: att, v: thorns, placed: true }); }
             if (dr && dr.madnessOnHit && this.applyCond(att, 'madness', 1 - p)) await this.emit('cond', { u: att, k: 'madness' });
             if (dr && dr.drawOnHit && this.hpLeft(target) > 0) await this.draw(1 - p, dr.drawOnHit);
-            if (this.godIs('morvath') && this.c(att).aff === 'occ') { const h = this.heal(att, 20); if (h) await this.emit('heal', { u: att, v: h }); }
+            if (this.godIs(p, 'morvath') && this.c(att).aff === 'occ') { const h = this.heal(att, 20); if (h) { await this.emit('godPassive', { p, god: 'morvath', u: pl.god, target: att }); await this.emit('heal', { u: att, v: h }); } }
           }
         } else {
           // dano de ataque à Reserva: sem Fraqueza/Resistência/bônus
@@ -1256,10 +1267,13 @@
       // curas e danos contínuos
       for (const q of [ended, 1 - ended]) {
         const mine = this.inPlay(q);
+        if (this.godIs(q, 'aurelia') && mine.some((u) => this.c(u).aff === 'sac' && (this.inst[u].dmg || 0) > 0 && this.canBeHealed(u))) {
+          await this.emit('godPassive', { p: q, god: 'aurelia', u: this.P[q].god });
+        }
         for (const u of mine) {
           const c = this.c(u); const r = this.relic(u); const I = this.inst[u];
           let h = 0;
-          if (this.godIs('aurelia') && c.aff === 'sac') h += 10;
+          if (this.godIs(q, 'aurelia') && c.aff === 'sac') h += 10;
           if (c.ab && c.ab.k === 'regen') h += c.ab.v;
           if (r && r.regen) h += r.regen;
           if (h) { const hh = this.heal(u, h); if (hh) await this.emit('heal', { u, v: hh }); }

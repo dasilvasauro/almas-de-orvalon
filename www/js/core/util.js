@@ -72,4 +72,60 @@
   };
 
   G.fmt = (n) => Number(n).toLocaleString(G.lang === 'en' ? 'en-US' : 'pt-BR');
+
+  // Tela cheia (funciona em navegador, PWA e desktop Electron)
+  G.fullscreen = (function () {
+    let deskState = false;
+    const listeners = [];
+    const desk = () => (typeof window !== 'undefined' && window.orvalonDesktop) || null;
+    const is = () => (desk() ? deskState : !!(typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)));
+    const notify = () => {
+      const on = is();
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('is-fs', on);
+        document.querySelectorAll('[data-fsbtn]').forEach((b) => {
+          if (G.ICON) b.innerHTML = on ? G.ICON.fsExit : G.ICON.fs;
+          if (G.t) b.setAttribute('aria-label', G.t(on ? 'set.fullscreenExit' : 'set.fullscreenEnter'));
+          if (G.t) b.title = G.t(on ? 'set.fullscreenExit' : 'set.fullscreenEnter');
+        });
+      }
+      if (G.fx && G.fx.resize) setTimeout(() => G.fx.resize(), 60);
+      if (G.Duel && G.Duel.current && G.Duel.current.fanHand) setTimeout(() => G.Duel.current.fanHand(), 80);
+      listeners.forEach((fn) => { try { fn(on); } catch (e) { } });
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('fullscreenchange', notify);
+      document.addEventListener('webkitfullscreenchange', notify);
+      if (desk()) {
+        desk().isFullscreen().then((v) => { deskState = !!v; notify(); }).catch(() => { });
+        desk().onFullscreenChange((v) => { deskState = !!v; notify(); });
+      }
+    }
+    return {
+      is,
+      supported() {
+        if (desk()) return true;
+        return typeof document !== 'undefined' && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || document.documentElement.requestFullscreen);
+      },
+      async set(on) {
+        try {
+          if (desk()) { deskState = !!(await desk().setFullscreen(!!on)); notify(); return deskState; }
+          if (typeof document === 'undefined') return false;
+          if (on && !is()) {
+            const r = document.documentElement;
+            if (r.requestFullscreen) await r.requestFullscreen();
+            else if (r.webkitRequestFullscreen) await r.webkitRequestFullscreen();
+          } else if (!on && is()) {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+          }
+        } catch (e) { }
+        notify();
+        return is();
+      },
+      toggle() { return this.set(!is()); },
+      syncStartup(on) { if (desk() && desk().setStartFullscreen) desk().setStartFullscreen(!!on).catch(() => { }); },
+      onChange(fn) { listeners.push(fn); }
+    };
+  })();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -85,7 +85,9 @@
     const bar = el('div.topbar.hubbar',
       el('button.avatar', { style: { backgroundImage: `url(${G.artUrl(d.avatar)})` }, 'aria-label': t('nav.prof'), onclick: () => App.go('profile') }),
       el('div.grow', el('div.row', el('b.lvl', d.name), rankBadge(d.mmr)), el('div.row', el('small.muted', t('level') + ' ' + d.level), el('div.xpbar', el('i', { style: { width: (100 * d.xp / G.Prog.xpNeed(d.level)) + '%' } })))),
-      resBar(), el('button.btn.icon.ghost', { html: I().gear, 'aria-label': t('settings'), onclick: () => App.go('settings') }));
+      resBar(),
+      G.fullscreen && G.fullscreen.supported() ? el('button.btn.icon.ghost', { dataset: { fsbtn: '1' }, html: G.fullscreen.is() ? I().fsExit : I().fs, 'aria-label': t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), title: t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), onclick: () => G.fullscreen.toggle() }) : null,
+      el('button.btn.icon.ghost', { html: I().gear, 'aria-label': t('settings'), onclick: () => App.go('settings') }));
     const mode = (k, art, desc, fn) => el('button.mode', { onclick: fn }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl(art)})` } }), el('div.in', el('h3', t('mode.' + k)), el('small', t(desc))));
     const cta = el('button.cta', { onclick: () => App.setup('ranked') }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl('h2_15')})` } }), el('div.shade'),
       el('div.in', el('h2', t('mode.ranked')), el('div.row', el('span.rankb', { style: { color: r.t.color } }, r.label), el('small.muted', d.mmr + ' ' + t('mmr'))), el('p', t('mode.rankedDesc'))));
@@ -637,6 +639,19 @@
       el('small.muted', t('gfx.help')),
       opt('confirmEnd', [[true, t('yes')], [false, t('no')]], 'set.confirmEnd'),
       opt('privacy', [[true, t('yes')], [false, t('no')]], 'set.privacy'),
+      G.fullscreen && G.fullscreen.supported() ? el('div.field', el('label', t('set.fullscreen')),
+        el('div.row.wrap',
+          el('button.btn', { onclick: async () => { await G.fullscreen.toggle(); App.go('settings'); } }, t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'))),
+        el('small.muted', t('set.fullscreenHint'))) : null,
+      G.fullscreen && G.fullscreen.supported() ? el('div.field', el('label', t('set.fullscreenStart')),
+        el('div.row.wrap', [[true, t('yes')], [false, t('no')]].map((v) => el('button.chip' + (!!st.fullscreen === v[0] ? '.on' : ''), {
+          onclick: async () => {
+            st.fullscreen = v[0]; G.Prog.save(); G.fullscreen.syncStartup(v[0]);
+            if (v[0] && !G.fullscreen.is()) await G.fullscreen.set(true);
+            else if (!v[0] && G.fullscreen.is()) await G.fullscreen.set(false);
+            App.go('settings');
+          }
+        }, v[1])))) : null,
       el('div.field', el('label', t('set.backup')), el('small.muted', t('set.backupDesc')), el('div.row.wrap', { style: { marginTop: '.4rem' } },
         el('button.btn', { onclick: async () => { const c = G.Prog.exportCode(); let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch (e) { } const ta = el('textarea', { readonly: true, style: { width: '100%', height: '120px', fontSize: '.7rem' } }); ta.value = c; G.ui.modal(el('div.col', el('p', t(ok ? 'set.copied' : 'set.copyManual')), ta), { title: t('set.export'), narrow: true }); setTimeout(() => ta.select(), 100); } }, t('set.export')),
         el('button.btn', { onclick: () => { const ta = el('textarea', { placeholder: 'ORV1:…', style: { width: '100%', height: '120px', fontSize: '.7rem' } }); let m; m = G.ui.modal(el('div.col', el('p', t('set.importDesc')), ta, el('button.btn.primary', { onclick: async () => { if (!(await G.ui.confirm(t('set.importQ')))) return; if (G.Prog.importCode(ta.value)) { G.ui.toast(t('set.imported')); setTimeout(() => location.reload(), 600); } else G.ui.toast(t('set.importBad')); } }, t('set.import'))), { title: t('set.import'), narrow: true }); } }, t('set.import')))),
