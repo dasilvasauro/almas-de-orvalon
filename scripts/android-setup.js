@@ -6,11 +6,127 @@ const mf = 'android/app/src/main/AndroidManifest.xml';
 if (fs.existsSync(mf)) {
   let s = fs.readFileSync(mf, 'utf8');
   if (!s.includes('android:screenOrientation') && process.env.ORVALON_FREE_ORIENTATION !== '1') s = s.replace('<activity', '<activity android:screenOrientation="portrait"');
+  if (!s.includes('REQUEST_INSTALL_PACKAGES')) s = s.replace('</manifest>', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>');
   fs.writeFileSync(mf, s);
 }
-// MainActivity: ignora o tamanho de fonte do sistema (evita layout quebrado) e força camada de hardware
+// MainActivity + AppUpdaterPlugin: ignora tamanho de fonte do sistema, força camada de hardware e registra atualizador nativo de APK
 const pkgDir = 'android/app/src/main/java/com/orvalon/almas';
-if (fs.existsSync(pkgDir)) fs.writeFileSync(pkgDir + '/MainActivity.java', `package com.orvalon.almas;
+if (fs.existsSync(pkgDir)) {
+  fs.writeFileSync(pkgDir + '/AppUpdaterPlugin.java', `package com.orvalon.almas;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+
+import androidx.core.content.FileProvider;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+@CapacitorPlugin(name = "AppUpdater")
+public class AppUpdaterPlugin extends Plugin {
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    @PluginMethod
+    public void downloadAndInstall(PluginCall call) {
+        final String downloadUrl = call.getString("url");
+        if (downloadUrl == null || downloadUrl.isEmpty()) {
+            call.reject("Missing APK download URL");
+            return;
+        }
+
+        final Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+            permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(permIntent);
+            JSObject res = new JSObject();
+            res.put("needsPermission", true);
+            call.resolve(res);
+            return;
+        }
+
+        executor.execute(() -> {
+            HttpURLConnection conn = null;
+            try {
+                String currentUrl = downloadUrl;
+                int redirects = 0;
+                while (redirects++ < 8) {
+                    conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(20000);
+                    conn.setReadTimeout(30000);
+                    conn.setRequestProperty("User-Agent", "AlmasDeOrvalon-Updater");
+                    int code = conn.getResponseCode();
+                    if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
+                            || code == HttpURLConnection.HTTP_SEE_OTHER || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (loc == null) throw new Exception("Redirect without Location");
+                        currentUrl = new URL(new URL(currentUrl), loc).toString();
+                        continue;
+                    }
+                    if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+                    break;
+                }
+
+                long total = conn.getContentLengthLong();
+                File apkFile = new File(ctx.getCacheDir(), "almas-de-orvalon-update.apk");
+                if (apkFile.exists()) apkFile.delete();
+
+                try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(apkFile)) {
+                    byte[] buf = new byte[16384];
+                    long loaded = 0;
+                    int lastPct = -1;
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                        loaded += n;
+                        int pct = total > 0 ? (int) Math.min(100, (loaded * 100L) / total) : -1;
+                        if (pct != lastPct) {
+                            lastPct = pct;
+                            JSObject ev = new JSObject();
+                            ev.put("pct", pct);
+                            ev.put("loaded", loaded);
+                            ev.put("total", total);
+                            notifyListeners("progress", ev);
+                        }
+                    }
+                    out.flush();
+                }
+
+                Uri apkUri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apkFile);
+                Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(installIntent);
+
+                JSObject res = new JSObject();
+                res.put("installed", true);
+                call.resolve(res);
+            } catch (Exception e) {
+                call.reject("Download/install failed: " + e.getMessage());
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+}
+`);
+  fs.writeFileSync(pkgDir + '/MainActivity.java', `package com.orvalon.almas;
 
 import android.os.Bundle;
 import android.view.View;
@@ -20,6 +136,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
+    registerPlugin(AppUpdaterPlugin.class);
     super.onCreate(savedInstanceState);
     WebSettings s = this.bridge.getWebView().getSettings();
     s.setTextZoom(100);
@@ -29,6 +146,7 @@ public class MainActivity extends BridgeActivity {
   }
 }
 `);
+}
 if (fs.existsSync(mf)) { let s2 = fs.readFileSync(mf, 'utf8'); if (!s2.includes('android:hardwareAccelerated')) s2 = s2.replace('<application', '<application android:hardwareAccelerated="true"'); fs.writeFileSync(mf, s2); }
 // versão do APK segue o package.json (1.4.0 -> versionCode 10400)
 const gr = 'android/app/build.gradle';
