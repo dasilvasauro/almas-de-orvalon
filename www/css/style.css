@@ -826,3 +826,7 @@ body.induel .bgglow{display:none}
 @keyframes godpulse{0%{box-shadow:0 0 0 0 transparent;filter:brightness(1)}35%{box-shadow:0 0 22px 4px var(--gg,#fff1b0),0 0 8px 2px var(--gc,#e8c25a);filter:brightness(1.28)}100%{box-shadow:0 0 0 0 transparent;filter:brightness(1)}}
 :fullscreen,:-webkit-full-screen{background:#100a15;width:100vw;height:100vh}
 :fullscreen #app,:-webkit-full-screen #app{width:100vw;height:100vh;max-width:none;max-height:none}
+/* atualizador */
+.updbar{width:100%;height:10px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;border:1px solid rgba(201,162,78,.35)}
+.updbar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#c9a24e,#ffe08a);transition:width .18s linear}
+.updnotes{max-height:180px;overflow:auto;white-space:pre-wrap;font-family:inherit;font-size:.82rem;line-height:1.35;padding:.6rem;border-radius:4px;background:rgba(12,6,20,.65);border:1px solid rgba(201,162,78,.22);color:var(--bone2);margin:0}

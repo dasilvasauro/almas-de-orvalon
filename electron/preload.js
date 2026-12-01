@@ -7,5 +7,13 @@ contextBridge.exposeInMainWorld('orvalonDesktop', {
     const fn = (_, v) => cb(!!v);
     ipcRenderer.on('fs:changed', fn);
     return () => ipcRenderer.removeListener('fs:changed', fn);
-  }
+  },
+  getEnv: () => ipcRenderer.invoke('upd:env'),
+  downloadAndInstall: (opts) => ipcRenderer.invoke('upd:install', opts),
+  onUpdateProgress: (cb) => {
+    const fn = (_, d) => cb(d);
+    ipcRenderer.on('upd:progress', fn);
+    return () => ipcRenderer.removeListener('upd:progress', fn);
+  },
+  openExternal: (url) => ipcRenderer.invoke('app:openExternal', url)
 });

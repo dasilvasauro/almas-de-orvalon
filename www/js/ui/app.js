@@ -93,7 +93,7 @@
       el('div.in', el('h2', t('mode.ranked')), el('div.row', el('span.rankb', { style: { color: r.t.color } }, r.label), el('small.muted', d.mmr + ' ' + t('mmr'))), el('p', t('mode.rankedDesc'))));
     const sc = el('div.scroll',
       el('div.hub-title', App.logo()),
-      el('div.daily', el('span.online', el('i'), t('online', { n: G.fmtN(G.Prog.onlineCount()) })), G.Prog.calCanClaim() ? el('button.chip.on', { onclick: () => App.go('calendar') }, '☾ ' + t('cal.waiting')) : null, G.Prog.totalPacks() ? el('button.chip', { onclick: () => App.go('shop') }, t('hub.boostersReady', { n: G.Prog.totalPacks() })) : null),
+      el('div.daily', el('span.online', el('i'), t('online', { n: G.fmtN(G.Prog.onlineCount()) })), G.Updater && G.Updater.last && G.Updater.last.available ? el('button.chip.on', { onclick: () => App.openUpdateModal(G.Updater.last) }, '✦ ' + t('upd.hubChip', { v: G.Updater.last.version })) : null, G.Prog.calCanClaim() ? el('button.chip.on', { onclick: () => App.go('calendar') }, '☾ ' + t('cal.waiting')) : null, G.Prog.totalPacks() ? el('button.chip', { onclick: () => App.go('shop') }, t('hub.boostersReady', { n: G.Prog.totalPacks() })) : null),
       cta,
       el('div.modes',
         mode('quick', 'h2_12', 'mode.quickDesc', () => App.setup('quick')),
@@ -626,11 +626,125 @@
     kids.push(el('div.section', el('h3', t('cup.rewards')), [1, 2, 3, 5].map((pl) => { const rw = G.Prog.CUP_REWARDS[pl]; return el('div.li', el('b', { style: { minWidth: '8.5em' } }, t('cup.pl' + pl)), el('span', { style: { marginLeft: 'auto', textAlign: 'right' } }, G.fmtN(rw.ess) + ' ' + t('shards') + ' + ' + rw.prim + ' ✦' + (rw.trophy ? ' + ' + t('cup.trophy') : ''))); }), el('small.muted', t('cup.rules'))));
     return el('div.scr', top(t('mode.cup')), el('div.scroll', kids));
   };
+  // ---------- modal de atualização ----------
+  App.openUpdateModal = function (info) {
+    if (!info) return;
+    const plat = info.plat || (G.Updater ? G.Updater.platform() : 'pwa');
+    const progBar = el('div.updbar', { style: { display: 'none' } }, el('i'));
+    const statusTxt = el('small.muted', '');
+    let m;
+    const btnInstall = el('button.btn.primary', {
+      onclick: async () => {
+        btnInstall.disabled = true;
+        progBar.style.display = 'block';
+        statusTxt.textContent = t('upd.downloading', { n: 0 });
+        try {
+          const r = await G.Updater.install(info, (p) => {
+            const pct = p && p.pct >= 0 ? p.pct : 0;
+            progBar.firstChild.style.width = pct + '%';
+            statusTxt.textContent = t('upd.downloading', { n: pct });
+          });
+          if (r && r.needsPermission) {
+            G.ui.toast(t('upd.perm'), null, 5000);
+            btnInstall.disabled = false;
+            progBar.style.display = 'none';
+            statusTxt.textContent = t('upd.perm');
+          } else if (r && r.relaunching) {
+            statusTxt.textContent = t('upd.relaunching');
+            G.ui.toast(t('upd.relaunching'));
+          } else if (r && r.downloaded) {
+            statusTxt.textContent = t('upd.downloaded', { f: r.downloaded });
+            G.ui.toast(t('upd.downloaded', { f: r.downloaded }), null, 4500);
+            btnInstall.disabled = false;
+          } else if (m) {
+            m.close();
+          }
+        } catch (e) {
+          G.ui.toast(t('upd.err'));
+          statusTxt.textContent = t('upd.err') + (e && e.message ? ' (' + e.message + ')' : '');
+          btnInstall.disabled = false;
+        }
+      }
+    }, plat === 'pwa' ? t('upd.reload') : t('upd.install'));
+    const body = el('div.col',
+      el('p', t('upd.ver', { v: info.current, p: t('upd.plat.' + plat) })),
+      info.notes ? el('pre.updnotes', info.notes.slice(0, 1200)) : null,
+      progBar,
+      statusTxt,
+      el('div.row.wrap', { style: { marginTop: '.4rem' } },
+        btnInstall,
+        el('button.btn.ghost', { onclick: () => G.openExternal(info.url) }, t('upd.openRel'))));
+    m = G.ui.modal(body, { title: t('upd.available', { v: info.version }), narrow: true });
+  };
   // ---------- opções ----------
   S.settings = function () {
     const d = P(); const st = d.settings;
     const slider = (k, lbl) => el('div.field', el('label', t(lbl)), el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: st[k], oninput: (e) => { st[k] = +e.target.value; G.audio.setVol(st.music, st.sfx); G.Prog.save(); }, onchange: () => G.audio.play('card') }));
     const opt = (k, vals, lbl) => el('div.field', el('label', t(lbl)), el('div.row.wrap', vals.map((v) => el('button.chip' + (st[k] === v[0] ? '.on' : ''), { onclick: () => { st[k] = v[0]; G.Prog.save(); if (k === 'gfx') G.applyGfx(); App.go('settings'); } }, v[1]))));
+    const syncSt = G.Sync ? G.Sync.status() : { connected: false };
+    const syncSection = G.Sync ? (() => {
+      if (!syncSt.connected) {
+        const inp = el('input', { type: 'password', placeholder: t('sync.tokenPh'), autocomplete: 'off', style: { width: '100%' } });
+        const btn = el('button.btn.primary', {
+          onclick: async () => {
+            if (!inp.value.trim()) return;
+            btn.disabled = true; btn.textContent = t('sync.connecting');
+            try {
+              const r = await G.Sync.connect(inp.value);
+              G.ui.toast(t(r.action === 'pulled' ? 'sync.pulled' : r.action === 'created' ? 'sync.created' : 'sync.pushed'));
+              App.go('settings');
+            } catch (e) {
+              G.ui.toast(t('sync.err', { m: e.message || '?' }), null, 4500);
+              btn.disabled = false; btn.textContent = t('sync.connect');
+            }
+          }
+        }, t('sync.connect'));
+        return el('div.field', el('label', t('sync.title')), el('small.muted', t('sync.desc')), el('small.muted', t('sync.step')),
+          el('div.col', { style: { gap: '.45rem', marginTop: '.4rem' } }, inp,
+            el('div.row.wrap', btn, el('button.btn', { onclick: () => G.openExternal(G.Sync.TOKEN_URL) }, t('sync.genToken')))));
+      }
+      const fmtTime = (ts) => ts ? new Date(ts).toLocaleString(G.lang === 'en' ? 'en-US' : 'pt-BR') : '—';
+      const runSync = async (mode) => {
+        if (mode === 'pull' && !(await G.ui.confirm(t('sync.pullQ')))) return;
+        if (mode === 'push' && !(await G.ui.confirm(t('sync.pushQ')))) return;
+        try {
+          const r = await G.Sync.sync(mode);
+          G.ui.toast(t(r.action === 'pulled' ? 'sync.pulled' : r.action === 'pushed' ? 'sync.pushed' : 'sync.uptodate'));
+          App.go('settings');
+        } catch (e) { G.ui.toast(t('sync.err', { m: e.message || '?' }), null, 4500); }
+      };
+      return el('div.field', el('label', t('sync.title')),
+        el('div.row.wrap', { style: { gap: '.4rem' } }, el('b', t('sync.connected', { u: syncSt.user || 'GitHub' })), el('small.muted', t('sync.last', { t: fmtTime(syncSt.lastSync) }))),
+        el('div.row.wrap', { style: { marginTop: '.4rem' } },
+          el('button.btn.primary', { onclick: () => runSync('auto') }, t('sync.now')),
+          el('button.btn', { onclick: () => runSync('push') }, t('sync.push')),
+          el('button.btn', { onclick: () => runSync('pull') }, t('sync.pull')),
+          el('button.btn.ghost', { onclick: async () => { if (await G.ui.confirm(t('sync.disconnectQ'))) { G.Sync.disconnect(); App.go('settings'); } } }, t('sync.disconnect'))),
+        el('div.row.wrap', { style: { marginTop: '.4rem', alignItems: 'center' } },
+          el('small.muted', t('sync.auto') + ': '),
+          [[true, t('yes')], [false, t('no')]].map((v) => el('button.chip' + (!!syncSt.auto === v[0] ? '.on' : ''), { onclick: () => { G.Sync.setAuto(v[0]); App.go('settings'); } }, v[1]))));
+    })() : null;
+    const updSection = G.Updater ? (() => {
+      const plat = G.Updater.platform();
+      const last = G.Updater.last;
+      const btn = el('button.btn', {
+        onclick: async () => {
+          btn.disabled = true; btn.textContent = t('upd.checking');
+          const info = await G.Updater.check();
+          btn.disabled = false; btn.textContent = t('upd.check');
+          if (info.available) App.openUpdateModal(info);
+          else if (info.err === 'offline') G.ui.toast(t('upd.offline'));
+          else if (info.err === 'no_release') G.ui.toast(t('upd.noRelease'));
+          else G.ui.toast(t('upd.upToDate', { v: info.current }));
+          App.go('settings');
+        }
+      }, t('upd.check'));
+      return el('div.field', el('label', t('upd.title')),
+        el('small.muted', t('upd.ver', { v: (last && last.current) || G.VERSION, p: t('upd.plat.' + plat) })),
+        el('div.row.wrap', { style: { marginTop: '.4rem' } },
+          btn,
+          last && last.available ? el('button.btn.primary', { onclick: () => App.openUpdateModal(last) }, t('upd.available', { v: last.version })) : null));
+    })() : null;
     const body = el('div.scroll', el('div.section.col',
       el('div.field', el('label', t('set.lang')), el('div.row', [['pt', 'Português (Brasil)'], ['en', 'English']].map(([k, l]) => el('button.chip' + (G.lang === k ? '.on' : ''), { onclick: () => { d.lang = k; G.lang = k; G.Prog.save(); App.go('settings'); } }, l)))),
       slider('music', 'set.music'), slider('sfx', 'set.sfx'),
@@ -652,6 +766,8 @@
             App.go('settings');
           }
         }, v[1])))) : null,
+      syncSection,
+      updSection,
       el('div.field', el('label', t('set.backup')), el('small.muted', t('set.backupDesc')), el('div.row.wrap', { style: { marginTop: '.4rem' } },
         el('button.btn', { onclick: async () => { const c = G.Prog.exportCode(); let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch (e) { } const ta = el('textarea', { readonly: true, style: { width: '100%', height: '120px', fontSize: '.7rem' } }); ta.value = c; G.ui.modal(el('div.col', el('p', t(ok ? 'set.copied' : 'set.copyManual')), ta), { title: t('set.export'), narrow: true }); setTimeout(() => ta.select(), 100); } }, t('set.export')),
         el('button.btn', { onclick: () => { const ta = el('textarea', { placeholder: 'ORV1:…', style: { width: '100%', height: '120px', fontSize: '.7rem' } }); let m; m = G.ui.modal(el('div.col', el('p', t('set.importDesc')), ta, el('button.btn.primary', { onclick: async () => { if (!(await G.ui.confirm(t('set.importQ')))) return; if (G.Prog.importCode(ta.value)) { G.ui.toast(t('set.imported')); setTimeout(() => location.reload(), 600); } else G.ui.toast(t('set.importBad')); } }, t('set.import'))), { title: t('set.import'), narrow: true }); } }, t('set.import')))),

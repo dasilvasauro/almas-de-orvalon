@@ -36,6 +36,23 @@
     }
     G.App.go('hub');
     G.applyGfx(); if (G.Prog.calCanClaim()) setTimeout(() => G.ui.toast(G.t('cal.waiting')), 1400);
+    // sincronização automática na nuvem (GitHub Gist)
+    if (G.Sync && G.Sync.isConnected() && G.Sync.cfg().auto && navigator.onLine !== false) {
+      G.Sync.sync('auto').then((r) => {
+        if (r && r.action === 'pulled') { G.ui.toast('☁ ' + G.t('sync.pulled')); if (G.App.cur === 'hub') G.App.go('hub'); }
+      }).catch(() => { });
+    }
+    // verificação silenciosa de atualizações
+    if (G.Updater && navigator.onLine !== false) {
+      setTimeout(() => {
+        G.Updater.check().then((info) => {
+          if (info && info.available) {
+            G.ui.toast('✦ ' + G.t('upd.available', { v: info.version }), null, 4500);
+            if (G.App.cur === 'hub') G.App.go('hub');
+          }
+        }).catch(() => { });
+      }, 2200);
+    }
   }
   // PWA (GitHub Pages): guarda o jogo para jogar offline. Não roda no app Android, no Linux nem no arquivo único.
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor && !G.SINGLE) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
