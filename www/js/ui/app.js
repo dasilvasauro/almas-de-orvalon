@@ -103,11 +103,15 @@
   S.hub = function () {
     const d = P(); const r = G.Prog.rankOf(d.mmr);
     const bar = el('div.topbar.hubbar',
-      el('button.avatar', { style: { backgroundImage: `url(${G.artUrl(d.avatar)})` }, 'aria-label': t('nav.prof'), onclick: () => App.go('profile') }),
-      el('div.grow', el('div.row', el('b.lvl', d.name), rankBadge(d.mmr)), el('div.row', el('small.muted', t('level') + ' ' + d.level), el('div.xpbar', el('i', { style: { width: (100 * d.xp / G.Prog.xpNeed(d.level)) + '%' } })))),
-      resBar(),
-      G.fullscreen && G.fullscreen.supported() ? el('button.btn.icon.ghost', { dataset: { fsbtn: '1' }, html: G.fullscreen.is() ? I().fsExit : I().fs, 'aria-label': t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), title: t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), onclick: () => G.fullscreen.toggle() }) : null,
-      el('button.btn.icon.ghost', { html: I().gear, 'aria-label': t('settings'), onclick: () => App.go('settings') }));
+      el('div.hub-id',
+        el('button.avatar', { style: { backgroundImage: `url(${G.artUrl(d.avatar)})` }, 'aria-label': t('nav.prof'), onclick: () => App.go('profile') }),
+        el('div.hub-u',
+          el('div.hub-u1', el('b.lvl', d.name), rankBadge(d.mmr)),
+          el('div.hub-u2', el('small.muted', t('level') + ' ' + d.level), el('div.xpbar', el('i', { style: { width: (100 * d.xp / G.Prog.xpNeed(d.level)) + '%' } }))))),
+      el('div.hub-res', resBar()),
+      el('div.hub-acts',
+        G.fullscreen && G.fullscreen.supported() ? el('button.btn.icon.ghost', { dataset: { fsbtn: '1' }, html: G.fullscreen.is() ? I().fsExit : I().fs, 'aria-label': t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), title: t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), onclick: () => G.fullscreen.toggle() }) : null,
+        el('button.btn.icon.ghost', { html: I().gear, 'aria-label': t('settings'), title: t('settings'), onclick: () => App.go('settings') })));
     const mode = (k, art, desc, fn) => el('button.mode', { onclick: fn }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl(art)})` } }), el('div.in', el('h3', t('mode.' + k)), el('small', t(desc))));
     const cta = el('button.cta', { onclick: () => App.setup('ranked') }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl('h2_15')})` } }), el('div.shade'),
       el('div.in', el('h2', t('mode.ranked')), el('div.row', el('span.rankb', { style: { color: r.t.color } }, r.label), el('small.muted', d.mmr + ' ' + t('mmr'))), el('p', t('mode.rankedDesc'))));
@@ -123,10 +127,10 @@
         mode('spectate', 'h2_04', 'mode.spectateDesc', () => App.setup('spectate')),
         mode('learn', 'e2_11', 'mode.learnDesc', () => App.go('tutorial', 0)),
         mode('ranking', 'h2_01', 'mode.rankingDesc', () => App.go('ranking')),
-        mode('cup', 'h2_15', 'mode.cupDesc', () => App.go('cup')),
+        mode('cup', 'h2_02', 'mode.cupDesc', () => App.go('cup')),
         mode('runes', 'h2_14', 'mode.runesDesc', () => App.go('runes')),
         mode('cal', 'r1_05', 'mode.calDesc', () => App.go('calendar')),
-        mode('chron', 'h2_01', 'mode.chronDesc', () => App.go('chronicle')),
+        mode('chron', 'r1_02', 'mode.chronDesc', () => App.go('chronicle')),
         mode('ach', 'e1_25', 'mode.achDesc', () => App.go('achievements'))));
     return el('div.scr', bar, sc);
   };

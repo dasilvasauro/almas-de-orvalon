@@ -59,7 +59,7 @@
       z.bar1 = el('div.pbar'); z.bench1 = el('div.bench', { dataset: { drop: 'bench1' } }); z.row1 = el('div.arow');
       z.tools = el('div.tools'); z.info = el('div.info'); z.btns = el('div.btns');
       z.mid = el('div.mid' + (this.cfg.spectate ? '.spec' : ''), el('div.midL', z.tools), z.info, z.btns);
-      this._onResize = () => this.fanHand();
+      this._onResize = () => { this._rr = null; this.fanHand(); };
       addEventListener('resize', this._onResize);
       z.row0 = el('div.arow'); z.bench0 = el('div.bench', { dataset: { drop: 'bench0' } }); z.bar0 = el('div.pbar'); z.hand = el('div.hand');
       this.board = el('div.board', z.bar1, z.bench1, z.row1, z.mid, z.row0, z.bench0, z.bar0, z.hand);
@@ -76,33 +76,39 @@
       this.bindHand();
       if (this.cfg.spectate) this.buildSpec();
     }
-    // ---------- reflexos e manchas no terreno da arena ----------
+    // ---------- reflexos, manchas no terreno e tipos de sangue ----------
+    rootRect() { return this._rr || (this._rr = this.root.getBoundingClientRect()); }
+    bloodKind(u) { const I = u && this.g.inst[u]; return I && G.bloodOf ? G.bloodOf(I.id) : 'red'; }
     groundPulse(x, y, color, radius, dur, mode) {
       if (!this.groundStains || !color) return;
-      const rr = this.root.getBoundingClientRect();
+      const rr = this.rootRect();
       const lx = x == null ? rr.width / 2 : (x - rr.left);
       const ly = y == null ? rr.height / 2 : (y - rr.top);
-      const sz = radius || Math.min(rr.width, rr.height) * 0.56;
-      const d = this.dur(dur || 1100);
+      const sz = radius || Math.min(rr.width, rr.height) * 0.52;
+      const d = this.dur(dur || 950);
       const node = el('div.arena-glow' + (mode ? '.' + mode : ''), {
         style: { left: lx + 'px', top: ly + 'px', width: sz + 'px', height: sz + 'px', '--gc': color, animationDuration: d + 'ms' }
       });
       this.groundStains.appendChild(node);
       setTimeout(() => node.remove(), d + 80);
     }
-    groundBlood(x, y, big) {
+    groundBlood(x, y, big, kind) {
       if (!this.groundStains || x == null) return;
-      const rr = this.root.getBoundingClientRect();
+      kind = kind || 'red';
+      const rr = this.rootRect();
       const lx = x - rr.left + (Math.random() - 0.5) * 18;
       const ly = y - rr.top + (Math.random() - 0.5) * 18;
-      const sz = (big ? 118 : 74) + Math.random() * (big ? 42 : 28);
+      const sz = (big ? 114 : 72) + Math.random() * (big ? 38 : 24);
       const rot = Math.round(Math.random() * 360);
-      const st = el('div.arena-blood' + (big ? '.big' : ''), {
-        style: { left: lx + 'px', top: ly + 'px', width: sz + 'px', height: (sz * (0.78 + Math.random() * 0.3)) + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` }
+      const st = el('div.arena-blood.b-' + kind + (big ? '.big' : ''), {
+        style: { left: lx + 'px', top: ly + 'px', width: sz + 'px', height: (sz * (0.78 + Math.random() * 0.28)) + 'px', transform: `translate3d(-50%,-50%,0) rotate(${rot}deg)` }
       });
       this.groundStains.appendChild(st);
+      requestAnimationFrame(() => st.classList.add('in'));
+      const cap = G.gfxLevel() <= 1 ? 7 : 12;
       const all = this.groundStains.querySelectorAll('.arena-blood');
-      if (all.length > 14) all[0].remove();
+      if (all.length > cap) all[0].remove();
+      setTimeout(() => { st.classList.add('fade'); setTimeout(() => st.remove(), 1200); }, 18000);
     }
     updateGroundAmbient() {
       if (!this.groundTint) return;
@@ -212,7 +218,42 @@
     // ---------- renderização ----------
     tokEl(u) { return this.root.querySelector(`.tok[data-u="${u}"]`); }
     snap() { const m = new Map(); G.$$('[data-u]', this.root).forEach((e) => m.set(e.dataset.u, { r: e.getBoundingClientRect(), el: e })); return m; }
-    render() {
+    boardSig() {
+      const g = this.g;
+      const tokSig = (u) => { if (!u) return ''; const I = g.inst[u]; return u + ':' + (I ? I.id + ':' + (I.relic || '') : ''); };
+      return g.turn + ':' + g.cur + ':' + this.handP() + ':' + (this.canAct() ? 1 : 0) + ':' + (this.tmode ? 't' : '') + ':' + (this.askState ? 'a' : '') + '|' +
+        [0, 1].map((p) => {
+          const pl = g.P[p];
+          return [tokSig(pl.active), pl.bench.map(tokSig).join(','), pl.hand.join(','), pl.god || '', pl.conts.map((x) => x.uid + ':' + x.exp).join(','), pl.prizes.length, pl.deck.length, pl.discard.length, pl.flags ? (pl.flags.attached ? 1 : 0) + '' + (pl.flags.action ? 1 : 0) + '' + (pl.flags.retreated ? 1 : 0) : ''].join(';');
+        }).join('|');
+    }
+    // atualização leve in-place de HP, condições e cargas (evita reconstruir o DOM inteiro durante ataques!)
+    refreshStats() {
+      const g = this.g;
+      for (const u of g.allInPlay()) {
+        const n = this.tokEl(u); if (!n) return false;
+        const I = g.inst[u]; const max = g.maxHP(u); const left = Math.max(0, max - (I.dmg || 0)); const pct = 100 * left / max;
+        const bar = n.querySelector('.hp i'); const txt = n.querySelector('.hp span');
+        if (bar) { bar.style.width = pct + '%'; bar.className = pct < 25 ? 'low' : pct < 50 ? 'mid' : ''; }
+        if (txt) txt.textContent = left + '/' + max;
+        const condBox = n.querySelector('.conds');
+        if (condBox) {
+          const conds = Object.keys(I.conds || {}).filter((k) => I.conds[k]).map((k) => el('i', { style: { color: CC[k], borderColor: CC[k] } }, t('cs.' + k)));
+          (I.effs || []).forEach((e) => { const k = { noRetreat: 'es.seal', noAtk: 'es.tired', guard: 'es.guard', atk: 'es.atk', force: 'es.force', aegis: 'es.aegis', ward: 'es.ward', feeble: 'es.feeble', expose: 'es.expose' }[e.k]; if (k) conds.push(el('i.e', t(k))); });
+          G.fill(condBox, ...conds);
+        }
+        const chBox = n.querySelector('.ch');
+        if (chBox && chBox.childElementCount !== (I.att || []).length) {
+          G.fill(chBox, ...(I.att || []).map((x) => G.orb(g.c(x).aff)));
+        }
+      }
+      return true;
+    }
+    render(force) {
+      const sig = this.boardSig();
+      if (!force && this._lastSig === sig && this.refreshStats()) return;
+      this._lastSig = sig;
+      this._rr = null;
       const before = this.snap();
       for (const p of [0, 1]) { this.renderBar(p); this.renderBench(p); this.renderRow(p); }
       this.renderMid(); this.renderHand();
@@ -258,7 +299,19 @@
     fxNode(cls, x, y, vars) { const n = el('div.fxl.' + cls, { style: Object.assign({ left: x + 'px', top: y + 'px' }, vars || {}) }); document.body.appendChild(n); setTimeout(() => n.remove(), 4000); return n; }
     orbFly(ax, ay, bx, by, pal, d) {
       const orb = this.fxNode('fxorb', ax, ay, { '--c1': pal[0], '--c2': pal[1], '--s': '26px' }); const lv = G.gfxLevel();
-      return new Promise((res) => { const t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / d); const e = k * k * (3 - 2 * k); const x = ax + (bx - ax) * e, y = ay + (by - ay) * e - Math.sin(k * Math.PI) * 34; orb.style.left = x + 'px'; orb.style.top = y + 'px'; if (lv > 0 && Math.random() < 0.7) G.fx.burst(x, y, { n: 2, color: pal, spd: 0.5, grav: 0, size: 2.2, life: 22 }); if (k < 1) requestAnimationFrame(step); else { orb.remove(); res(); } }; requestAnimationFrame(step); });
+      const dx = bx - ax, dy = by - ay;
+      return new Promise((res) => {
+        const t0 = performance.now();
+        const step = () => {
+          const k = Math.min(1, (performance.now() - t0) / d);
+          const e = k * k * (3 - 2 * k);
+          const ox = dx * e, oy = dy * e - Math.sin(k * Math.PI) * 34;
+          orb.style.transform = `translate3d(${ox.toFixed(1)}px,${oy.toFixed(1)}px,0)`;
+          if (lv > 1 && Math.random() < 0.55) G.fx.burst(ax + ox, ay + oy, { n: 2, color: pal, spd: 0.5, grav: 0, size: 2.2, life: 20 });
+          if (k < 1) requestAnimationFrame(step); else { orb.remove(); res(); }
+        };
+        requestAnimationFrame(step);
+      });
     }
     async ranged(a, b, st, pal) {
       const [ax, ay] = this.center(a), [bx, by] = this.center(b); const dx = bx - ax, dy = by - ay; const ang = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -293,17 +346,22 @@
       }
       a.animate([{ transform: 'none' }, { transform: `translate(${dx * 0.42}px,${dy * 0.42}px) scale(1.08)` }, { transform: 'none' }], { duration: this.dur(st === 'claw' ? 320 : 380), easing: 'ease-in-out' }); await this.wait(170);
     }
-    styledSlash(n, st, aff, pal) {
+    styledSlash(n, st, aff, pal, pt) {
       if (st === 'slam' || st === 'orb' || st === 'arrow' || st === 'gun') return;
-      const [x, y] = this.center(n); const id = 'sg' + Math.random().toString(36).slice(2, 7);
+      const [x, y] = pt || this.center(n); const id = 'sg' + Math.random().toString(36).slice(2, 7);
       const SH = { ign: ['M14 112 Q60 20 136 34', 9, '#ff5a1f', '#ffe08a'], sac: ['M22 22 L128 128 M128 22 L22 128', 6, '#fff3c4', '#ffd27a'], occ: ['M30 20 Q70 80 60 130 M60 14 Q100 74 90 124 M90 10 Q130 70 120 120', 4, '#8a2be2', '#e0c0ff'], ene: ['M20 30 L66 64 L54 76 L104 104 L92 114 L136 128', 5, '#4ab8ff', '#ffffff'], pri: ['M12 100 L40 82 L52 94 L84 58 L96 70 L138 36', 7, '#46c65a', '#d9ff9a'] };
       let [path, w, c1, c2] = SH[aff] || SH.ign;
       if (st === 'claw') { path = 'M40 18 Q70 70 52 132 M70 14 Q100 66 82 128 M100 10 Q130 62 112 124'; w = 5; c1 = pal[0]; c2 = '#fff'; }
-      const svg = el('div.fxl.fxslash', { style: { left: x + 'px', top: y + 'px' }, html: `<svg viewBox="0 0 150 150" width="150" height="150"><defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><path d="${path}" stroke="${c1}" stroke-width="${w * 2.4}" fill="none" stroke-linecap="round" opacity=".35" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/><path d="${path}" stroke="url(#${id})" stroke-width="${w}" fill="none" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>` });
-      document.body.appendChild(svg); const d = this.dur(aff === 'ene' ? 200 : 300);
-      G.$$('path', svg).forEach((p) => p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: d, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }));
-      svg.animate([{ opacity: 1, transform: 'scale(.9) rotate(-6deg)' }, { opacity: 1, transform: 'scale(1.05) rotate(0deg)', offset: 0.5 }, { opacity: 0, transform: 'scale(1.12)' }], { duration: d + 320, easing: 'ease-out' }).onfinish = () => svg.remove();
-      if (aff === 'ign') G.fx.burst(x, y, { n: 16, color: ['#ff5a1f', '#ffd27a'], spd: 2.4, grav: -0.05, size: 2, life: 30 });
+      const hi = G.gfxLevel() >= 2;
+      const dash = hi ? ' pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"' : '';
+      const svg = el('div.fxl.fxslash', { style: { left: x + 'px', top: y + 'px' }, html: `<svg viewBox="0 0 150 150" width="150" height="150"><defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><path d="${path}" stroke="${c1}" stroke-width="${w * 2.2}" fill="none" stroke-linecap="round" opacity=".32"${dash}/><path d="${path}" stroke="url(#${id})" stroke-width="${w}" fill="none" stroke-linecap="round"${dash}/></svg>` });
+      document.body.appendChild(svg); const d = this.dur(aff === 'ene' ? 190 : 280);
+      if (hi) G.$$('path', svg).forEach((p) => p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: d, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }));
+      svg.animate(hi
+        ? [{ opacity: 1, transform: 'scale(.9) rotate(-6deg)' }, { opacity: 1, transform: 'scale(1.05) rotate(0deg)', offset: 0.5 }, { opacity: 0, transform: 'scale(1.12)' }]
+        : [{ opacity: 0, transform: 'translate3d(-12px,10px,0) scale(.55) rotate(-10deg)' }, { opacity: 1, transform: 'translate3d(0,0,0) scale(1.05) rotate(0deg)', offset: 0.35 }, { opacity: 0, transform: 'translate3d(6px,-6px,0) scale(1.14)' }],
+        { duration: d + 260, easing: 'ease-out' }).onfinish = () => svg.remove();
+      if (aff === 'ign') G.fx.burst(x, y, { n: 12, color: ['#ff5a1f', '#ffd27a'], spd: 2.4, grav: -0.05, size: 2, life: 26 });
       if (aff === 'ene') G.fx.sparks(x, y, ['#4ab8ff', '#fff']);
       if (aff === 'sac') G.fx.ring(x, y, ['#fff3c4']);
     }
@@ -651,10 +709,50 @@
       this.logEl.appendChild(el('div.le.' + (e.a.p != null ? 'p' + e.a.p : 'sys'), s)); this.logEl.scrollTop = 1e6;
     }
     center(n) { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
-    floatAt(n, text, cls, dy) {
-      if (!n) return; const [x, y] = this.center(n); const rr = this.root.getBoundingClientRect();
-      const f = el('div.floatnum.' + cls, { style: { left: (x - rr.left) + 'px', top: (y - rr.top + (dy || 0)) + 'px', animationDuration: this.dur(1100) + 'ms' } }, text);
-      this.root.appendChild(f); setTimeout(() => f.remove(), this.dur(1150));
+    floatAt(n, text, cls, dy, pt) {
+      if (!n && !pt) return; const [x, y] = pt || this.center(n); const rr = this.rootRect();
+      const f = el('div.floatnum.' + cls, { style: { left: (x - rr.left) + 'px', top: (y - rr.top + (dy || 0)) + 'px', animationDuration: this.dur(1050) + 'ms' } }, text);
+      this.root.appendChild(f); setTimeout(() => f.remove(), this.dur(1100));
+    }
+    hitShake(n) {
+      if (!n) return;
+      n.animate([
+        { transform: 'translate3d(0,0,0)' },
+        { transform: 'translate3d(-5px,2px,0) rotate(-2deg)', offset: 0.2 },
+        { transform: 'translate3d(5px,-2px,0) rotate(2deg)', offset: 0.4 },
+        { transform: 'translate3d(-3px,1px,0)', offset: 0.65 },
+        { transform: 'translate3d(3px,0,0)', offset: 0.85 },
+        { transform: 'translate3d(0,0,0)' }
+      ], { duration: this.dur(320), easing: 'ease-out' });
+    }
+    // animação de energização distinta para cada tipo de Carga (ign, sac, occ, ene, pri, neu)
+    energize(n, aff, pt) {
+      if (!n) return;
+      aff = aff || 'neu';
+      const [x, y] = pt || this.center(n);
+      const rr = this.rootRect();
+      const A = G.AFF[aff] || G.AFF.neu;
+      const d = this.dur(760);
+      const SVGS = {
+        ign: '<svg viewBox="0 0 120 120"><path d="M60 12 C74 34 88 46 84 72 C82 90 72 102 60 106 C48 102 38 90 36 72 C32 46 46 34 60 12 Z" fill="none" stroke="var(--ec)" stroke-width="4" opacity=".9"/><path d="M60 32 C68 48 76 58 72 76 C70 88 64 95 60 98 C56 95 50 88 48 76 C44 58 52 48 60 32 Z" fill="var(--eg)" opacity=".45"/><path d="M28 96 Q24 68 38 46 M92 96 Q96 68 82 46" fill="none" stroke="var(--eg)" stroke-width="3.5" stroke-linecap="round"/></svg>',
+        sac: '<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="38" fill="none" stroke="var(--eg)" stroke-width="2.5" stroke-dasharray="6 5"/><path d="M60 6 L66 52 L114 60 L66 68 L60 114 L54 68 L6 60 L54 52 Z" fill="var(--eg)" opacity=".75"/><circle cx="60" cy="60" r="14" fill="#fff" opacity=".85"/></svg>',
+        occ: '<svg viewBox="0 0 120 120"><path d="M60 12 A48 48 0 0 1 108 60 M60 108 A48 48 0 0 1 12 60" fill="none" stroke="var(--ec)" stroke-width="5" stroke-linecap="round"/><path d="M60 24 A36 36 0 0 0 24 60 M60 96 A36 36 0 0 0 96 60" fill="none" stroke="var(--eg)" stroke-width="3.5" stroke-linecap="round"/><polygon points="60,26 89,76 31,76" fill="none" stroke="var(--eg)" stroke-width="2.2" opacity=".8"/><circle cx="60" cy="60" r="10" fill="var(--ec)" opacity=".7"/></svg>',
+        ene: '<svg viewBox="0 0 120 120"><path d="M24 22 L48 48 L36 58 L64 88 M96 20 L74 48 L86 56 L58 92 M16 64 L44 56 L52 68 L82 54 L104 62" fill="none" stroke="var(--eg)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 22 L48 48 L36 58 L64 88 M96 20 L74 48 L86 56 L58 92" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        pri: '<svg viewBox="0 0 120 120"><path d="M26 94 C18 62 34 32 60 16 C86 32 102 62 94 94" fill="none" stroke="var(--ec)" stroke-width="4" stroke-linecap="round"/><path d="M60 102 C44 82 44 48 60 22 C76 48 76 82 60 102 Z" fill="var(--eg)" opacity=".35" stroke="var(--eg)" stroke-width="2.4"/><circle cx="60" cy="60" r="30" fill="none" stroke="var(--eg)" stroke-width="2" stroke-dasharray="5 6"/></svg>',
+        neu: '<svg viewBox="0 0 120 120"><polygon points="60,10 102,60 60,110 18,60" fill="none" stroke="#fff" stroke-width="3.2"/><polygon points="60,24 88,60 60,96 32,60" fill="var(--eg)" opacity=".35" stroke="var(--ec)" stroke-width="2"/><circle cx="60" cy="60" r="44" fill="none" stroke="var(--eg)" stroke-width="2" opacity=".7"/></svg>'
+      };
+      const fx = el('div.fxchg.chg-' + aff, {
+        style: { left: (x - rr.left) + 'px', top: (y - rr.top) + 'px', '--ec': A.color, '--eg': A.glow, animationDuration: d + 'ms' }
+      }, el('div.chg-ring'), el('div.chg-sig', { html: SVGS[aff] || SVGS.neu }));
+      this.root.appendChild(fx);
+      setTimeout(() => fx.remove(), d + 80);
+      n.animate([
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.09)', offset: 0.35 },
+        { transform: 'scale(1)' }
+      ], { duration: this.dur(460), easing: 'cubic-bezier(.2,.8,.3,1)' });
+      G.fx.energize(x, y, aff);
+      this.groundPulse(x, y, A.color, 210, 780);
     }
     async banner(title, sub, ms) { const b = el('div.banner', { style: { animationDuration: this.dur(ms || 1100) + 'ms' } }, el('h2', title), sub ? el('small', sub) : null); this.root.appendChild(b); await this.wait(ms || 1100); b.remove(); }
     async showcase(u, ms) { const id = this.g.inst[u].id; const s = el('div.showcase', G.ui.card(id, { w: Math.min(innerWidth * 0.58, 240) })); this.root.appendChild(s); G.audio.play('card'); await this.wait(ms); s.remove(); }
@@ -692,17 +790,22 @@
       for (let k = 1; k <= 7; k++) setTimeout(() => { const q = p.getBoundingClientRect(); if (q.width) G.fx.burst(q.left + q.width / 2, q.top + q.height / 2, { n: 4, color: [color, '#fff'], spd: 0.6, grav: 0, size: 2, life: 18 }); }, D * k / 8);
       await this.wait(360); p.remove();
     }
-    decal(n) {
-      if (!n) return; const r = n.getBoundingClientRect(), rr = this.root.getBoundingClientRect(); const s = [];
-      for (let k = 0; k < 6; k++) { const x = 10 + Math.random() * 80, y = 10 + Math.random() * 75, q = 10 + Math.random() * 20; s.push(`radial-gradient(circle at ${x}% ${y}%, rgba(130,0,12,.95) 0 ${q * 0.4}%, rgba(90,0,8,.55) ${q * 0.65}%, transparent ${q}%)`); }
-      const d = el('div.decal', { style: { left: (r.left - rr.left) + 'px', top: (r.top - rr.top) + 'px', width: r.width + 'px', height: r.height + 'px', background: s.join(',') } });
-      this.root.appendChild(d); setTimeout(() => d.remove(), 2600);
+    decal(n, kind, rect) {
+      if (!n || G.gfxLevel() <= 0) return;
+      const r = rect || n.getBoundingClientRect(), rr = this.rootRect();
+      const pal = (G.BLOOD_PAL && G.BLOOD_PAL[kind || 'red']) || { decal: ['rgba(138,8,18,.92)', 'rgba(84,4,10,.62)'] };
+      const c1 = pal.decal[0], c2 = pal.decal[1];
+      const count = G.gfxLevel() >= 2 ? 5 : 3;
+      const s = [];
+      for (let k = 0; k < count; k++) { const x = 14 + Math.random() * 72, y = 14 + Math.random() * 68, q = 12 + Math.random() * 18; s.push(`radial-gradient(circle at ${x}% ${y}%, ${c1} 0 ${q * 0.42}%, ${c2} ${q * 0.68}%, transparent ${q}%)`); }
+      const d = el('div.decal.b-' + (kind || 'red'), { style: { left: (r.left - rr.left) + 'px', top: (r.top - rr.top) + 'px', width: r.width + 'px', height: r.height + 'px', background: s.join(',') } });
+      this.root.appendChild(d); setTimeout(() => d.remove(), 2200);
     }
-    shake(px) { this.board.animate([0, 1, 2, 3, 4, 5].map((k) => ({ transform: k === 5 ? 'none' : `translate(${(Math.random() * 2 - 1) * px}px,${(Math.random() * 2 - 1) * px}px)` })), { duration: this.dur(320), easing: 'linear' }); }
+    shake(px) { this.board.animate([0, 1, 2, 3, 4, 5].map((k) => ({ transform: k === 5 ? 'translate3d(0,0,0)' : `translate3d(${((Math.random() * 2 - 1) * px).toFixed(1)}px,${((Math.random() * 2 - 1) * px).toFixed(1)}px,0)` })), { duration: this.dur(280), easing: 'linear' }); }
     mcircleXY(x, y, color) {
-      const rr = this.root.getBoundingClientRect();
-      const c = el('div.mcircle', { style: { left: (x - rr.left) + 'px', top: (y - rr.top) + 'px', color, animationDuration: this.dur(1000) + 'ms' }, html: MCSVG });
-      this.root.appendChild(c); setTimeout(() => c.remove(), this.dur(1050)); G.fx.spiral(x, y, [color, '#fff']);
+      const rr = this.rootRect();
+      const c = el('div.mcircle', { style: { left: (x - rr.left) + 'px', top: (y - rr.top) + 'px', color, animationDuration: this.dur(960) + 'ms' }, html: MCSVG });
+      this.root.appendChild(c); setTimeout(() => c.remove(), this.dur(1020)); G.fx.spiral(x, y, [color, '#fff']);
     }
     mcircle(n, color) { if (!n) return; const [x, y] = this.center(n); this.mcircleXY(x, y, color); }
     async outro(r) {
@@ -786,7 +889,24 @@
         case 'turn': this.render(); this.resetTurnTimer(); G.audio.play('turn'); return this.banner(this.humans[d.p] && d.p === this.handP() && !this.hotseat && !this.cfg.spectate ? t('d.yourTurn') : t('d.turnOf', { n: g.P[d.p].name }), t('d.turnN', { n: g.turn }), 1000);
         case 'coin': return this.coin(d);
         case 'play': G.audio.play('place'); this.render(); await this.wait(380); { const n = this.tokEl(d.u); if (n) { const [x, y] = this.center(n); G.fx.burst(x, y, { n: 18, color: ['#e8dcc2', '#c9a24e'], spd: 2.2, grav: 0.05, size: 2, life: 30 }); this.groundPulse(x, y, G.AFF[g.c(d.u).aff].color, 180, 750); } } return;
-        case 'attach': { G.audio.play('charge'); const col = G.AFF[g.c(d.u).aff].glow; const src = d.from ? this.tokEl(d.from) : null; const sc = src ? this.center(src) : null; this.render(); await this.wait(d.steal ? 120 : 300); const n = this.tokEl(d.target); if (n) { const [x, y] = this.center(n); if (sc) await this.orbFly(sc[0], sc[1], x, y, [col, '#fff'], this.dur(420)); G.fx.ring(x, y, [col]); G.fx.burst(x, y, { n: 14, color: [col, '#fff'], spd: 1.8, grav: -0.04, size: 2, life: 30 }); this.groundPulse(x, y, col, 220, 820); if (d.steal) { this.floatAt(n, t('d.stolen'), 'txt'); await this.wait(420); } } return; }
+        case 'attach': {
+          const chAff = g.c(d.u).aff || 'neu';
+          const col = G.AFF[chAff].glow;
+          const src = d.from ? this.tokEl(d.from) : null;
+          const sc = src ? this.center(src) : null;
+          G.audio.play('charge_' + chAff);
+          this.render(true);
+          await this.wait(d.steal ? 110 : 240);
+          const n = this.tokEl(d.target);
+          if (n) {
+            const pt = this.center(n);
+            if (sc) await this.orbFly(sc[0], sc[1], pt[0], pt[1], [col, '#fff'], this.dur(380));
+            this.energize(n, chAff, pt);
+            if (d.steal) { this.floatAt(n, t('d.stolen'), 'txt', 0, pt); await this.wait(420); }
+            else await this.wait(220);
+          }
+          return;
+        }
         case 'relic': { G.audio.play('place'); this.render(); await this.wait(300); const n = this.tokEl(d.target || d.u); if (n) { const [x, y] = this.center(n); G.fx.ring(x, y, ['#ffe08a']); this.mcircle(n, '#e7c873'); this.groundPulse(x, y, '#c94080', 240, 900); } return this.wait(200); }
         case 'ascend': { G.audio.play('rare'); this.render(); await this.wait(380); const n = this.tokEl(d.u); if (n) { const [x, y] = this.center(n); const gc = G.AFF[g.c(d.u).aff].glow; this.beam(x, y, gc); G.fx.soul(x, y, [gc, '#fff']); this.groundPulse(x, y, gc, 300, 1200, 'divine'); } return this.wait(350); }
         case 'god': { G.audio.play('choir', [57, 64, 69]); const gcol = G.AFF[g.c(d.u).aff].glow || '#ffe08a'; this.groundPulse(null, null, gcol, Math.max(innerWidth, innerHeight) * 0.72, 1300, 'divine'); await this.showcase(d.u, 900); this.render(); const dz = this.godEl(d.p); if (dz) { const [x, y] = this.center(dz); this.beam(x, y, gcol); } await this.godWave(d.p, d.u); return; }
@@ -807,25 +927,30 @@
           if ((d.bench || d.splash) && !['arrow', 'gun', 'orb'].includes(stl)) stl = 'orb';
           const ranged = ['arrow', 'gun', 'orb'].includes(stl);
           if (a && ranged) await this.ranged(a, b, stl, pal); else if (a) await this.melee(a, b, stl);
-          this.styledSlash(b, stl, d.aff, pal); G.audio.play(stl === 'gun' ? 'hit' : 'slash');
-          const [x, y] = this.center(b);
-          this.groundPulse(x, y, G.AFF[d.aff].color, d.v >= 70 ? 340 : 250, 950, 'impact');
+          // mede o retângulo do alvo UMA única vez ANTES de inserir nós de FX (evita forced reflows em série!)
+          const br = b.getBoundingClientRect();
+          const pt = [br.left + br.width / 2, br.top + br.height / 2];
+          const [x, y] = pt;
+          const bk = this.bloodKind(d.to);
+          const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red;
+          this.styledSlash(b, stl, d.aff, pal, pt); G.audio.play(stl === 'gun' ? 'hit' : 'slash');
+          this.groundPulse(x, y, G.AFF[d.aff].color, d.v >= 70 ? 310 : 230, 860, 'impact');
           if (d.v > 0) {
-            G.audio.play('hit'); if (d.v >= 30) G.audio.play('blood');
-            b.classList.remove('dmgshake'); void b.offsetWidth; b.classList.add('dmgshake');
-            G.fx.blood(x, y); G.fx.sparks(x, y, [G.AFF[d.aff].glow, '#fff']);
-            if (d.v >= 50) G.fx.splat(x, y);
-            this.decal(b);
-            this.groundBlood(x, y, d.v >= 60);
-            if (d.v >= 60) this.shake(d.v >= 100 ? 10 : 6);
-            this.floatAt(b, '−' + d.v, 'dmg'); if (d.weak) this.floatAt(b, t('d.weak'), 'txt', 34); if (d.res) this.floatAt(b, t('d.res'), 'txt', 34);
-          } else { this.floatAt(b, '0', 'dmg'); G.audio.play('cond'); }
-          return this.wait(d.splash ? 260 : 540);
+            G.audio.play('hit'); if (d.v >= 30) G.audio.play(bp.sfx || 'blood');
+            this.hitShake(b);
+            G.fx.blood(x, y, bk); G.fx.sparks(x, y, [G.AFF[d.aff].glow, '#fff']);
+            if (d.v >= 50) G.fx.splat(x, y, bk);
+            this.decal(b, bk, br);
+            this.groundBlood(x, y, d.v >= 60, bk);
+            if (d.v >= 60) this.shake(d.v >= 100 ? 9 : 5);
+            this.floatAt(b, '−' + d.v, 'dmg', 0, pt); if (d.weak) this.floatAt(b, t('d.weak'), 'txt', 34, pt); if (d.res) this.floatAt(b, t('d.res'), 'txt', 34, pt);
+          } else { this.floatAt(b, '0', 'dmg', 0, pt); G.audio.play('cond'); }
+          return this.wait(d.splash ? 240 : 500);
         }
-        case 'damage': { const n = this.tokEl(d.u); if (!n) return; const [x, y] = this.center(n); this.groundPulse(x, y, d.cond ? CC[d.cond] : '#b3192a', 200, 750); if (!d.cond && d.v >= 20) this.groundBlood(x, y, false); this.floatAt(n, '−' + d.v, 'placed'); n.classList.remove('dmgshake'); void n.offsetWidth; n.classList.add('dmgshake'); G.audio.play(d.cond ? 'cond' : 'hit'); if (d.cond) this.floatAt(n, G.L(G.COND_NOUN[d.cond]), 'txt', 30); return this.wait(450); }
-        case 'heal': { const n = this.tokEl(d.u); if (!n || !d.v) return; this.floatAt(n, '+' + d.v, 'heal'); const [x, y] = this.center(n); G.fx.heal(x, y); this.groundPulse(x, y, '#6fe3a8', 220, 820); G.audio.play('heal'); return this.wait(380); }
-        case 'cond': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); this.mcircle(n, CC[d.k]); this.floatAt(n, G.L(G.COND[d.k]), 'txt'); if (n) { const [x, y] = this.center(n); G.fx.burst(x, y, { n: 16, color: [CC[d.k]], spd: 1.5, grav: -0.03, size: 2.2, life: 40 }); this.groundPulse(x, y, CC[d.k], 240, 950); } return this.wait(450); }
-        case 'ko': { const n = this.tokEl(d.u); if (n) { n.classList.add('ko', 'dmgshake'); const [x, y] = this.center(n); if (G.gfxLevel() >= 2) this.pulverize(n, G.pal(g.inst[d.u].id)); else G.fx.soul(x, y); G.fx.splat(x, y); this.decal(n); this.groundBlood(x, y, true); this.groundPulse(x, y, '#a11d2c', 360, 1250, 'impact'); this.shake(7); } G.audio.play('ko'); return this.wait(780); }
+        case 'damage': { const n = this.tokEl(d.u); if (!n) return; const br = n.getBoundingClientRect(); const pt = [br.left + br.width / 2, br.top + br.height / 2]; const bk = this.bloodKind(d.u); const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red; this.groundPulse(pt[0], pt[1], d.cond ? CC[d.cond] : bp.glow, 190, 720); if (!d.cond && d.v >= 20) this.groundBlood(pt[0], pt[1], false, bk); this.floatAt(n, '−' + d.v, 'placed', 0, pt); this.hitShake(n); G.audio.play(d.cond ? 'cond' : 'hit'); if (d.cond) this.floatAt(n, G.L(G.COND_NOUN[d.cond]), 'txt', 30, pt); return this.wait(420); }
+        case 'heal': { const n = this.tokEl(d.u); if (!n || !d.v) return; const pt = this.center(n); this.floatAt(n, '+' + d.v, 'heal', 0, pt); G.fx.heal(pt[0], pt[1]); this.groundPulse(pt[0], pt[1], '#6fe3a8', 210, 780); G.audio.play('heal'); return this.wait(360); }
+        case 'cond': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); const pt = n ? this.center(n) : null; if (pt) { this.mcircleXY(pt[0], pt[1], CC[d.k]); this.floatAt(n, G.L(G.COND[d.k]), 'txt', 0, pt); G.fx.burst(pt[0], pt[1], { n: 14, color: [CC[d.k]], spd: 1.5, grav: -0.03, size: 2.2, life: 36 }); this.groundPulse(pt[0], pt[1], CC[d.k], 220, 880); } return this.wait(420); }
+        case 'ko': { const n = this.tokEl(d.u); if (n) { const br = n.getBoundingClientRect(); const pt = [br.left + br.width / 2, br.top + br.height / 2]; const bk = this.bloodKind(d.u); const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red; n.classList.add('ko'); this.hitShake(n); if (G.gfxLevel() >= 2) this.pulverize(n, G.pal(g.inst[d.u].id)); else G.fx.soul(pt[0], pt[1]); G.fx.splat(pt[0], pt[1], bk); this.decal(n, bk, br); this.groundBlood(pt[0], pt[1], true, bk); this.groundPulse(pt[0], pt[1], bp.glow, 330, 1150, 'impact'); this.shake(6); } G.audio.play('ko'); return this.wait(760); }
         case 'prize': {
           const from = this.rectOf(this.pileEl(d.p, 'prize')); const to = this.rectOf(this.handP() === d.p ? this.z.hand : this.z['bar' + this.slot(d.p)]);
           if (from && to) for (let i = 0; i < d.n; i++) { const b = G.ui.back(40); Object.assign(b.style, { position: 'fixed', left: from.left + 'px', top: from.top + 'px', zIndex: 800 }); this.root.appendChild(b); b.animate([{ transform: 'none' }, { transform: `translate(${to.left + to.width / 2 - from.left}px,${to.top - from.top}px) rotate(${10 - i * 8}deg)`, opacity: 0.2 }], { duration: this.dur(600), easing: 'ease-in-out' }).onfinish = () => b.remove(); }
@@ -848,7 +973,7 @@
         case 'miss': this.floatAt(this.tokEl(d.u), t('d.miss'), 'txt'); return this.wait(500);
         case 'debuff': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); const dc = d.k === 'feeble' ? '#9fb4ff' : '#ff7a9a'; this.mcircle(n, dc); this.floatAt(n, t('es.' + d.k), 'txt'); if (n) { const [x, y] = this.center(n); this.groundPulse(x, y, dc, 210, 820); } return this.wait(520); }
         case 'fatigue': G.audio.play('bell'); return this.banner(t('d.fatigueT'), t('d.fatigue', { name: g.P[d.p].name }), 1400);
-        case 'sacrifice': { G.audio.play('blood'); G.audio.play('groan'); const n = d.u ? this.tokEl(d.u) : null; if (n) { const [x, y] = this.center(n); this.groundBlood(x, y, true); this.groundPulse(x, y, '#8e0f1c', 260, 900); } return this.wait(400); }
+        case 'sacrifice': { const n = d.u ? this.tokEl(d.u) : null; const bk = d.u ? this.bloodKind(d.u) : 'red'; const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red; G.audio.play(bp.sfx || 'blood'); G.audio.play('groan'); if (n) { const pt = this.center(n); this.groundBlood(pt[0], pt[1], true, bk); this.groundPulse(pt[0], pt[1], bp.glow, 250, 860); } return this.wait(380); }
       }
     }
     async run() {

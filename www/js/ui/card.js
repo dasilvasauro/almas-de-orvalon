@@ -16,7 +16,7 @@
     neu: sv('M12 3l8 9-8 9-8-9z'),
     shard: sv('M12 2l6 7-6 13L6 9z'),
     booster: sv('M6 2h12v20H6zM9 6h6M9 10h6'),
-    gear: sv('M12 8a4 4 0 100 8 4 4 0 000-8zM3 12h2M19 12h2M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4', 1),
+    gear: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
     back: sv('M15 5l-7 7 7 7', 1), close: sv('M6 6l12 12M18 6L6 18', 1),
     play: sv('M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2 8 12.7 4 8.8l5.5-.8z'),
     decks: sv('M4 6h12v14H4zM8 2h12v14', 1), coll: sv('M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z', 1),
@@ -173,7 +173,7 @@ body.cur-wait .board,body.cur-wait .board *{cursor:${C.wait}!important}.dragging
 
 (function (root) {
   const G = root.G;
-  const _card2 = G.ui.card; G.ui.card = function (id, o) { const n = _card2(id, o); try { const c = G.CARDS[id]; if (c && c.kind === 'creature' && G.Prog && G.Prog.d && !document.body.classList.contains('induel')) { const lv = G.Prog.masteryLv(id); if (lv >= 1) { n.classList.add('mf-' + lv); n.appendChild(G.el('span.mbadge.lv' + lv, ['', 'I', 'II', 'III', 'IV'][lv])); if (lv >= 3 && !(o && o.mini)) { const art = n.querySelector('.cart'); if (art) art.appendChild(G.el('span.msig', G.Prog.d.name)); } } } } catch (e) { } return n; };
+  const _card2 = G.ui.card; G.ui.card = function (id, o) { const n = _card2(id, o); try { const c = G.CARDS[id]; if (c && c.kind === 'creature' && G.Prog && G.Prog.d && !document.body.classList.contains('induel')) { const lv = G.Prog.masteryLv(id); if (lv >= 1) { n.classList.add('mf-' + lv); n.appendChild(G.el('span.mbadge.lv' + lv, ['', 'I', 'II', 'III', 'IV'][lv])); } } } catch (e) { } return n; };
   const _zoom = G.ui.zoom; G.ui.zoom = function (id, extra) { const c = G.CARDS[id]; if (c && c.kind === 'creature' && G.Prog && G.Prog.d && G.Prog.masteryStats) { const m = G.Prog.masteryStats(id), lv = G.Prog.masteryLv(id), pts = G.Prog.masteryPts(id); const M = G.Prog.MASTERY; const lo = M[lv - 1] || 0, hi = M[lv];
     const box = G.el('div.mzoom', G.el('div.row', G.el('b', G.t('mas.lv' + lv)), G.el('span.grow'), G.el('small.muted', pts + (hi ? ' / ' + hi : '') + ' ' + G.t('mas.pts'))), G.el('div.bar', G.el('i', { style: { width: (hi ? Math.max(0, (pts - lo) / (hi - lo)) * 100 : 100) + '%' } })), G.el('small.muted', G.t('mas.stats', { p: m.plays, w: m.wins, k: m.kos, f: m.falls })));
     extra = extra ? G.el('div.col', extra, box) : box; } return _zoom(id, extra); };

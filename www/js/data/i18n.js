@@ -179,7 +179,7 @@
     'mas.up': ["Perícia: {c} agora é {l}!", "Mastery: {c} is now {l}!"],
     'mas.empty': ["Jogue com seus personagens para ganhar Perícia.", "Play with your characters to earn Mastery."],
     'mas.stats': ["{p} jogos · {w} vitórias · {k} nocautes · {f} quedas", "{p} games · {w} wins · {k} knockouts · {f} falls"],
-    'mas.help': ["Pontos = jogos×2 + vitórias×5 + nocautes×4 − quedas. Níveis: Iniciado (40), Veterano (150, +50 de Essência), Mestre (400, assinatura dourada) e Lenda Viva (1.000). Só prestígio: não dá vantagem em jogo.", "Points = games×2 + wins×5 + knockouts×4 − falls. Levels: Initiate (40), Veteran (150, +50 Essence), Master (400, golden signature) and Living Legend (1,000). Prestige only: no gameplay advantage."],
+    'mas.help': ["Pontos = jogos×2 + vitórias×5 + nocautes×4 − quedas. Níveis: Iniciado (40), Veterano (150, +50 de Essência), Mestre (400, moldura prateada) e Lenda Viva (1.000, moldura dourada). Só prestígio: não dá vantagem em jogo.", "Points = games×2 + wins×5 + knockouts×4 − falls. Levels: Initiate (40), Veteran (150, +50 Essence), Master (400, silver frame) and Living Legend (1,000, golden frame). Prestige only: no gameplay advantage."],
     'cup.trophies': ["Troféus", "Trophies"],
     'cup.trophy': ["Troféu", "Trophy"],
     'cup.noTrophy': ["Vença ou chegue à final de um campeonato para ganhar troféus.", "Win or reach the final of a championship to earn trophies."],

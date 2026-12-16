@@ -446,6 +446,48 @@
   });
   G.baseId = (id) => (CARDS[id] && CARDS[id].variantOf) || id;
 
+  // ---- Tipo de sangue/fluido por natureza da criatura (usado em impactos, respingos e manchas no terreno) ----
+  // Padrão: 'red' (humanos, feras, dragões, demônios carnais, aves, vampiros, ogros, centauros).
+  // Robôs/autômatos/drones/mechas: 'oil' (óleo preto viscoso); construtos/espíritos/plantas/elementais: fluidos coerentes.
+  G.BLOOD_MAP = {
+    // Robôs, autômatos, drones e máquinas metálicas -> óleo preto
+    h1_07: 'oil', h1_16: 'oil', h3_02: 'oil', h3_22: 'oil', h4_02: 'oil',
+    // Construtos sagrados de vitral -> icor dourado
+    h2_07: 'gold', h3_14: 'gold',
+    // Plantas vivas, mutante de seiva tóxica e aracnídeos peçonhentos -> seiva/peçonha verde
+    h1_09: 'sap', h1_18: 'sap', h1_12: 'sap', h3_04: 'sap',
+    // Demônios de lava pura -> magma incandescente
+    h1_01: 'magma', h2_18: 'magma',
+    // Colosso de gelo -> estilhaços/água glacial
+    h1_05: 'frost',
+    // Espírito da árvore-raio -> descarga elétrica ciano
+    h4_17: 'energy',
+    // Estátua viva de pedra -> poeira/lascas de pedra
+    h1_24: 'stone',
+    // Enxame de sombras puro -> tinta sombria negra
+    h3_19: 'shadow',
+    // Espectros, liches, armadura vazia, esqueletos e mortos-vivos sem carne -> ectoplasma
+    h3_24: 'ectoplasm', h2_05: 'ectoplasm', h1_03: 'ectoplasm', h2_19: 'ectoplasm',
+    h2_01: 'ectoplasm', h2_17: 'ectoplasm', h1_11: 'ectoplasm', h2_16: 'ectoplasm',
+    h3_07: 'ectoplasm', h4_03: 'ectoplasm', h4_25: 'ectoplasm'
+  };
+  G.BLOOD_PAL = {
+    red:       { p: ['#9e1020', '#c8202f', '#5c0710'], s: ['#700814', '#a81422'], decal: ['rgba(138,8,18,.92)', 'rgba(84,4,10,.62)'], glow: '#a11d2c', sfx: 'blood' },
+    oil:       { p: ['#0b0c10', '#1d2028', '#040406'], s: ['#111318', '#2a303c'], decal: ['rgba(10,12,16,.95)', 'rgba(26,30,38,.72)'], glow: '#202630', sfx: 'oil' },
+    sap:       { p: ['#3a9a22', '#7ad82c', '#1c5412'], s: ['#2a7418', '#5cc222'], decal: ['rgba(44,126,24,.9)', 'rgba(24,72,14,.62)'], glow: '#4eb82e', sfx: 'blood' },
+    ectoplasm: { p: ['#28c8a8', '#6ff5d8', '#146a64'], s: ['#1b8e7a', '#4ae0c0'], decal: ['rgba(30,175,148,.85)', 'rgba(16,94,86,.58)'], glow: '#36d6b8', sfx: 'cond' },
+    shadow:    { p: ['#120a1f', '#2d184a', '#06030a'], s: ['#1d1033', '#42226a'], decal: ['rgba(16,8,28,.94)', 'rgba(42,20,66,.68)'], glow: '#3c1e66', sfx: 'cond' },
+    magma:     { p: ['#ff5a14', '#ffb430', '#9a1c08'], s: ['#d8380a', '#ff8c20'], decal: ['rgba(220,64,12,.92)', 'rgba(128,22,6,.66)'], glow: '#ff5a1f', sfx: 'hit' },
+    frost:     { p: ['#78d4ff', '#d8f6ff', '#2e7db8'], s: ['#4ba8e0', '#b8ecff'], decal: ['rgba(96,196,245,.86)', 'rgba(40,118,176,.56)'], glow: '#6bcaff', sfx: 'oil' },
+    gold:      { p: ['#f2c84b', '#fff1b0', '#a8741c'], s: ['#d4a02c', '#ffe284'], decal: ['rgba(232,186,62,.88)', 'rgba(148,102,22,.58)'], glow: '#e8c25a', sfx: 'oil' },
+    energy:    { p: ['#3cc8ff', '#bff4ff', '#1b64c8'], s: ['#2496e8', '#8ce4ff'], decal: ['rgba(48,188,255,.88)', 'rgba(20,96,190,.58)'], glow: '#4ab8ff', sfx: 'oil' },
+    stone:     { p: ['#6e727a', '#9ca2ad', '#3c4048'], s: ['#52565e', '#808690'], decal: ['rgba(86,90,98,.88)', 'rgba(48,50,56,.62)'], glow: '#787e88', sfx: 'hit' }
+  };
+  G.bloodOf = (id) => {
+    const b = G.baseId(id);
+    return G.BLOOD_MAP[b] || 'red';
+  };
+
   // ---- Ajuste de equilíbrio por afinidade (aplicado igualmente a todas as criaturas da afinidade, medido em simulação) ----
   const AFF_TUNE = root.ORVALON_TUNE !== undefined ? root.ORVALON_TUNE : { pri: { min: 2, d: -20 }, ene: { min: 2, d: 10 }, ign: { min: 3, d: 10 } };
   ORDER.forEach((id) => { const c = CARDS[id]; const tn = c.kind === 'creature' && AFF_TUNE[c.aff]; if (!tn) return; c.attacks.forEach((a) => { if (a.dmg > 0 && a.cost.length >= tn.min) a.dmg = Math.max(10, a.dmg + tn.d); }); });

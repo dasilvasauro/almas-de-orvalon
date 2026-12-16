@@ -4,6 +4,13 @@ Jogo de cartas colecionáveis offline, com a jogabilidade central do Pokémon TC
 
 
 
+## Novidades da 1.7.0
+- **Correções de interface:** cabeçalho da tela inicial reestruturado em layout responsivo (sem cortar nome, Elo ou nível em telas estreitas como 360px); ícone de Configurações substituído por engrenagem dentada; removida a sobreposição do nome do jogador sobre a arte das cartas com Perícia III+ (como Azhur); imagens de fundo únicas para Crônicas (`Tomo Acorrentado`) e Campeonato (`Seraphel`) no Hub; corrigida a tag `"Nova!"` (e `+X Essências`) que aparecia invertida ao virar cartas de pacotes.
+- **Animações de energização por tipo de Carga:** cada tipo de Carga (`Ígnea`, `Sagrada`, `Oculta`, `Energética`, `Primal` e `Neutra`) agora possui animação visual GPU-otimizada, partículas e som próprios ao ser associada a uma criatura.
+- **Tipos de sangue/fluido por criatura:** criaturas humanas e animalescas sangram carmesim (`red`), autômatos/robôs/drones derramam óleo preto viscoso (`oil`) com faíscas metálicas, e criaturas vegetais, espectrais, de magma, gelo, vitral, energia e pedra possuem fluidos e manchas coerentes no terreno e na carta.
+- **Performance de ataques (Android / Galaxy S10e):** sincronização in-place de HP/condições sem reconstruir o tabuleiro durante golpes (`<1ms`), eliminação de reflows síncronos no impacto, remoção de `mix-blend-mode` e `filter: blur` pesados do tabuleiro/arena/respingos, renderização de partículas Canvas2D em 2 passagens com pré-aquecimento de sprites e otimização do reverb de áudio.
+- **Novas artes de variantes (Lote 1 — 13 variantes):** artes inéditas com novas poses, ângulos e cenários temáticos (preservando o visual original do personagem) para `Vorgul`, `Vorgul Desacorrentado`, `Cinzal`, `Kael Asa-de-Brasa`, `Bispo Cinéreo`, `Pyrrhax`, `Nyssa Telhanegra`, `Sir Aldric Varenne`, `Colosso de Vitral`, `Querubim das Mil Mãos`, `Dorian Martelo-Áureo`, `Pontífice Velmar` e `Morthis`.
+
 ## Novidades da 1.6.0
 - **Arenas detalhadas com terreno reativo:** 6 terrenos detalhados de batalha em visão aérea (Coliseu das Almas, Catedral de Solênia, Forja de Brasaforja, Necrópole de Umbravel, Picos de Vórtica e Bosque de Sylvanor), remoção das partículas ambientes das arenas e sistema de reflexos coloridos no chão para Deuses, efeitos contínuos/instantâneos, ataques e manchas de sangue.
 - **Modo Multiplayer Online:** batalhe remotamente com um amigo via código de sala (funciona no Android APK, Linux e Web/PWA), com salas de anfitrião/convidado, sincronização confiável, timer de turno (90s), indicador de latência, reações rápidas (emotes), reconexão automática e revanche.

@@ -7,7 +7,7 @@
     const c = A.ctx = new AC();
     A.out = c.createDynamicsCompressor(); A.out.threshold.value = -16; A.out.ratio.value = 4; A.out.connect(c.destination);
     A.sfx = c.createGain(); A.sfx.connect(A.out); A.mus = c.createGain(); A.mus.connect(A.out);
-    A.rev = c.createConvolver(); A.rev.buffer = A.impulse(3.4, 2.4); A.revG = c.createGain(); A.revG.gain.value = 0.42; A.rev.connect(A.revG); A.revG.connect(A.out);
+    A.rev = c.createConvolver(); A.rev.buffer = A.impulse(1.8, 2.5); A.revG = c.createGain(); A.revG.gain.value = 0.36; A.rev.connect(A.revG); A.revG.connect(A.out);
     A.setVol(A.vol.music, A.vol.sfx); A.loadSamples();
   };
   A.unlock = () => { A.init(); if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume(); };
@@ -53,10 +53,17 @@
     draw: (t) => { noiseBurst(t, 0.2, 'bandpass', 700, 1.2, 0.18, null, 3200); },
     shuffle: (t) => { for (let i = 0; i < 9; i++) noiseBurst(t + i * 0.035 + Math.random() * 0.01, 0.03, 'highpass', 2200, 0.8, 0.14); },
     place: (t) => { tone('sine', 85, t, 0.16, 0.35, null, 45); S.card(t); },
-    charge: (t) => { const a = tone('sine', 880, t, 0.5, 0.12); const b = tone('sine', 1320, t + 0.05, 0.6, 0.08); noiseBurst(t, 0.25, 'bandpass', 1200, 2, 0.08, null, 4000); },
+    charge: (t) => { tone('sine', 880, t, 0.5, 0.12); tone('sine', 1320, t + 0.05, 0.6, 0.08); noiseBurst(t, 0.25, 'bandpass', 1200, 2, 0.08, null, 4000); },
+    charge_ign: (t) => { noiseBurst(t, 0.34, 'bandpass', 420, 1.4, 0.24, null, 2400); tone('triangle', 220, t, 0.36, 0.14, null, 520); tone('sine', 440, t + 0.06, 0.32, 0.1, null, 880); },
+    charge_sac: (t) => { [587, 880, 1175, 1760].forEach((f, i) => tone('sine', f, t + i * 0.045, 0.52, 0.09 - i * 0.012)); },
+    charge_occ: (t) => { tone('sawtooth', 196, t, 0.45, 0.07, null, 146); tone('sine', 202, t, 0.48, 0.09, null, 294); noiseBurst(t, 0.38, 'bandpass', 950, 3.8, 0.11, null, 420); },
+    charge_ene: (t) => { for (let i = 0; i < 4; i++) noiseBurst(t + i * 0.045, 0.035, 'highpass', 3200 + i * 600, 2.2, 0.2); tone('sawtooth', 420, t, 0.22, 0.08, null, 1560); },
+    charge_pri: (t) => { [392, 587, 784].forEach((f, i) => tone('triangle', f, t + i * 0.05, 0.42, 0.1)); noiseBurst(t, 0.24, 'bandpass', 1400, 2.4, 0.07, null, 2800); },
+    charge_neu: (t) => { [660, 990, 1320].forEach((f, i) => tone('sine', f, t + i * 0.04, 0.44, 0.095)); },
     slash: (t) => { noiseBurst(t, 0.17, 'highpass', 6500, 0.8, 0.45, null, 1400); [1250, 2310, 3720].forEach((f, i) => tone('sine', f, t + 0.02, 0.35 - i * 0.08, 0.05)); },
     hit: (t) => { tone('sine', 70, t, 0.3, 0.6, null, 34); noiseBurst(t, 0.12, 'lowpass', 500, 0.7, 0.4); },
-    blood: (t) => { for (let i = 0; i < 4; i++) noiseBurst(t + i * 0.035 + Math.random() * 0.02, 0.06 + Math.random() * 0.05, 'bandpass', 450 + Math.random() * 500, 1.6, 0.22); tone('sine', 160, t, 0.18, 0.18, null, 55); },
+    blood: (t) => { for (let i = 0; i < 3; i++) noiseBurst(t + i * 0.04, 0.06, 'bandpass', 480 + i * 160, 1.6, 0.2); tone('sine', 160, t, 0.16, 0.16, null, 55); },
+    oil: (t) => { [980, 1640, 2480].forEach((f, i) => tone('triangle', f, t, 0.22 - i * 0.05, 0.07)); noiseBurst(t + 0.03, 0.16, 'bandpass', 320, 2.0, 0.22, null, 140); tone('sine', 110, t, 0.18, 0.2, null, 48); },
     scream: (t) => { const f0 = 170 + Math.random() * 220; voice(t, f0, 0.85, 'a', 0.22, { glide: [1.45, 0.8], vib: 7, vibD: 0.035, to: 'o', att: 0.03, rev: 0.6 }); noiseBurst(t, 0.6, 'bandpass', 2200, 1.4, 0.05); },
     groan: (t) => { const f0 = 120 + Math.random() * 120; voice(t, f0, 0.9, 'o', 0.18, { glide: [1.1, 0.7], vib: 5, vibD: 0.03, to: 'u' }); },
     coin: (t) => { [2600, 3720, 5200].forEach((f, i) => tone('sine', f, t, 0.5 - i * 0.12, 0.07)); [2900, 4100].forEach((f) => tone('sine', f, t + 0.12, 0.35, 0.05)); },
