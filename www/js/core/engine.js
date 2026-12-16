@@ -163,6 +163,12 @@
         if (pl.god === u) pl.god = null;
         pl.conts = pl.conts.filter((x) => x.uid !== u);
       }
+      for (const k in this.inst) {
+        const J = this.inst[k];
+        if (J.att && J.att.length) { const i = J.att.indexOf(u); if (i >= 0) J.att.splice(i, 1); }
+        if (J.relic === u) J.relic = null;
+        if (J.under && J.under.length) { const i = J.under.indexOf(u); if (i >= 0) J.under.splice(i, 1); }
+      }
     }
     toDiscard(u) {
       const o = this.inst[u].owner; this.removeFromZones(u);
@@ -624,8 +630,9 @@
     }
     async stripOne(p, target) {
       const att = (this.inst[target].att || []).slice(); if (!att.length) return;
-      const [d] = await this.ask(p, { purpose: 'stripWhich', options: att, from: 'list', src: target });
-      if (d) { this.toDiscard(d); this.addLog('strip', { id: this.inst[d].id, from: this.inst[target].id }); await this.emit('strip', { u: target }); }
+      const uniqIds = G.uniq(att.map((x) => this.inst[x].id));
+      const [d] = uniqIds.length === 1 ? [att[0]] : await this.ask(p, { purpose: 'stripWhich', options: att, from: 'list', src: target });
+      if (d) { this.toDiscard(d); this.addLog('strip', { id: this.inst[d].id, from: this.inst[target].id }); await this.emit('strip', { u: target, n: 1 }); }
     }
     // descarte automático de Cargas: Neutras -> afinidade diferente -> demais
     chooseChargesToDiscard(u, n, aff) {
@@ -721,7 +728,7 @@
           const opts = mine.filter((x) => (this.inst[x].dmg || 0) > 0 && this.canBeHealed(x)); if (!opts.length) break;
           const [t] = await this.ask(p, { purpose: 'heal', v: f.v, options: opts, from: 'board' });
           const h = this.heal(t, f.v); await this.emit('heal', { u: t, v: h });
-          if (f.cost === 'charge' && this.inst[t].att.length) { const [d] = this.chooseChargesToDiscard(t, 1); this.toDiscard(d); }
+          if (f.cost === 'charge' && this.inst[t].att.length) { const [d] = this.chooseChargesToDiscard(t, 1); if (d) { this.toDiscard(d); this.addLog('strip', { id: this.inst[d].id, from: this.inst[t].id }); await this.emit('strip', { u: t, n: 1 }); } }
           break;
         }
         case 'healActive': if (pl.active) { const h = this.heal(pl.active, f.v); await this.emit('heal', { u: pl.active, v: h }); } break;
@@ -817,7 +824,7 @@
         case 'bounceOwn': {
           const [t] = await this.ask(p, { purpose: 'bounceOwn', options: pl.bench.slice(), from: 'board' });
           const I = this.inst[t]; const attached = (I.att || []).concat(I.relic ? [I.relic] : []).concat(I.under || []);
-          attached.forEach((x) => this.toHand(p, x)); this.toHand(p, t);
+          attached.forEach((x) => this.toHand(this.inst[x].owner, x)); this.toHand(p, t);
           await this.emit('bounce', { p, u: t }); break;
         }
         case 'revealHand': {
@@ -889,9 +896,9 @@
       await this.sync();
     }
     discardCreature(u) {
-      const I = this.inst[u]; const o = I.owner;
+      const I = this.inst[u];
       const extra = (I.att || []).concat(I.relic ? [I.relic] : []).concat(I.under || []);
-      extra.forEach((x) => { this.removeFromZones(x); this.clearPlay(x); this.P[o].discard.push(x); });
+      extra.forEach((x) => { const xo = this.inst[x].owner; this.removeFromZones(x); this.clearPlay(x); this.P[xo].discard.push(x); });
       this.toDiscard(u);
     }
 
@@ -1069,7 +1076,12 @@
             for (const t of targets) { const v = prot ? 0 : f.v; if (v) this.placeDamage(t, v); pl.st.dmg += v; await this.emit('hit', { from: att, to: t, v, aff: this.c(att).aff, bench: true, splash: true }); }
             await this.sync(); break;
           }
-          case 'discardSelf': { const ds = this.chooseChargesToDiscard(att, f.n, f.aff); ds.forEach((x) => this.toDiscard(x)); break; }
+          case 'discardSelf': {
+            const ds = this.chooseChargesToDiscard(att, f.n, f.aff);
+            ds.forEach((x) => { this.toDiscard(x); this.addLog('strip', { id: this.inst[x].id, from: this.inst[att].id }); });
+            if (ds.length) await this.emit('strip', { u: att, n: ds.length });
+            break;
+          }
           case 'stripOpp': {
             if (!oa || !(this.inst[oa].att || []).length) break;
             if (f.coin && !(await this.flip('strip'))) break;
@@ -1078,8 +1090,10 @@
           case 'steal': {
             if (!oa || !(this.inst[oa].att || []).length || !this.isInPlay(att)) break;
             if (f.coin && !(await this.flip('strip'))) break;
-            const [ch] = await this.ask(p, { purpose: 'stealWhich', options: this.inst[oa].att.slice(), from: 'list', src: oa });
-            if (ch) { const a2 = this.inst[oa].att; a2.splice(a2.indexOf(ch), 1); this.inst[att].att.push(ch); this.addLog('steal', { p, id: this.inst[ch].id, from: this.inst[oa].id, to: this.inst[att].id }); await this.emit('attach', { p, u: ch, target: att, from: oa, steal: true }); }
+            const opts = this.inst[oa].att.slice();
+            const uniqIds = G.uniq(opts.map((x) => this.inst[x].id));
+            const [ch] = uniqIds.length === 1 ? [opts[0]] : await this.ask(p, { purpose: 'stealWhich', options: opts, from: 'list', src: oa });
+            if (ch) { this.removeFromZones(ch); this.inst[att].att.push(ch); this.addLog('steal', { p, id: this.inst[ch].id, from: this.inst[oa].id, to: this.inst[att].id }); await this.emit('attach', { p, u: ch, target: att, from: oa, steal: true }); }
             break;
           }
           case 'draw': await this.draw(p, f.n); break;
@@ -1152,7 +1166,7 @@
           const st = this.P[other].st; st.kos++; st.kosAff[c.aff] = (st.kosAff[c.aff] || 0) + 1; if (c.legend) st.legendKos++;
           // ao sair: cargas, relíquia, base
           const att = (I.att || []).slice();
-          if (r && r.koReturn) { att.forEach((x) => { const a = I.att; a.splice(a.indexOf(x), 1); this.toHand(owner, x); }); }
+          if (r && r.koReturn) { att.forEach((x) => { this.toHand(this.inst[x].owner, x); }); }
           this.discardCreature(u);
           if (r && r.koDraw) pending.push({ draw: owner, n: r.koDraw });
           if (c.ab && c.ab.k === 'koDraw') pending.push({ draw: owner, n: c.ab.n });

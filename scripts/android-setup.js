@@ -6,6 +6,7 @@ const mf = 'android/app/src/main/AndroidManifest.xml';
 if (fs.existsSync(mf)) {
   let s = fs.readFileSync(mf, 'utf8');
   if (!s.includes('android:screenOrientation') && process.env.ORVALON_FREE_ORIENTATION !== '1') s = s.replace('<activity', '<activity android:screenOrientation="portrait"');
+  if (!s.includes('android.permission.INTERNET')) s = s.replace('</manifest>', '    <uses-permission android:name="android.permission.INTERNET" />\n</manifest>');
   if (!s.includes('REQUEST_INSTALL_PACKAGES')) s = s.replace('</manifest>', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>');
   fs.writeFileSync(mf, s);
 }

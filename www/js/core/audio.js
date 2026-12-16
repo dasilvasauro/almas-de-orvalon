@@ -73,6 +73,9 @@
     ko: (t) => { S.hit(t); (Math.random() < 0.6 ? S.scream : S.groan)(t + 0.06); tone('sine', 50, t, 1.2, 0.25, null, 30); },
     victory: (t) => { S.horn(t); S.choir(t + 0.4, [60, 64, 67, 72], 3); S.bell(t + 0.5, 262); },
     defeat: (t) => { S.bell(t, 147); S.choir(t + 0.3, [57, 60, 64], 3); },
+    levelup: (t) => { [523, 659, 784, 1046, 1318].forEach((f, i) => tone('triangle', f, t + i * 0.08, 0.75, 0.14)); S.choir(t + 0.25, [60, 64, 67, 72], 2.6); S.bell(t + 0.36, 523); },
+    eloup: (t) => { S.horn(t); [440, 554, 659, 880, 1108].forEach((f, i) => tone('sine', f, t + 0.12 + i * 0.09, 0.9, 0.12)); S.choir(t + 0.3, [57, 61, 64, 69, 73], 3.1); S.bell(t + 0.45, 440); },
+    emote: (t) => { tone('sine', 740, t, 0.09, 0.1); tone('sine', 988, t + 0.07, 0.14, 0.09); },
     turn: (t) => { S.bell(t, 330); },
     error: (t) => { tone('square', 160, t, 0.12, 0.05); }
   };

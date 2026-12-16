@@ -5,17 +5,32 @@
   const scr = () => document.getElementById('screen');
   const NAV = [['hub', 'play', 'nav.play'], ['decks', 'decks', 'nav.decks'], ['collection', 'coll', 'nav.coll'], ['shop', 'shop', 'nav.shop'], ['profile', 'prof', 'nav.prof']];
   App.go = function (name, arg) {
+    const prev = App.cur;
+    // fecha qualquer menu dropdown aberto ao navegar
+    document.querySelectorAll('.ddmenu.portal').forEach((m) => m.remove());
+    // encerra sala multiplayer se sair para telas que não sejam duelo/resultado/multiplayer
+    if (G.MP && G.MP.current && !['duel', 'results', 'multiplayer'].includes(name)) G.MP.closeCurrent(true);
     App.cur = name; G.click();
     const s = scr(); const old = Array.from(s.children);
-    if (old.length) { const ov = el('div.xfade'); ov.className = 'xfade ' + s.className; old.forEach((n) => ov.appendChild(n)); document.body.appendChild(ov); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('go'))); setTimeout(() => ov.remove(), 560); }
+    // evita clonar grids pesados de 300+ cartas para o crossfade (evita travadas na transição)
+    const heavyOld = ['collection', 'deckEdit'].includes(prev);
+    if (old.length && !heavyOld) {
+      const ov = el('div.xfade'); ov.className = 'xfade ' + s.className;
+      old.forEach((n) => ov.appendChild(n));
+      document.body.appendChild(ov);
+      requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('go')));
+      setTimeout(() => ov.remove(), 340);
+    } else {
+      s.replaceChildren();
+    }
     s.className = '';
     document.body.classList.toggle('induel', name === 'duel'); document.body.classList.remove('cur-wait', 'cur-target');
     if (name !== 'duel') { G.fx.ambient(null); G.audio.music('menu'); if (G.audio.warm) G.audio.warm(['menu'].concat(G.Prog.arenasUnlocked().map((a) => 'arena_' + a.id), ['victory', 'defeat'])); if (!G.$('.bgglow')) document.body.prepend(el('div.bgglow')); }
     const fn = S[name]; const node = fn(arg);
     if (node) { node.classList.add('fadein'); s.appendChild(node); }
-    if (NAV.some((n) => n[0] === name) || ['achievements', 'ranking', 'settings', 'tutorial', 'deckEdit', 'calendar', 'chronicle', 'runes', 'cup'].includes(name)) {
+    if (NAV.some((n) => n[0] === name) || ['achievements', 'ranking', 'settings', 'tutorial', 'deckEdit', 'calendar', 'chronicle', 'runes', 'cup', 'multiplayer'].includes(name)) {
       s.classList.add('has-nav');
-      const nav = el('nav.nav', NAV.map(([k, ic, lb]) => el('button' + ((name === k || (name === 'deckEdit' && k === 'decks')) ? '.on' : ''), { onclick: () => App.go(k) }, el('span', { html: G.ICON[ic] }), t(lb))));
+      const nav = el('nav.nav', NAV.map(([k, ic, lb]) => el('button' + ((name === k || (name === 'deckEdit' && k === 'decks') || (name === 'multiplayer' && k === 'hub')) ? '.on' : ''), { onclick: () => App.go(k) }, el('span', { html: G.ICON[ic] }), t(lb))));
       s.appendChild(nav);
     }
   };
@@ -34,6 +49,11 @@
     const bar = el('i'); const st = el('small.muted'); const steps = t('boot.steps').split('|');
     const b = el('div.boot', el('div.bart', { style: { backgroundImage: `url(${img})` } }), App.logo(), el('div.pbar', bar), st, el('p.tip', App.tip()));
     document.body.appendChild(b); try { G.audio.renderMood && G.audio.ctx && G.audio.renderMood('menu'); } catch (e) { }
+    try {
+      const ad = P().decks && P().decks.find((x) => x.id === P().activeDeck);
+      if (ad && ad.cards) G.preloadArt(G.uniq(ad.cards.map((id) => G.CARDS[id] && G.CARDS[id].art).filter(Boolean)).slice(0, 32));
+      G.preloadArena('coliseum');
+    } catch (e) { }
     const total = 6200 + Math.random() * 1600; const t0 = performance.now(); let done = false;
     // curva com trechos rápidos e pausas (como um carregamento de verdade)
     const K = [[0, 0], [0.08, 0.12], [0.2, 0.18], [0.3, 0.37], [0.42, 0.41], [0.55, 0.58], [0.68, 0.63], [0.8, 0.82], [0.9, 0.9], [1, 1]];
@@ -96,6 +116,7 @@
       el('div.daily', el('span.online', el('i'), t('online', { n: G.fmtN(G.Prog.onlineCount()) })), G.Updater && G.Updater.last && G.Updater.last.available ? el('button.chip.on', { onclick: () => App.openUpdateModal(G.Updater.last) }, '✦ ' + t('upd.hubChip', { v: G.Updater.last.version })) : null, G.Prog.calCanClaim() ? el('button.chip.on', { onclick: () => App.go('calendar') }, '☾ ' + t('cal.waiting')) : null, G.Prog.totalPacks() ? el('button.chip', { onclick: () => App.go('shop') }, t('hub.boostersReady', { n: G.Prog.totalPacks() })) : null),
       cta,
       el('div.modes',
+        mode('mp', 'h2_09', 'mode.mpDesc', () => App.go('multiplayer')),
         mode('quick', 'h2_12', 'mode.quickDesc', () => App.setup('quick')),
         mode('adv', 'h3_21', 'mode.advDesc', () => App.setup('adv')),
         mode('train', 'h3_11', 'mode.trainDesc', () => App.setup('train')),
@@ -137,7 +158,7 @@
     const d = P(); const me = { name: d.name, avatar: d.avatar, deck: o.deck ? o.deck.cards.slice() : null, mmr: d.mmr, level: d.level, runes: o.deck ? G.Prog.runesForDeck(o.deck.id) : [] };
     if (mode === 'train') return G.Duel.start({ mode, arena: o.arena, players: [Object.assign({}, me, { name: d.name + ' I' }), { name: d.name + ' II', avatar: G.CARDS[o.deck2.cover || o.deck2.cards[0]] ? (o.deck2.cover || 'h3_03') : 'h3_03', deck: o.deck2.cards.slice() }], humans: [true, true] });
     if (mode === 'spectate') {
-      const f1 = G.Prog.findOpponent('quick'), f2 = G.Prog.findOpponent('quick');
+      const f1 = G.Prog.findOpponent('quick'), f2 = G.Prog.findOpponent('quick', f1.id);
       return G.Duel.start({ mode, arena: o.arena, spectate: true, players: [{ name: f1.name, avatar: o.archA.cover, deck: G.buildDeck({ aff: o.archA.aff, aff2: o.archA.aff2, q: 0.85, seed: f1.seed, cap: G.Prog.aiCap() }), skill: 0.85 }, { name: f2.name, avatar: o.archB.cover, deck: G.buildDeck({ aff: o.archB.aff, aff2: o.archB.aff2, q: 0.85, seed: f2.seed, cap: G.Prog.aiCap() }), skill: 0.85 }], humans: [false, false] });
     }
     const opp = G.Prog.findOpponent(mode);
@@ -161,6 +182,79 @@
     setTimeout(() => { v.style.transition = 'opacity .35s'; v.style.opacity = '0'; setTimeout(() => { v.remove(); res(); }, 360); }, 2100);
   });
 
+  // ---------- celebrações: Level Up e Subida de Elo ----------
+  App.celebrateEloUp = (eloUp) => new Promise((resolve) => {
+    if (!eloUp) { resolve(); return; }
+    const from = eloUp.from, to = eloUp.to;
+    const tc = to.t.color;
+    const oldEm = App.emblem(from.t, from.div); oldEm.classList.add('cele-old');
+    const newEm = App.emblem(to.t, to.div); newEm.classList.add('cele-new');
+    const btn = el('button.btn.gilded.cele-btn', { onclick: close }, t('continue'));
+    const ov = el('div.cele.cele-elo', { style: { '--tc': tc } },
+      el('div.cele-rays'),
+      el('div.cele-ring'),
+      el('div.cele-card',
+        el('small.cele-kicker', t(eloUp.tierUp ? 'cele.tierUp' : 'cele.eloUp')),
+        el('div.cele-stage', oldEm, newEm),
+        el('div.cele-trans', el('span.muted', from.label), el('b.cele-arr', '→'), el('b.cele-to', { style: { color: tc } }, to.label)),
+        el('div.cele-mmr', eloUp.mmr + ' ' + t('mmr')),
+        btn));
+    let done = false;
+    function close() {
+      if (done) return; done = true;
+      ov.classList.add('out');
+      setTimeout(() => { ov.remove(); resolve(); }, 380);
+    }
+    document.body.appendChild(ov);
+    G.audio.play('eloup');
+    setTimeout(() => {
+      ov.classList.add('phase2');
+      G.fx.celebrate(innerWidth / 2, innerHeight * 0.42, [tc, '#fff3cf', '#ffffff', '#f2d68d']);
+    }, 620);
+  });
+
+  App.celebrateLevelUp = (ups, levelBefore) => new Promise((resolve) => {
+    if (!ups || !ups.length) { resolve(); return; }
+    const last = ups[ups.length - 1];
+    const totBoost = G.sum(ups, (u) => u.boosters || 0);
+    const totShards = G.sum(ups, (u) => u.shards || 0);
+    const hasPrem = ups.some((u) => u.premium);
+    const unlockedArena = ups.map((u) => u.arena).filter(Boolean).map((id) => G.Prog.ARENAS.find((a) => a.id === id)).filter(Boolean)[0];
+    const allFrags = ups.reduce((a, u) => a.concat(u.frags || []), []);
+    const numEl = el('div.cele-lvnum', String(levelBefore || (last.level - 1)));
+    const rewardsBox = el('div.cele-rws',
+      totBoost ? el('div.cele-rw', el('span', '✦'), el('b', '+' + totBoost + ' ' + t(hasPrem ? 'cele.packsPrem' : 'boosters'))) : null,
+      totShards ? el('div.cele-rw', el('span', '◆'), el('b', '+' + G.fmtN(totShards) + ' ' + t('shards'))) : null,
+      allFrags.length ? el('div.cele-rw', el('span', '❖'), el('b', '+' + allFrags.length + ' ' + t('frag.label'))) : null);
+    const arenaBox = unlockedArena ? el('div.cele-arena',
+      el('div.cele-athumb', { style: { backgroundImage: `url(${G.arenaUrl(unlockedArena.id)})` } }),
+      el('div.col', el('small.gold', t('cele.newArena')), el('b', G.L(unlockedArena.name)))) : null;
+    const btn = el('button.btn.gilded.cele-btn', { onclick: close }, t('continue'));
+    const ov = el('div.cele.cele-lvl',
+      el('div.cele-rays'),
+      el('div.cele-ring'),
+      el('div.cele-card',
+        el('small.cele-kicker', t('cele.levelUp')),
+        el('div.cele-crest', el('div.cele-orb'), numEl),
+        el('h2.cele-sub', t('level') + ' ' + last.level),
+        rewardsBox,
+        arenaBox,
+        btn));
+    let done = false;
+    function close() {
+      if (done) return; done = true;
+      ov.classList.add('out');
+      setTimeout(() => { ov.remove(); resolve(); }, 380);
+    }
+    document.body.appendChild(ov);
+    G.audio.play('levelup');
+    setTimeout(() => {
+      numEl.textContent = String(last.level);
+      ov.classList.add('phase2');
+      G.fx.celebrate(innerWidth / 2, innerHeight * 0.4, ['#fff3cf', '#f2d68d', '#ff9a4d', '#ffffff']);
+    }, 520);
+  });
+
   // ---------- resultado ----------
   S.results = function (r) {
     const win = r.win; const d = P();
@@ -169,14 +263,189 @@
     if (r.mode !== 'spectate') {
       const rw = r.rewards;
       box.append(el('div.stats', { style: { width: 'min(560px,100%)' } }, el('div.stat', el('b', '+' + rw.xp), el('span', t('xp'))), el('div.stat', el('b', '+' + rw.shards), el('span', t('shards'))), r.mode === 'ranked' ? el('div.stat', el('b', (rw.mmrDelta >= 0 ? '+' : '') + rw.mmrDelta), el('span', t('mmr'))) : null, el('div.stat', el('b', r.turns), el('span', t('turns')))));
-      box.append(el('div', { style: { width: 'min(420px,100%)' } }, el('div.row', el('span.grow', t('level') + ' ' + d.level), el('small.muted', d.xp + '/' + G.Prog.xpNeed(d.level))), el('div.bar', el('i', { style: { width: (100 * d.xp / G.Prog.xpNeed(d.level)) + '%' } }))));
+      const xpBar = el('i', { style: { width: '0%', transition: 'width .9s cubic-bezier(.2,.8,.2,1)' } });
+      const targetPct = 100 * d.xp / G.Prog.xpNeed(d.level);
+      requestAnimationFrame(() => setTimeout(() => { xpBar.style.width = targetPct + '%'; }, 240));
+      box.append(el('div', { style: { width: 'min(420px,100%)' } }, el('div.row', el('span.grow', t('level') + ' ' + d.level), el('small.muted', d.xp + '/' + G.Prog.xpNeed(d.level))), el('div.bar', xpBar)));
       if (r.mode === 'ranked') box.append(rankBadge(d.mmr));
+      if (rw.frags && rw.frags.length) {
+        box.append(el('div.col.resfrags', { style: { width: 'min(560px,100%)' } },
+          el('h3', t('res.frags')),
+          el('div.list', rw.frags.map((x) => {
+            const c = G.CARDS[x.id]; const cur = d.frags[x.id] || 0; const need = G.Prog.CRAFT[c.rarity];
+            return el('div.li', el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }),
+              el('div.grow', { style: { textAlign: 'left' } }, el('b', G.L(c.name)), el('div', el('small.muted', cur + '/' + need + ' ' + t('frag.label')))),
+              el('b.gold', '+' + x.n));
+          }))));
+      }
       rw.ups.forEach((u) => box.append(el('div.tip.good', t('res.levelUp', { l: u.level, b: u.boosters }) + (u.arena ? ' ' + t('res.arena', { n: G.L(G.Prog.ARENAS.find((a) => a.id === u.arena).name) }) : ''))));
       if (rw.ach.length) box.append(el('div.col', { style: { width: 'min(560px,100%)' } }, el('h3', t('res.ach')), rw.ach.slice(0, 8).map((a) => el('div.tip', el('b', G.L(a.n)), ' — ', G.L(a.d), ' (+' + a.sh + ')')), rw.ach.length > 8 ? el('small.muted', t('res.more', { n: rw.ach.length - 8 })) : null));
+      if (rw.eloUp || (rw.ups && rw.ups.length)) {
+        setTimeout(async () => {
+          if (App.cur !== 'results') return;
+          if (rw.eloUp) await App.celebrateEloUp(rw.eloUp);
+          if (App.cur === 'results' && rw.ups && rw.ups.length) await App.celebrateLevelUp(rw.ups, rw.levelBefore);
+        }, 700);
+      }
     }
-    box.append(el('div.row.wrap', { style: { justifyContent: 'center' } }, el('button.btn.primary', { onclick: () => App.setup(r.mode === 'spectate' ? 'spectate' : r.mode) }, t('res.again')), el('button.btn', { onclick: () => App.go('hub') }, t('res.menu'))));
+    const btns = el('div.row.wrap', { style: { justifyContent: 'center' } });
+    if (r.mode === 'mp' && r.mp && r.mp.state !== 'closed') {
+      const mp = r.mp;
+      const stTxt = el('small.muted', '');
+      const rmBtn = el('button.btn.primary', {
+        onclick: () => {
+          rmBtn.disabled = true;
+          stTxt.textContent = t('mp.rematchWait');
+          mp.requestRematch();
+        }
+      }, t('mp.rematch'));
+      const offRm = mp.on('rematch', (ev) => {
+        if (ev.peer && !ev.mine) { stTxt.textContent = t('mp.rematchPeer'); G.ui.toast(t('mp.rematchPeer')); }
+      });
+      const offSt = mp.on('start', (msg) => {
+        offRm(); offSt(); offLeft();
+        App.launchMPDuel(mp, msg);
+      });
+      const offLeft = mp.on('peerLeft', () => { rmBtn.disabled = true; stTxt.textContent = t('mp.oppLeft'); });
+      btns.append(rmBtn, el('button.btn', { onclick: () => { offRm(); offSt(); offLeft(); G.MP.closeCurrent(true); App.go('hub'); } }, t('res.menu')));
+      box.append(stTxt, btns);
+    } else {
+      btns.append(
+        el('button.btn.primary', { onclick: () => r.mode === 'mp' ? App.go('multiplayer') : App.setup(r.mode === 'spectate' ? 'spectate' : r.mode) }, t('res.again')),
+        el('button.btn', { onclick: () => App.go('hub') }, t('res.menu')));
+      box.append(btns);
+    }
     G.audio.music(win === false ? 'defeat' : 'victory');
     return el('div.scr', el('div.scroll', box));
+  };
+
+  // ---------- multiplayer online ----------
+  App.launchMPDuel = async function (mp, msg) {
+    const arena = G.Prog.ARENAS.find((a) => a.id === msg.arenaId) || G.Prog.ARENAS[0];
+    const p0 = msg.p0, p1 = msg.p1;
+    const me = mp.localP === 0 ? p0 : p1;
+    const opp = mp.localP === 0 ? p1 : p0;
+    await App.versus(me, opp, 'mp');
+    G.Duel.start({
+      mode: 'mp',
+      arena,
+      mp,
+      localP: mp.localP,
+      seed: msg.seed,
+      deckAff: deckAffOf(me.deck),
+      players: [p0, p1],
+      humans: [mp.localP === 0, mp.localP === 1]
+    });
+  };
+
+  S.multiplayer = function () {
+    const d = P();
+    const decks = G.Prog.validDecks();
+    if (!decks.length) { G.ui.toast(t('setup.noDeck')); return S.decks(); }
+    let deck = decks.find((x) => x.id === d.activeDeck) || decks[0];
+    let arena = G.Prog.arenasUnlocked()[0];
+    let tab = 'host';
+    let session = null;
+    const rootBox = el('div.col.section.mpwrap');
+
+    const myPayload = () => ({ name: d.name || 'Invocador', avatar: d.avatar, level: d.level, mmr: d.mmr, deck: deck.cards.slice(), runes: G.Prog.runesForDeck(deck.id) });
+    const chips = (list, getL, isOn, onPick) => {
+      const box = el('div.row.wrap');
+      const draw = () => { G.fill(box, ...list.map((x) => el('button.chip' + (isOn(x) ? '.on' : ''), { onclick: () => { onPick(x); draw(); } }, getL(x)))); };
+      draw(); return box;
+    };
+
+    const renderLobby = () => {
+      if (session && session.state !== 'closed') {
+        const isHost = session.role === 'host';
+        const codeBox = el('div.mpcode',
+          el('small.muted', t('mp.roomCode')),
+          el('div.code', session.code),
+          el('div.row.wrap', { style: { justifyContent: 'center' } },
+            el('button.btn.small.gilded', {
+              onclick: async () => {
+                try { await navigator.clipboard.writeText(session.code); G.ui.toast(t('mp.copied')); }
+                catch (e) { G.ui.toast(t('mp.codeIs', { c: session.code })); }
+              }
+            }, t('mp.copy')),
+            navigator.share ? el('button.btn.small', {
+              onclick: () => navigator.share({ title: t('title'), text: t('mp.shareText', { c: session.code }) }).catch(() => { })
+            }, t('mp.share')) : null));
+        const peerCard = session.peer
+          ? el('div.mppeer',
+              el('div.avatar', { style: { width: '58px', height: '58px', backgroundImage: `url(${G.artUrl(session.peer.avatar || 'h3_11')})` } }),
+              el('div.col.grow', el('b', session.peer.name), el('small.muted', t('level') + ' ' + (session.peer.level || 1) + (session.peer.mmr ? ' · ' + G.Prog.rankOf(session.peer.mmr).label : ''))),
+              el('span.tag', t('mp.connected')))
+          : el('div.mpwait', el('div.spinner'), el('p', t(isHost ? 'mp.waitGuest' : 'mp.joining')));
+        const arObj = G.Prog.ARENAS.find((a) => a.id === session.arenaId) || G.Prog.ARENAS[0];
+        const acts = el('div.row.wrap', { style: { justifyContent: 'center', marginTop: '.6rem' } },
+          isHost ? el('button.btn.primary', { disabled: !session.peer, onclick: () => session.hostStartMatch() }, t('mp.start')) : (session.peer ? el('p.muted', t('mp.waitHostStart')) : null),
+          el('button.btn.ghost', { onclick: () => { session.close(true); session = null; renderLobby(); } }, t('mp.leave')));
+        G.fill(rootBox, codeBox, el('div.mpar', el('div.thumb', { style: { backgroundImage: `url(${G.arenaUrl(arObj.id)})` } }), el('span', t('setup.arena') + ': ' + G.L(arObj.name))), peerCard, acts);
+        return;
+      }
+
+      const tabs = el('div.row', { style: { justifyContent: 'center' } },
+        el('button.chip' + (tab === 'host' ? '.on' : ''), { onclick: () => { tab = 'host'; renderLobby(); } }, t('mp.create')),
+        el('button.chip' + (tab === 'join' ? '.on' : ''), { onclick: () => { tab = 'join'; renderLobby(); } }, t('mp.join')));
+      const deckPick = el('div.col', el('h3', t('setup.deck')), chips(decks, (x) => x.name, (x) => x === deck, (x) => { deck = x; }));
+
+      if (tab === 'host') {
+        const arenaPick = el('div.col', el('h3', t('setup.arena')), chips(G.Prog.arenasUnlocked(), (x) => G.L(x.name), (x) => x === arena, (x) => { arena = x; }));
+        const btn = el('button.btn.primary', {
+          onclick: async () => {
+            btn.disabled = true; btn.textContent = t('mp.connecting');
+            try {
+              session = G.MP.create();
+              session.on('peerJoined', () => { G.audio.play('emote'); G.ui.toast(t('mp.friendJoined', { n: session.peer.name })); renderLobby(); });
+              session.on('peerLeft', () => { G.ui.toast(t('mp.oppLeft')); session.peer = null; session.peerId = null; session.state = 'waiting'; renderLobby(); });
+              session.on('start', (msg) => App.launchMPDuel(session, msg));
+              session.on('error', (e) => { G.ui.toast(t('mp.err.' + (e.code || 'conn'))); session && session.close(false); session = null; renderLobby(); });
+              await session.createRoom(myPayload(), arena.id);
+              G.audio.play('charge');
+              renderLobby();
+            } catch (e) {
+              G.ui.toast(t('mp.err.conn'));
+              session = null;
+              renderLobby();
+            }
+          }
+        }, t('mp.createBtn'));
+        G.fill(rootBox, el('p.muted', t('mp.intro')), tabs, deckPick, arenaPick, el('div.row', { style: { justifyContent: 'center', marginTop: '.6rem' } }, btn));
+      } else {
+        const inp = el('input', { maxlength: 10, placeholder: 'EX: E7K4M9', style: { textTransform: 'uppercase', letterSpacing: '.18em', fontFamily: 'var(--sc)', fontSize: '1.25rem', textAlign: 'center' } });
+        const btn = el('button.btn.primary', {
+          onclick: async () => {
+            const raw = inp.value.trim().toUpperCase();
+            if (raw.length < 4) { G.ui.toast(t('mp.err.invalid_code')); return; }
+            btn.disabled = true; btn.textContent = t('mp.connecting');
+            try {
+              session = G.MP.create();
+              let tm = setTimeout(() => {
+                if (session && !session.peer && session.state === 'waiting') {
+                  G.ui.toast(t('mp.err.notFound'));
+                  session.close(false); session = null; renderLobby();
+                }
+              }, 15000);
+              session.on('welcome', () => { clearTimeout(tm); G.audio.play('emote'); G.ui.toast(t('mp.joinedRoom')); renderLobby(); });
+              session.on('start', (msg) => { clearTimeout(tm); App.launchMPDuel(session, msg); });
+              session.on('peerLeft', () => { clearTimeout(tm); G.ui.toast(t('mp.oppLeft')); session.close(false); session = null; renderLobby(); });
+              session.on('error', (e) => { clearTimeout(tm); G.ui.toast(t('mp.err.' + (e.code || 'conn'))); session && session.close(false); session = null; renderLobby(); });
+              await session.joinRoom(raw, myPayload());
+              renderLobby();
+            } catch (e) {
+              G.ui.toast(t('mp.err.' + (e.message === 'invalid_code' ? 'invalid_code' : 'conn')));
+              session = null;
+              renderLobby();
+            }
+          }
+        }, t('mp.joinBtn'));
+        G.fill(rootBox, el('p.muted', t('mp.intro')), tabs, deckPick, el('div.field', el('label', t('mp.enterCode')), inp), el('div.row', { style: { justifyContent: 'center', marginTop: '.6rem' } }, btn));
+      }
+    };
+
+    renderLobby();
+    return el('div.scr', top(t('mode.mp')), el('div.scroll', rootBox));
   };
 
   // ---------- decks ----------
@@ -185,13 +454,14 @@
     const valid = new Set(G.Prog.validDecks().map((x) => x.id));
     P().decks.forEach((dk) => {
       const errs = G.validateDeck(dk.cards); const ok = valid.has(dk.id);
-      list.appendChild(el('div.li',
+      list.appendChild(el('div.li.deckli',
         el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(dk.cover || dk.cards.find((id) => G.CARDS[id].kind === 'creature') || 'm_06')})` } }),
-        el('div.grow', el('b', dk.name, P().activeDeck === dk.id ? ' ★' : ''), el('div', el('small.muted', dk.cards.length + '/40 · ' + (ok ? t('deck.valid') : t('deck.invalid'))))),
-        el('button.btn.small', { onclick: () => App.go('deckEdit', dk.id) }, t('edit')),
-        el('button.btn.small.ghost', { onclick: () => { P().activeDeck = dk.id; G.Prog.save(); App.go('decks'); } }, t('deck.use')),
-        el('button.btn.small.ghost', { onclick: () => { const c = Object.assign({}, dk, { id: G.Prog.newDeckId(), name: dk.name + ' 2', cards: dk.cards.slice() }); G.Prog.saveDeck(c); App.go('decks'); } }, t('deck.dup')),
-        el('button.btn.small.ghost', { onclick: async () => { if (await G.ui.confirm(t('deck.delQ', { n: dk.name }))) { G.Prog.deleteDeck(dk.id); App.go('decks'); } } }, t('delete'))));
+        el('div.grow', { style: { minWidth: '120px' } }, el('b', dk.name, P().activeDeck === dk.id ? ' ★' : ''), el('div', el('small.muted', dk.cards.length + '/40 · ' + (ok ? t('deck.valid') : t('deck.invalid'))))),
+        el('div.row.wrap.deckacts',
+          el('button.btn.small', { onclick: async () => { const arts = G.uniq(dk.cards.map((cid) => G.CARDS[cid] && G.CARDS[cid].art).filter(Boolean)).slice(0, 28); const uncached = arts.filter((a) => !G._imgCache[a]); if (uncached.length > 6) await App.loader(380, G.preloadArt(uncached)); App.go('deckEdit', dk.id); } }, t('edit')),
+          el('button.btn.small.ghost', { onclick: () => { P().activeDeck = dk.id; G.Prog.save(); App.go('decks'); } }, t('deck.use')),
+          el('button.btn.small.ghost', { onclick: () => { const c = Object.assign({}, dk, { id: G.Prog.newDeckId(), name: dk.name + ' 2', cards: dk.cards.slice() }); G.Prog.saveDeck(c); App.go('decks'); } }, t('deck.dup')),
+          el('button.btn.small.ghost', { onclick: async () => { if (await G.ui.confirm(t('deck.delQ', { n: dk.name }))) { G.Prog.deleteDeck(dk.id); App.go('decks'); } } }, t('delete')))));
     });
     const newDeck = () => {
       const body = el('div.col', el('p.muted', t('deck.newDesc')));
@@ -246,6 +516,41 @@
     return { n, kinds: { creature: cr.length, effect: by('effect'), relic: by('relic'), action: by('action'), god: by('god'), marker: by('marker'), charge: charges }, basics, legends, aff, ch, curve, ax, style, tips, draws };
   };
 
+  // renderização progressiva em lotes (elimina engasgos em decks/coleção no Android e PC)
+  App.renderGridBatched = function (container, ids, makeCell, batchSize) {
+    batchSize = batchSize || 28;
+    const token = (container._btok = (container._btok || 0) + 1);
+    if (container._bio) { container._bio.disconnect(); container._bio = null; }
+    container.replaceChildren();
+    let idx = 0;
+    const sent = el('div.gsentinel');
+    const appendMore = (n) => {
+      if (container._btok !== token) return;
+      const frag = document.createDocumentFragment();
+      const end = Math.min(ids.length, idx + n);
+      for (; idx < end; idx++) frag.appendChild(makeCell(ids[idx]));
+      if (sent.parentNode === container) container.insertBefore(frag, sent);
+      else container.appendChild(frag);
+      if (idx >= ids.length) {
+        sent.remove();
+        if (container._bio) { container._bio.disconnect(); container._bio = null; }
+      }
+    };
+    appendMore(batchSize);
+    if (idx < ids.length) {
+      container.appendChild(sent);
+      if (typeof IntersectionObserver !== 'undefined') {
+        const io = container._bio = new IntersectionObserver((entries) => {
+          if (entries.some((e) => e.isIntersecting)) appendMore(batchSize);
+        }, { rootMargin: '420px 0px' });
+        io.observe(sent);
+      } else {
+        const pump = () => { if (container._btok !== token || idx >= ids.length) return; appendMore(batchSize); requestAnimationFrame(pump); };
+        requestAnimationFrame(pump);
+      }
+    }
+  };
+
   S.deckEdit = function (id) {
     const dk = P().decks.find((x) => x.id === id); if (!dk) return S.decks();
     const cards = dk.cards.slice(); let filter = { kind: 'all', aff: 'all', q: '', owned: true, rar: 'all' };
@@ -255,31 +560,44 @@
     const countEl = el('b.sc');
     const collGrid = el('div.grid', { style: { '--gw': '112px' } }); const deckList = el('div.decklist'); const ana = el('div');
     const save = () => { dk.cards = cards.slice(); dk.name = name.value.trim() || dk.name; dk.cover = dk.cover && cards.includes(dk.cover) ? dk.cover : cards.find((x) => G.CARDS[x].kind === 'creature'); G.Prog.saveDeck(dk); };
-    const addCard = (cid) => { const c = G.CARDS[cid]; if (cnt(cid) >= G.Prog.own(cid) || cards.filter((x) => G.baseId(x) === G.baseId(cid)).length >= G.copyLimit(c)) { G.ui.toast(t(c.variantOf || G.CARD_ORDER.some((k) => G.CARDS[k].variantOf === cid) ? 'deck.limitName' : 'deck.limit')); G.audio.play('error'); return; } if (cards.length >= 40) { G.ui.toast(t('deck.full')); return; } if (c.kind === 'marker' && cards.filter((x) => G.CARDS[x].kind === 'marker').length >= G.CFG.MAX_MARKERS) { G.ui.toast(t('deck.markers')); return; } cards.push(cid); G.audio.play('card'); refresh(); };
-    const remCard = (cid) => { const i = cards.lastIndexOf(cid); if (i >= 0) { cards.splice(i, 1); G.audio.play('card'); refresh(); } };
-    const KINDS = ['all', 'creature', 'effect', 'relic', 'action', 'god', 'marker', 'charge'];
+    const syncBadges = (onlyCid) => {
+      const nodes = onlyCid ? collGrid.querySelectorAll(`.cell[data-cid="${onlyCid}"]`) : collGrid.querySelectorAll('.cell[data-cid]');
+      nodes.forEach((cell) => {
+        const n = cnt(cell.dataset.cid);
+        let b = cell.querySelector('.indeck');
+        if (n > 0) { if (!b) { b = el('span.indeck'); cell.appendChild(b); } b.textContent = String(n); }
+        else if (b) b.remove();
+      });
+    };
+    const addCard = (cid) => { const c = G.CARDS[cid]; if (cnt(cid) >= G.Prog.own(cid) || cards.filter((x) => G.baseId(x) === G.baseId(cid)).length >= G.copyLimit(c)) { G.ui.toast(t(c.variantOf || G.CARD_ORDER.some((k) => G.CARDS[k].variantOf === cid) ? 'deck.limitName' : 'deck.limit')); G.audio.play('error'); return; } if (cards.length >= 40) { G.ui.toast(t('deck.full')); return; } if (c.kind === 'marker' && cards.filter((x) => G.CARDS[x].kind === 'marker').length >= G.CFG.MAX_MARKERS) { G.ui.toast(t('deck.markers')); return; } cards.push(cid); G.audio.play('card'); refreshDeckOnly(cid); };
+    const remCard = (cid) => { const i = cards.lastIndexOf(cid); if (i >= 0) { cards.splice(i, 1); G.audio.play('card'); refreshDeckOnly(cid); } };
     const fbar = el('div.col', { style: { padding: '.5rem 0' } });
+    let searchTm = null;
     const drawFilters = () => {
-      const search = el('input', { value: filter.q, placeholder: t('search'), style: { flex: 1, minWidth: '120px' }, oninput: (e) => { filter.q = e.target.value; drawGrid(); } });
+      const search = el('input', { value: filter.q, placeholder: t('search'), style: { flex: 1, minWidth: '120px' }, oninput: (e) => { filter.q = e.target.value; clearTimeout(searchTm); searchTm = setTimeout(drawGrid, 130); } });
       G.fill(fbar, App.filterBar(filter, dst, () => { drawFilters(); drawGrid(); }, { neu: true, owned: true, noList: true, search: el('div.field.srch', search) }));
     };
     const drawGrid = () => {
       const q = filter.q.toLowerCase();
-      const ids = G.CARD_ORDER.filter((cid) => { const c = G.CARDS[cid]; if (filter.kind !== 'all' && c.kind !== filter.kind) return false; if (filter.aff !== 'all' && c.aff !== filter.aff && !(c.kind === 'effect' && c.fx.some((f) => f.aff === filter.aff))) return false; if (filter.owned && !G.Prog.own(cid)) return false; if (filter.rar !== 'all' && c.rarity !== filter.rar) return false; if (q && !(G.L(c.name).toLowerCase().includes(q) || (c.kind === 'creature' ? G.attackText(c.attacks[0], G.lang) : G.cardText(c, G.lang)).toLowerCase().includes(q))) return false; return true; });
+      const ids = App.sortIds(G.CARD_ORDER.filter((cid) => { const c = G.CARDS[cid]; if (filter.kind !== 'all' && c.kind !== filter.kind) return false; if (filter.aff !== 'all' && c.aff !== filter.aff && !(c.kind === 'effect' && c.fx.some((f) => f.aff === filter.aff))) return false; if (filter.owned && !G.Prog.own(cid)) return false; if (filter.rar !== 'all' && c.rarity !== filter.rar) return false; if (q && !(G.L(c.name).toLowerCase().includes(q) || (c.kind === 'creature' ? G.attackText(c.attacks[0], G.lang) : G.cardText(c, G.lang)).toLowerCase().includes(q))) return false; return true; }), dst.sort, dst.dir);
       const cw = { s: 88, m: 110, l: 140 }[dst.view] || 110; collGrid.style.setProperty('--gw', (cw + 2) + 'px');
-      G.fill(collGrid, ...App.sortIds(ids, dst.sort, dst.dir).map((cid) => {
+      App.renderGridBatched(collGrid, ids, (cid) => {
         const own = G.Prog.own(cid); const n = cnt(cid);
-        const cell = el('div.cell' + (own ? '' : '.locked'), G.ui.card(cid, { w: cw }), el('span.cnt', G.CARDS[cid].kind === 'charge' ? '∞' : t('owned', { n: own })), n ? el('span.indeck', String(n)) : null);
-        let tm; cell.addEventListener('pointerdown', () => { tm = setTimeout(() => { tm = null; G.ui.zoom(cid); }, 450); });
-        cell.addEventListener('pointerup', () => { if (tm) { clearTimeout(tm); if (own) addCard(cid); else G.ui.zoom(cid); } });
-        cell.addEventListener('pointerleave', () => { if (tm) clearTimeout(tm); });
-        cell.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+        const cell = el('div.cell' + (own ? '' : '.locked'), { dataset: { cid } }, G.ui.card(cid, { w: cw, grid: true }), el('span.cnt', G.CARDS[cid].kind === 'charge' ? '∞' : t('owned', { n: own })), n ? el('span.indeck', String(n)) : null);
+        let tm = null, held = false, sx = 0, sy = 0;
+        const clr = () => { if (tm) { clearTimeout(tm); tm = null; } };
+        cell.addEventListener('pointerdown', (ev) => { held = false; sx = ev.clientX; sy = ev.clientY; clr(); tm = setTimeout(() => { tm = null; held = true; G.ui.zoom(cid); }, 450); });
+        cell.addEventListener('pointermove', (ev) => { if (tm && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) clr(); });
+        cell.addEventListener('pointercancel', clr);
+        cell.addEventListener('pointerleave', clr);
+        cell.addEventListener('click', () => { clr(); if (held) { held = false; return; } if (own) addCard(cid); else G.ui.zoom(cid); });
+        cell.addEventListener('contextmenu', (e) => { e.preventDefault(); clr(); G.ui.zoom(cid); });
         return cell;
-      }));
+      }, 28);
     };
     const drawDeck = () => {
       const groups = [['creature', G.KIND.creature], ['effect', G.KIND.effect], ['relic', G.KIND.relic], ['action', G.KIND.action], ['god', G.KIND.god], ['marker', G.KIND.marker], ['charge', G.KIND.charge]];
-      G.fill(deckList, );
+      G.fill(deckList);
       groups.forEach(([k, lb]) => {
         const ids = G.uniq(cards.filter((x) => G.CARDS[x].kind === k)).sort((a, b) => G.CARD_ORDER.indexOf(a) - G.CARD_ORDER.indexOf(b)); if (!ids.length) return;
         deckList.appendChild(el('div.grp', G.L(lb) + ' (' + cards.filter((x) => G.CARDS[x].kind === k).length + ')'));
@@ -300,12 +618,19 @@
         el('h3', t('ana.axes')), Object.keys(a.ax).map((k) => el('div', el('div.row', el('small.grow', t('axis.' + k)), el('small', a.ax[k])), el('div.bar', el('i', { style: { width: a.ax[k] + '%' } })))),
         el('h3', t('ana.tips')), a.tips.map((x) => el('div.tip.' + x.kind, t(x.k, x.p))));
     };
-    const refresh = () => { countEl.textContent = cards.length + '/40'; countEl.style.color = cards.length === 40 && !G.validateDeck(cards).length ? '#58e07a' : 'var(--gold2)'; drawGrid(); drawDeck(); drawAna(); };
+    const refreshDeckOnly = (cid) => {
+      countEl.textContent = cards.length + '/40';
+      countEl.style.color = cards.length === 40 && !G.validateDeck(cards).length ? '#58e07a' : 'var(--gold2)';
+      syncBadges(cid);
+      drawDeck();
+      drawAna();
+    };
+    const refresh = () => { refreshDeckOnly(); drawGrid(); };
     const panes = { coll: el('div.pane.on', el('div.scroll', fbar, collGrid)), deck: el('div.pane.deck', el('div.scroll', deckList)), ana: el('div.pane.ana', el('div.scroll', ana)) };
     const tabs = el('div.tabs.dtabs', [['coll', 'deck.tabColl'], ['deck', 'deck.tabDeck'], ['ana', 'deck.tabAna']].map(([k, l]) => el('button.chip' + (k === 'coll' ? '.on' : ''), { onclick: (e) => { G.$$('.dtabs .chip').forEach((b) => b.classList.remove('on')); e.currentTarget.classList.add('on'); Object.keys(panes).forEach((p) => panes[p].classList.toggle('on', p === k)); } }, t(l))));
     const bar = el('div.topbar', el('button.btn.icon.ghost', { html: I().back, 'aria-label': t('back'), onclick: async () => { save(); App.go('decks'); } }), el('div.grow', name), countEl,
-      el('button.btn.small', { onclick: () => { if (cards.length >= 40) { G.ui.toast(t('deck.alreadyFull')); return; } const pool = Object.assign({}, P().collection); const main = deckAffOf(cards.length ? cards : Object.keys(pool).filter((x) => pool[x] > 0)); const fill = G.buildDeck({ aff: main, aff2: null, q: 0.75, seed: Date.now() % 9999, pool, base: cards.slice() }); if (fill.length < 40) G.ui.toast(t('deck.cantFill')); cards.length = 0; fill.forEach((x) => cards.push(x)); refresh(); } }, t('deck.fill')),
-      el('button.btn.small.ghost', { onclick: () => { cards.length = 0; refresh(); } }, t('deck.clear')),
+      el('button.btn.small', { onclick: () => { if (cards.length >= 40) { G.ui.toast(t('deck.alreadyFull')); return; } const pool = Object.assign({}, P().collection); const main = deckAffOf(cards.length ? cards : Object.keys(pool).filter((x) => pool[x] > 0)); const fill = G.buildDeck({ aff: main, aff2: null, q: 0.75, seed: Date.now() % 9999, pool, base: cards.slice() }); if (fill.length < 40) G.ui.toast(t('deck.cantFill')); cards.length = 0; fill.forEach((x) => cards.push(x)); refreshDeckOnly(); } }, t('deck.fill')),
+      el('button.btn.small.ghost', { onclick: () => { cards.length = 0; refreshDeckOnly(); } }, t('deck.clear')),
       el('button.btn.small.primary', { onclick: () => { save(); G.ui.toast(t('saved')); } }, t('save')));
     drawFilters(); refresh();
     return el('div.scr', bar, tabs, el('div.deckwrap', panes.coll, panes.deck, panes.ana));
@@ -318,12 +643,58 @@
     const out = ids.slice().sort((a, b) => { const x = v(a), y = v(b); return (typeof x === 'string' ? x.localeCompare(y) : x - y) || (G.CARD_ORDER.indexOf(a) - G.CARD_ORDER.indexOf(b)); });
     return dir < 0 ? out.reverse() : out;
   };
-  // menu suspenso compacto
+  // menu suspenso com posicionamento fixo sempre dentro da viewport (nunca corta fora da tela)
   App.dd = (label, opts, cur, onPick, right) => {
     const wrap = el('div.dd'); const co = opts.find((o) => o[0] === cur) || opts[0]; let menu = null;
-    const out = (e) => { if (!wrap.contains(e.target)) close(); };
-    const close = () => { if (menu) { menu.remove(); menu = null; document.removeEventListener('pointerdown', out, true); } };
-    const btn = el('button.btn.small', { onclick: () => { if (menu) { close(); return; } G.click(); menu = el('div.ddmenu' + (right ? '.r' : ''), opts.map((o) => el('button' + (o[0] === cur ? '.on' : ''), { onclick: () => { close(); onPick(o[0]); } }, o[2] || null, o[1]))); wrap.appendChild(menu); setTimeout(() => document.addEventListener('pointerdown', out, true)); } }, el('span.muted', label), co[2] || null, el('span.v', co[1]), el('span', '▾'));
+    const out = (e) => { if (!wrap.contains(e.target) && (!menu || !menu.contains(e.target))) close(); };
+    const onScroll = (e) => { if (menu && !menu.contains(e.target)) close(); };
+    const close = () => {
+      if (menu) {
+        menu.remove(); menu = null;
+        document.removeEventListener('pointerdown', out, true);
+        window.removeEventListener('resize', close);
+        window.removeEventListener('scroll', onScroll, true);
+      }
+    };
+    const btn = el('button.btn.small', {
+      onclick: () => {
+        if (menu) { close(); return; }
+        document.querySelectorAll('.ddmenu.portal').forEach((m) => m.remove());
+        G.click();
+        menu = el('div.ddmenu.portal', opts.map((o) => el('button' + (o[0] === cur ? '.on' : ''), { onclick: () => { close(); onPick(o[0]); } }, o[2] || null, o[1])));
+        menu.style.visibility = 'hidden';
+        document.body.appendChild(menu);
+        const br = btn.getBoundingClientRect();
+        const mr = menu.getBoundingClientRect();
+        const pad = 8;
+        const mw = Math.min(mr.width || 190, innerWidth - pad * 2);
+        let left = right ? (br.right - mw) : br.left;
+        left = G.clamp(left, pad, Math.max(pad, innerWidth - mw - pad));
+        const spaceBelow = innerHeight - br.bottom - pad - 4;
+        const spaceAbove = br.top - pad - 4;
+        const naturalH = mr.height || 260;
+        let top, maxH;
+        if (naturalH <= spaceBelow || spaceBelow >= spaceAbove) {
+          maxH = Math.max(110, Math.min(420, spaceBelow));
+          top = br.bottom + 4;
+        } else {
+          maxH = Math.max(110, Math.min(420, spaceAbove));
+          top = Math.max(pad, br.top - Math.min(naturalH, maxH) - 4);
+        }
+        Object.assign(menu.style, {
+          left: Math.round(left) + 'px',
+          top: Math.round(top) + 'px',
+          maxWidth: (innerWidth - pad * 2) + 'px',
+          maxHeight: Math.round(maxH) + 'px',
+          visibility: ''
+        });
+        setTimeout(() => {
+          document.addEventListener('pointerdown', out, true);
+          window.addEventListener('resize', close);
+          window.addEventListener('scroll', onScroll, true);
+        });
+      }
+    }, el('span.muted', label), co[2] || null, el('span.v', co[1]), el('span', '▾'));
     wrap.appendChild(btn); return wrap;
   };
   const KOPTS = () => ['all', 'creature', 'effect', 'relic', 'action', 'god', 'marker', 'charge'].map((k) => [k, k === 'all' ? t('all') : G.L(G.KIND[k])]);
@@ -353,10 +724,10 @@
       ids = App.sortIds(ids, st.sort, st.dir);
       if (st.view === 'list') {
         grid.className = 'list section clist';
-        G.fill(grid, ids.map((id) => { const c = G.CARDS[id]; const o = G.Prog.own(id); return el('div.li' + (o ? '' : '.dim2'), { onclick: () => G.ui.zoom(id) }, el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }), el('div.grow', el('b', G.L(c.name)), el('div', el('small.muted', G.kindLabel(c) + (c.aff ? ' · ' + G.L(G.AFF[c.aff]) : '') + (c.hp ? ' · ' + t('hp') + ' ' + c.hp : '')))), el('i.rar.' + c.rarity), el('small.muted', G.L(G.RARITY[c.rarity])), el('b.sc', { style: { minWidth: '2.5em', textAlign: 'right' } }, c.kind === 'charge' ? '∞' : '×' + o)); }));
+        App.renderGridBatched(grid, ids, (id) => { const c = G.CARDS[id]; const o = G.Prog.own(id); return el('div.li' + (o ? '' : '.dim2'), { onclick: () => G.ui.zoom(id) }, el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }), el('div.grow', el('b', G.L(c.name)), el('div', el('small.muted', G.kindLabel(c) + (c.aff ? ' · ' + G.L(G.AFF[c.aff]) : '') + (c.hp ? ' · ' + t('hp') + ' ' + c.hp : '')))), el('i.rar.' + c.rarity), el('small.muted', G.L(G.RARITY[c.rarity])), el('b.sc', { style: { minWidth: '2.5em', textAlign: 'right' } }, c.kind === 'charge' ? '∞' : '×' + o)); }, 40);
       } else {
         const w = { s: 96, m: 124, l: 168 }[st.view] || 124; grid.className = 'grid'; grid.style.setProperty('--gw', (w + 4) + 'px');
-        G.fill(grid, ids.map((id) => { const o = G.Prog.own(id); return el('div.cell' + (o ? '' : '.locked'), { onclick: () => G.ui.zoom(id) }, G.ui.card(id, { w }), el('span.cnt', G.CARDS[id].kind === 'charge' ? '∞' : '×' + o)); }));
+        App.renderGridBatched(grid, ids, (id) => { const o = G.Prog.own(id); return el('div.cell' + (o ? '' : '.locked'), { onclick: () => G.ui.zoom(id) }, G.ui.card(id, { w, grid: true }), el('span.cnt', G.CARDS[id].kind === 'charge' ? '∞' : '×' + o)); }, 28);
       }
     };
     draw();
@@ -373,13 +744,39 @@
     else body = el('div.packgrid', G.Prog.PACKS.filter((p) => tab === 'all' || (tab === 'premium' ? ['premium', 'legend'].includes(p.tier) : p.tier === tab)).map((p) => App.packTile(p)));
     return el('div.scr', top(t('nav.shop')), tabs, el('div.scroll', el('div.section', el('p.muted', tab === 'forge' ? t('forge.intro') : t('shop.intro')), body)));
   };
-  App.packVars = (p) => { const pl = G.pal(p.art); return { '--p1': G.shade(pl[0], -0.15), '--p2': G.shade(pl[1], -0.6) }; };
-  App.packEl = (p) => el('div.pack.t-' + p.tier, { style: App.packVars(p) }, el('div.part', { style: { backgroundImage: `url(${G.artUrl(p.art)})` } }), el('div.strip'), el('div.tear'), el('div.ttl', G.L(p.name)), el('div.sub', t('tier.' + p.tier)));
+  App.packVars = (p) => { const pl = G.pal(p.art); return { '--p1': G.shade(pl[0], -0.18), '--p2': G.shade(pl[1], -0.58) }; };
+  App.packQtyLabel = (p) => {
+    const cardsN = G.sum(p.slots || [], (s) => s.n);
+    const fragsN = G.sum(p.frag || [], (s) => s.n);
+    if (cardsN && fragsN) return cardsN + '+' + fragsN;
+    if (cardsN) return t('pack.qtyCards', { n: cardsN });
+    return t('pack.qtyFrags', { n: fragsN });
+  };
+  App.packEl = (p) => el('div.pack.t-' + p.tier, { style: App.packVars(p) },
+    el('div.pk-cavity'),
+    el('div.pk-topwrap',
+      el('div.strip', el('span.pk-notch'), el('span.pk-tearhint', '✂ · · · · · · · · ·'))),
+    el('div.pk-body',
+      el('div.pk-foil'),
+      el('div.pk-brand', el('span', 'ORVALON'), el('i', t('pack.edition'))),
+      el('div.part', { style: { backgroundImage: `url(${G.artUrl(p.art)})` } }),
+      el('div.pk-frame'),
+      el('div.pk-label',
+        el('div.ttl', G.L(p.name)),
+        el('div.pk-meta', el('span.sub', t('tier.' + p.tier)), el('span.pk-qty', App.packQtyLabel(p))))),
+    el('div.pk-bot'),
+    el('div.tear'));
   App.packTile = (p) => {
     const d = P(); const locked = d.level < p.lvl; const own = d.packs[p.id] || 0;
     return el('button.ptile.t-' + p.tier + (locked ? '.locked' : ''), { onclick: () => App.packDetail(p), style: App.packVars(p) },
-      el('div.part', { style: { backgroundImage: `url(${G.artUrl(p.art)})` } }), el('div.pshine'),
-      el('div.pin', el('small.ptier', t('tier.' + p.tier)), el('h3', G.L(p.name)), el('div.row', el('span.price', G.res('shard', G.fmtN(p.price))), own ? el('span.owned', '×' + own) : null)),
+      el('div.pt-crimp.top'),
+      el('div.pt-pouch',
+        el('div.pt-foil'),
+        el('div.pt-brand', 'ORVALON'),
+        el('div.part', { style: { backgroundImage: `url(${G.artUrl(p.art)})` } }),
+        el('div.pt-qty', App.packQtyLabel(p)),
+        el('div.pin', el('small.ptier', t('tier.' + p.tier)), el('h3', G.L(p.name)), el('div.row', el('span.price', G.res('shard', G.fmtN(p.price))), own ? el('span.owned', '×' + own) : null))),
+      el('div.pt-crimp.bot'),
       locked ? el('div.plock', t('shop.lvl', { l: p.lvl })) : null);
   };
   App.packOdds = (p) => {
@@ -401,19 +798,54 @@
   App.fragEl = (it, w) => el('div.fragcard', { style: { width: w + 'px', height: (w * 1.397) + 'px' } }, G.ui.card(it.id, { w }), el('div.fragov', el('b', '×' + it.n), el('small', t('frag.label')), el('div.bar', el('i', { style: { width: Math.min(100, 100 * it.total / it.cost) + '%' } })), el('small', it.total + '/' + it.cost)));
   App.openPack = async function (id) {
     if (App._opening) return; const p = G.Prog.packById(id); const res = G.Prog.openPack(id); if (!res) return; App._opening = true;
-    const pack = App.packEl(p); const stage = el('div.pstage', pack); document.body.appendChild(stage); const pl = G.pal(p.art);
-    pack.animate([{ transform: 'translateY(40vh) rotateX(40deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    await G.sleep(750); G.audio.play('whoosh'); pack.classList.add('shake'); await G.sleep(900); pack.classList.remove('shake');
-    // rasgo percorre a borda superior
-    const r0 = pack.getBoundingClientRect(); pack.classList.add('tearing'); G.audio.play('tear');
-    await new Promise((res) => { const t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 700); pack.style.setProperty('--tp', (k * 100) + '%'); if (Math.random() < 0.6) G.fx.sparks(r0.left + r0.width * k, r0.top + r0.height * 0.125, [pl[0], '#fff', '#ffe7a8']); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
-    pack.classList.add('torn'); G.audio.play('card'); await G.sleep(320);
-    // as cartas saem de dentro do pacote
+    const pack = App.packEl(p);
+    const cue = el('div.pcue', t('pack.ripCue'));
+    const stage = el('div.pstage', pack, cue); document.body.appendChild(stage); const pl = G.pal(p.art);
+    pack.animate([{ transform: 'translateY(42vh) rotateX(34deg) scale(.62)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    await G.sleep(620);
+    // permite arrastar para rasgar OU tocar no pacote para abrir (auto-abre se não interagir em 2.2s? Não — espera toque/arrasto fluido!)
+    await new Promise((resolveRip) => {
+      let ripping = false, sx = 0, progress = 0;
+      const r0 = pack.getBoundingClientRect();
+      const finishAuto = () => {
+        if (ripping) return; ripping = true; cue.classList.add('out');
+        pack.classList.add('tearing'); G.audio.play('tear');
+        const startP = progress; const t0 = performance.now(); const dur = Math.max(240, 660 * (1 - startP));
+        const step = () => {
+          const k = startP + (1 - startP) * Math.min(1, (performance.now() - t0) / dur);
+          pack.style.setProperty('--tp', (k * 100) + '%');
+          if (Math.random() < 0.65) G.fx.sparks(r0.left + r0.width * k, r0.top + r0.height * 0.115, [pl[0], '#fff', '#ffe7a8']);
+          if (k < 1) requestAnimationFrame(step); else resolveRip();
+        };
+        requestAnimationFrame(step);
+      };
+      const onDown = (ev) => {
+        if (ripping) return;
+        sx = ev.clientX; pack.classList.add('tearing');
+        const onMove = (mv) => {
+          if (ripping) return;
+          const dx = mv.clientX - sx;
+          if (dx > 12) {
+            progress = Math.min(1, dx / (r0.width * 0.72));
+            pack.style.setProperty('--tp', (progress * 100) + '%');
+            if (Math.random() < 0.5) G.fx.sparks(r0.left + r0.width * progress, r0.top + r0.height * 0.115, [pl[0], '#ffe7a8', '#fff']);
+            if (progress >= 0.82) { clean(); finishAuto(); }
+          }
+        };
+        const onUp = () => { clean(); finishAuto(); };
+        const clean = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); };
+        window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+      };
+      stage.addEventListener('pointerdown', onDown, { once: true });
+    });
+    const r0 = pack.getBoundingClientRect();
+    pack.classList.add('torn'); G.audio.play('card'); await G.sleep(280);
+    // as cartas deslizam para fora da embalagem metálica rasgada
     const sw = Math.min(r0.width * 0.78, 190); const stack = el('div.pstack'); stage.appendChild(stack);
     for (let k = 0; k < Math.min(res.length, 6); k++) { const b = G.ui.back(sw); b.style.transform = `translate(-50%,-50%) translate(${(k - 2.5) * 1.5}px,${-k * 1.5}px) rotate(${(k - 2.5) * 1.2}deg)`; stack.appendChild(b); }
-    stack.animate([{ transform: `translate(-50%,-50%) translateY(${r0.height * 0.15}px)`, clipPath: 'inset(80% -20% -20% -20%)' }, { transform: `translate(-50%,-50%) translateY(${-r0.height * 0.32}px)`, clipPath: 'inset(-40% -20% -20% -20%)' }], { duration: 760, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
-    pack.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(55vh) rotate(-6deg)', opacity: 0 }], { duration: 900, delay: 420, easing: 'cubic-bezier(.6,0,.8,.6)', fill: 'forwards' });
-    G.audio.play('draw'); await G.sleep(900);
+    stack.animate([{ transform: `translate(-50%,-50%) translateY(${r0.height * 0.16}px)`, clipPath: 'inset(76% -20% -20% -20%)' }, { transform: `translate(-50%,-50%) translateY(${-r0.height * 0.34}px)`, clipPath: 'inset(-40% -20% -20% -20%)' }], { duration: 740, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+    pack.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(55vh) rotate(-6deg)', opacity: 0 }], { duration: 860, delay: 380, easing: 'cubic-bezier(.6,0,.8,.6)', fill: 'forwards' });
+    G.audio.play('draw'); await G.sleep(860);
     const [x, y] = G.fx.at(stack); document.body.appendChild(el('div.flash')); setTimeout(() => G.$('.flash') && G.$('.flash').remove(), 900);
     G.fx.soul(x, y - r0.height * 0.3, [pl[0], pl[1], '#ffe7a8']); G.audio.play('choir', [57, 61, 64]);
     await G.sleep(260); stage.classList.add('out'); setTimeout(() => stage.remove(), 450);
@@ -449,7 +881,7 @@
     if (!ids.length) return el('p.muted', t('forge.empty'));
     return el('div.grid', { style: { '--gw': '152px' } }, ids.map((id) => {
       const c = G.CARDS[id]; const cost = G.Prog.CRAFT[c.rarity]; const n = d.frags[id]; const full = G.Prog.own(id) >= G.copyLimit(c); const ok = G.Prog.canCraft(id);
-      return el('div.cell.forgecell', G.ui.card(id, { w: 140 }), el('div.bar', { style: { width: '140px' } }, el('i', { style: { width: Math.min(100, 100 * n / cost) + '%' } })), el('small', n + '/' + cost + ' · ' + t('owned', { n: G.Prog.own(id) })),
+      return el('div.cell.forgecell', G.ui.card(id, { w: 140, grid: true }), el('div.bar', { style: { width: '140px' } }, el('i', { style: { width: Math.min(100, 100 * n / cost) + '%' } })), el('small', n + '/' + cost + ' · ' + t('owned', { n: G.Prog.own(id) })),
         el('button.btn.small' + (ok ? '.gilded' : ''), { disabled: !ok, onclick: () => { if (G.Prog.craft(id)) { G.audio.play('rare'); G.ui.toast(t('forge.done', { c: G.L(c.name) })); App.go('shop', 'forge'); } } }, full ? t('forge.full') : t('forge.craft')));
     }));
   };
@@ -464,7 +896,7 @@
     keys.forEach((k, i) => { const [x, y] = pt(i, R + 16); s += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle">${t('axisP.' + k)}</text>`; });
     return el('div', { html: s + '</svg>' });
   }
-  App.emblem = (tier, div) => el('div.emblem', { html: `<svg viewBox="0 0 96 110" width="96" height="110"><defs><linearGradient id="emg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="${tier.color}"/><stop offset="1" stop-color="#1a0f10"/></linearGradient></defs><path d="M48 3 L90 18 L86 62 Q80 92 48 107 Q16 92 10 62 L6 18 Z" fill="url(#emg)" stroke="#f2d68d" stroke-width="2"/><path d="M48 14 L80 25 L77 60 Q72 84 48 96 Q24 84 19 60 L16 25 Z" fill="none" stroke="#07040a" stroke-opacity=".5" stroke-width="2"/><path d="M48 30 l9 14 -9 14 -9 -14z" fill="#fff" fill-opacity=".85"/><text x="48" y="86" text-anchor="middle" font-family="Grenze Gotisch,serif" font-size="18" fill="#fff" stroke="#000" stroke-width=".6">${div || '★'}</text></svg>` });
+  App.emblem = (tier, div) => { const gid = 'emg_' + (tier.key || 't') + '_' + (div || 'x') + '_' + Math.random().toString(36).slice(2, 6); return el('div.emblem', { html: `<svg viewBox="0 0 96 110" width="96" height="110"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="${tier.color}"/><stop offset="1" stop-color="#1a0f10"/></linearGradient></defs><path d="M48 3 L90 18 L86 62 Q80 92 48 107 Q16 92 10 62 L6 18 Z" fill="url(#${gid})" stroke="#f2d68d" stroke-width="2"/><path d="M48 14 L80 25 L77 60 Q72 84 48 96 Q24 84 19 60 L16 25 Z" fill="none" stroke="#07040a" stroke-opacity=".5" stroke-width="2"/><path d="M48 30 l9 14 -9 14 -9 -14z" fill="#fff" fill-opacity=".85"/><text x="48" y="86" text-anchor="middle" font-family="Grenze Gotisch,serif" font-size="18" fill="#fff" stroke="#000" stroke-width=".6">${div || '★'}</text></svg>` }); };
   App.eloPanel = () => {
     const d = P(); const r = G.Prog.rankOf(d.mmr); const T = G.Prog.TIERS; const i = r.i; const nx = T[i + 1];
     let nextTxt, prog;
@@ -493,7 +925,7 @@
   S.calendar = function () {
     const c = P().calendar; const can = G.Prog.calCanClaim();
     const claim = () => { const rw = G.Prog.claimCalendar(); if (!rw) return; G.audio.play('choir', [57, 64, 69]); G.fx.soul(innerWidth / 2, innerHeight * 0.4, ['#fff8e1', '#e7c873', '#c98bff']); G.ui.modal(el('div.col', { style: { alignItems: 'center', textAlign: 'center' } }, App.moon(4), el('h2', t('cal.claimed')), el('p', App.calRw(rw)), (rw.got || []).length ? el('div.list', { style: { width: '100%' } }, rw.got.map((x) => el('div.li', el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(G.CARDS[x.id].art)})` } }), el('span.grow', G.L(G.CARDS[x.id].name)), el('b', '+' + x.n)))) : null, el('button.btn.primary', { onclick: () => { G.$$('.veil').forEach((v) => v.remove()); App.go('calendar'); } }, t('continue'))), { narrow: true }); };
-    const grid = el('div.calgrid', G.Prog.CAL.map((rw, k) => { const done = k < c.day; const today = k === c.day && can; return el('button.calday' + (done ? '.done' : '') + (today ? '.today' : '') + (rw.big ? '.big' : ''), { onclick: today ? claim : () => G.ui.toast(done ? t('cal.done') : k === c.day ? t('cal.tomorrow') : t('cal.locked')) }, el('b', String(k + 1)), App.moon(k), el('span.rw', rw.big ? App.calRw(rw) : G.fmtN(rw.ess))); }));
+    const grid = el('div.calgrid', G.Prog.CAL.map((rw, k) => { const done = k < c.day; const today = k === c.day && can; return el('button.calday' + (done ? '.done' : '') + (today ? '.today' : '') + (rw.big ? '.big' : ''), { onclick: today ? claim : () => G.ui.toast(done ? t('cal.done') : k === c.day ? t('cal.tomorrow') : t('cal.locked')) }, el('b', String(k + 1)), App.moon(k), el('span.rw', (rw.big || rw.frags) ? App.calRw(rw) : G.fmtN(rw.ess))); }));
     const ev = el('div.evlist', el('h3', t('cal.events')), G.Prog.events().map((e) => el('div.ev', { onclick: () => App.go('cup'), style: { cursor: 'pointer' } }, el('i'), el('div.grow', el('b', G.L(e.name)), el('div', el('small.muted', G.L(e.desc)))), el('small.muted', e.when))));
     return el('div.scr', top(t('mode.cal')), el('div.scroll', el('div.calhead', el('h2', t('cal.title', { n: c.cycle })), el('p', t('cal.desc'))), grid, can ? el('div.row', { style: { justifyContent: 'center', marginTop: '1rem' } }, el('button.btn.primary', { onclick: claim }, t('cal.claim'))) : el('p.muted', { style: { textAlign: 'center' } }, t('cal.come')), ev));
   };

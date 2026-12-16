@@ -25,11 +25,19 @@
 
   class View {
     constructor(cfg) {
-      this.cfg = cfg; this.paused = false; this._unp = []; this.askState = null; this.viewP = 0; this.mentorOn = !!cfg.mentor;
-      this.speed = cfg.spectate ? 1.6 : (G.Prog.d.settings.speed || 1);
-      this.humans = cfg.humans; this.hotseat = cfg.humans[0] && cfg.humans[1];
-      const ctrls = [0, 1].map((i) => (cfg.humans[i] ? new Human(this) : new G.AI(cfg.players[i].skill == null ? 0.6 : cfg.players[i].skill)));
-      this.g = new G.Game({ players: cfg.players.map((p) => ({ name: p.name, avatar: p.avatar, deck: p.deck, runes: p.runes || [] })), ctrls, view: this, mode: cfg.mode });
+      this.cfg = cfg; this.paused = false; this._unp = []; this.askState = null; this.mp = cfg.mp || null;
+      this.localP = cfg.localP != null ? cfg.localP : 0; this.viewP = this.localP;
+      this.mentorAllowed = !['ranked', 'cup', 'mp'].includes(cfg.mode);
+      this.mentorOn = this.mentorAllowed && !!cfg.mentor;
+      this.speed = cfg.spectate ? 1.6 : (this.mp ? 1 : (G.Prog.d.settings.speed || 1));
+      this.humans = cfg.humans; this.hotseat = !this.mp && cfg.humans[0] && cfg.humans[1];
+      const ctrls = [0, 1].map((i) => {
+        if (this.mp) return i === this.localP ? new Human(this) : this.mp.makeRemoteCtrl();
+        return cfg.humans[i] ? new Human(this) : new G.AI(cfg.players[i].skill == null ? 0.6 : cfg.players[i].skill);
+      });
+      this.g = new G.Game({ players: cfg.players.map((p) => ({ name: p.name, avatar: p.avatar, deck: p.deck, runes: p.runes || [] })), ctrls, view: this, mode: cfg.mode, seed: cfg.seed, first: cfg.first });
+      if (this.mp) { this.mp.game = this.g; this.mp.view = this; }
+      this._mpOff = []; this._turnTimer = null; this._turnLeft = 90;
       this.build();
     }
     // ---------- tempo ----------
@@ -37,22 +45,28 @@
     gate() { if (!this.paused) return Promise.resolve(); return new Promise((r) => this._unp.push(r)); }
     async wait(ms) { await G.sleep(this.dur(ms)); await this.gate(); }
     aiWait(f) { return this.wait((this.cfg.spectate ? 520 : 400) * f); }
-    handP() { return this.hotseat ? this.viewP : 0; }
+    slot(p) { return p === this.localP ? 0 : 1; }
+    handP() { return this.hotseat ? this.viewP : this.localP; }
     canAct() { const g = this.g; return !this.cfg.spectate && !g.over && g.turn > 0 && this.humans[g.cur] && g.cur === this.handP() && !g.busy && !this.askState && !g.turnEnded; }
     // ---------- construção ----------
     build() {
       const arena = this.cfg.arena || G.Prog.ARENAS[0];
-      this.root = el('div.duel', el('div.arena.arena-' + arena.id));
+      this.arenaEl = el('div.arena.arena-' + arena.id, { style: { backgroundImage: `url(${G.arenaUrl(arena.id)})` } });
+      this.groundTint = el('div.arena-tint');
+      this.groundStains = el('div.arena-stains');
+      this.root = el('div.duel', this.arenaEl, this.groundTint, this.groundStains);
       const z = this.z = {};
       z.bar1 = el('div.pbar'); z.bench1 = el('div.bench', { dataset: { drop: 'bench1' } }); z.row1 = el('div.arow');
       z.tools = el('div.tools'); z.info = el('div.info'); z.btns = el('div.btns');
       z.mid = el('div.mid' + (this.cfg.spectate ? '.spec' : ''), el('div.midL', z.tools), z.info, z.btns);
-      addEventListener('resize', () => this.fanHand());
+      this._onResize = () => this.fanHand();
+      addEventListener('resize', this._onResize);
       z.row0 = el('div.arow'); z.bench0 = el('div.bench', { dataset: { drop: 'bench0' } }); z.bar0 = el('div.pbar'); z.hand = el('div.hand');
       this.board = el('div.board', z.bar1, z.bench1, z.row1, z.mid, z.row0, z.bench0, z.bar0, z.hand);
       this.prev = el('div.prev'); this.logEl = el('div.log');
       this.side = el('div.sidepanel', this.prev, el('h3', t('log')), this.logEl);
       this.root.append(this.board, this.side);
+      if (this.mp) this.bindMP();
       this.root.addEventListener('click', (e) => {
         const tk = e.target.closest('.tok[data-u]'); if (tk) { this.onTok(tk.dataset.u); return; }
         const ct = e.target.closest('.cont[data-u],.pdom .card[data-u]'); if (ct) { const u = ct.dataset.u; if (u && this.g.inst[u]) G.ui.zoom(this.g.inst[u].id); return; }
@@ -61,6 +75,132 @@
       this.root.addEventListener('mouseover', (e) => { const n = e.target.closest('[data-u]'); if (n && this.g.inst[n.dataset.u] && (n.classList.contains('tok') || !n.classList.contains('cback'))) this.preview(this.g.inst[n.dataset.u].id); });
       this.bindHand();
       if (this.cfg.spectate) this.buildSpec();
+    }
+    // ---------- reflexos e manchas no terreno da arena ----------
+    groundPulse(x, y, color, radius, dur, mode) {
+      if (!this.groundStains || !color) return;
+      const rr = this.root.getBoundingClientRect();
+      const lx = x == null ? rr.width / 2 : (x - rr.left);
+      const ly = y == null ? rr.height / 2 : (y - rr.top);
+      const sz = radius || Math.min(rr.width, rr.height) * 0.56;
+      const d = this.dur(dur || 1100);
+      const node = el('div.arena-glow' + (mode ? '.' + mode : ''), {
+        style: { left: lx + 'px', top: ly + 'px', width: sz + 'px', height: sz + 'px', '--gc': color, animationDuration: d + 'ms' }
+      });
+      this.groundStains.appendChild(node);
+      setTimeout(() => node.remove(), d + 80);
+    }
+    groundBlood(x, y, big) {
+      if (!this.groundStains || x == null) return;
+      const rr = this.root.getBoundingClientRect();
+      const lx = x - rr.left + (Math.random() - 0.5) * 18;
+      const ly = y - rr.top + (Math.random() - 0.5) * 18;
+      const sz = (big ? 118 : 74) + Math.random() * (big ? 42 : 28);
+      const rot = Math.round(Math.random() * 360);
+      const st = el('div.arena-blood' + (big ? '.big' : ''), {
+        style: { left: lx + 'px', top: ly + 'px', width: sz + 'px', height: (sz * (0.78 + Math.random() * 0.3)) + 'px', transform: `translate(-50%,-50%) rotate(${rot}deg)` }
+      });
+      this.groundStains.appendChild(st);
+      const all = this.groundStains.querySelectorAll('.arena-blood');
+      if (all.length > 14) all[0].remove();
+    }
+    updateGroundAmbient() {
+      if (!this.groundTint) return;
+      const g = this.g;
+      const colorFor = (p) => {
+        const pl = g.P[p];
+        if (pl.god && g.inst[pl.god]) return G.AFF[g.c(pl.god).aff].color;
+        if (pl.conts.length) {
+          const cid = g.inst[pl.conts[pl.conts.length - 1].uid].id;
+          const pal = G.pal(cid);
+          return (pal && pal[0]) || '#6fe3d6';
+        }
+        return null;
+      };
+      const topC = colorFor(1 - this.localP);
+      const botC = colorFor(this.localP);
+      this.groundTint.style.setProperty('--gt-top', topC || 'transparent');
+      this.groundTint.style.setProperty('--gt-bot', botC || 'transparent');
+      this.groundTint.classList.toggle('has-top', !!topC);
+      this.groundTint.classList.toggle('has-bot', !!botC);
+    }
+    // ---------- multiplayer HUD / emotes / timer ----------
+    bindMP() {
+      const mp = this.mp;
+      this.mpHud = el('div.mphud', el('span.mpdot'), el('span.mpping', mp.rtt ? mp.rtt + ' ms' : 'Online'), el('span.mptimer', ''));
+      this.root.appendChild(this.mpHud);
+      this._mpOff.push(mp.on('ping', (d) => {
+        const p = this.mpHud && this.mpHud.querySelector('.mpping');
+        if (p) p.textContent = d.rtt + ' ms';
+      }));
+      this._mpOff.push(mp.on('status', (d) => {
+        if (this.mpHud) this.mpHud.classList.toggle('lag', !!d.reconnecting);
+        if (d.reconnecting) G.ui.toast(t('mp.reconnecting'));
+        else G.ui.toast(t('mp.reconnected'));
+      }));
+      this._mpOff.push(mp.on('peerLag', (d) => {
+        if (d.silent > 34000 && !this.g.over) {
+          G.ui.toast(t('mp.oppDropped'), null, 4500);
+          this.g.concede(1 - this.localP);
+        } else if (!this._lagWarned) {
+          this._lagWarned = true;
+          G.ui.toast(t('mp.oppLag'), null, 3500);
+          setTimeout(() => { this._lagWarned = false; }, 12000);
+        }
+      }));
+      this._mpOff.push(mp.on('peerLeft', () => G.ui.toast(t('mp.oppLeft'), null, 4000)));
+      this._mpOff.push(mp.on('emote', (d) => this.showEmote(d.p, d.id)));
+    }
+    showEmote(p, id) {
+      const bar = this.z['bar' + this.slot(p)];
+      if (!bar) return;
+      const prev = bar.querySelector('.emobub'); if (prev) prev.remove();
+      const b = el('div.emobub' + (this.slot(p) === 1 ? '.top' : ''), t('mp.em.' + id));
+      bar.style.position = 'relative';
+      bar.appendChild(b);
+      G.audio.play('emote');
+      setTimeout(() => b.remove(), 2600);
+    }
+    openEmotes() {
+      if (!this.mp) return;
+      let m;
+      const box = el('div.emogrid', G.MP.EMOTES.map((id) => el('button.btn.small', {
+        onclick: () => { m.close(); this.mp.sendEmote(id); this.showEmote(this.localP, id); }
+      }, t('mp.em.' + id))));
+      m = G.ui.modal(box, { title: t('mp.emotes'), narrow: true });
+    }
+    resetTurnTimer() {
+      clearInterval(this._turnTimer); this._turnTimer = null;
+      if (!this.mp || this.g.over) return;
+      this._turnLeft = 90;
+      const upd = () => {
+        const tn = this.mpHud && this.mpHud.querySelector('.mptimer');
+        if (!tn) return;
+        tn.textContent = this._turnLeft + 's';
+        tn.classList.toggle('low', this._turnLeft <= 20);
+      };
+      upd();
+      this._turnTimer = setInterval(() => {
+        if (this.g.over) { clearInterval(this._turnTimer); return; }
+        this._turnLeft = Math.max(0, this._turnLeft - 1);
+        upd();
+        if (this._turnLeft === 0 && this.g.cur === this.localP) {
+          if (this.askState) {
+            const req = this.askState.req;
+            const auto = req.min === 0 ? [] : req.options.slice(0, req.min || 1);
+            this.askState.finish(auto);
+          } else if (this.canAct()) {
+            G.ui.toast(t('mp.timeout'));
+            this.doAct({ type: 'end' });
+          }
+        }
+      }, 1000);
+    }
+    cleanup() {
+      removeEventListener('resize', this._onResize);
+      clearInterval(this._turnTimer); this._turnTimer = null;
+      (this._mpOff || []).forEach((off) => { try { off(); } catch (e) { } });
+      this._mpOff = [];
     }
     preview(id) { if (this.prevId === id) return; this.prevId = id; G.fill(this.prev, G.ui.card(id, { w: 230 })); }
     buildSpec() {
@@ -76,6 +216,7 @@
       const before = this.snap();
       for (const p of [0, 1]) { this.renderBar(p); this.renderBench(p); this.renderRow(p); }
       this.renderMid(); this.renderHand();
+      this.updateGroundAmbient();
       this.flip(before);
       if (!this.prevId) { const a = this.g.P[this.handP()].active; if (a) this.preview(this.g.inst[a].id); }
     }
@@ -173,10 +314,11 @@
       n.animate([{ opacity: 1, filter: 'none' }, { opacity: 0, filter: 'blur(3px) brightness(1.7)' }], { duration: 760, fill: 'forwards' });
     }
     renderBar(p) {
-      const g = this.g; const pl = g.P[p]; const bar = this.z['bar' + p];
+      const g = this.g; const pl = g.P[p]; const bar = this.z['bar' + this.slot(p)];
       bar.className = 'pbar' + (g.cur === p && g.turn > 0 ? ' cur' : '');
       const showHandHere = this.handP() !== p;
       const top = pl.discard.length ? g.inst[pl.discard[pl.discard.length - 1]].id : null;
+      const emo = bar.querySelector('.emobub');
       G.fill(bar, 
         el('div.avatar', { style: { backgroundImage: `url(${G.artUrl(pl.avatar || 'h3_11')})`, width: '34px', height: '34px' } }),
         el('div.grow', { style: { minWidth: 0 } }, el('div.nm', pl.name), el('div.sub', t('d.hand', { n: pl.hand.length }))),
@@ -184,6 +326,7 @@
         el('div.pile', { dataset: { pile: 'prize' + p }, title: t('d.souls') }, el('div.prz', pl.prizes.map(() => G.ui.back(16))), el('span', String(pl.prizes.length))),
         el('div.pile' + (pl.deck.length <= 5 ? '.low' : ''), { dataset: { pile: 'deck' + p }, title: t('d.deck') }, G.ui.back(24), String(pl.deck.length)),
         el('div.pile', { dataset: { pile: 'discard' + p }, title: t('d.discard') }, el('div.dthumb', { style: top ? { backgroundImage: `url(${G.artUrl(G.CARDS[top].art)})` } : null }), String(pl.discard.length)));
+      if (emo) bar.appendChild(emo);
     }
     picks() { if (this.tmode) return new Set(this.tmode.acts.map((a) => a.target).filter(Boolean)); const a = this.askState; return a && a.req.from === 'board' ? new Set(a.req.options) : null; }
     enterTarget(u) {
@@ -206,14 +349,14 @@
       return n;
     }
     renderBench(p) {
-      const g = this.g; const z = this.z['bench' + p]; const pl = g.P[p];
+      const g = this.g; const z = this.z['bench' + this.slot(p)]; const pl = g.P[p];
       const kids = pl.bench.map((u) => this.token(u));
       const ba = this.tmode && p === g.cur && this.tmode.acts.find((a) => a.type === 'bench');
       for (let i = pl.bench.length; i < G.CFG.BENCH; i++) kids.push(ba ? el('div.slot.pick', { onclick: () => { this.exitTarget(); this.doAct(ba); } }, t('d.reserve')) : el('div.slot', t('d.reserve')));
       G.fill(z, ...kids);
     }
     renderRow(p) {
-      const g = this.g; const pl = g.P[p]; const z = this.z['row' + p];
+      const g = this.g; const pl = g.P[p]; const z = this.z['row' + this.slot(p)];
       const conts = el('div.side', pl.conts.map((x) => el('div.cont', { dataset: { u: x.uid } }, G.ui.card(g.inst[x.uid].id, { mini: true, noW: true }), el('b', String(Math.max(1, Math.ceil((x.exp - g.turn + 1) / 2)))))));
       const godCard = pl.god ? (() => { const c = G.ui.card(g.inst[pl.god].id, { mini: true, noW: true }); c.dataset.u = pl.god; return c; })() : t('d.dominion');
       const godAff = pl.god ? G.AFF[g.c(pl.god).aff] : null;
@@ -224,9 +367,10 @@
       const g = this.g; const z = this.z;
       const pl = g.P[g.cur]; const f = pl.flags || {};
       const chip = (on, k) => el('span', { style: { color: on ? 'var(--bone2)' : 'var(--soul)', marginRight: '.4em' } }, (on ? '✓ ' : '○ ') + t(k));
-      G.fill(z.info, el('b', g.turn ? t('d.turnN', { n: g.turn }) : t('d.setup')), g.turn ? el('span', g.P[g.cur].name) : null, (this.canAct() || (this.humans[g.cur] && !this.cfg.spectate)) && g.turn ? el('div', chip(f.attached, 'd.fCharge'), chip(f.action, 'd.fAction'), chip(f.retreated, 'd.fRetreat')) : null);
+      G.fill(z.info, el('b', g.turn ? t('d.turnN', { n: g.turn }) : t('d.setup')), g.turn ? el('span', g.P[g.cur].name) : null, (this.canAct() || (this.humans[g.cur] && g.cur === this.handP() && !this.cfg.spectate)) && g.turn ? el('div', chip(f.attached, 'd.fCharge'), chip(f.action, 'd.fAction'), chip(f.retreated, 'd.fRetreat')) : null);
       const btns = []; const tools = [];
-      if (!this.cfg.spectate && this.humans[g.cur] && g.turn > 0) btns.push(el('button.btn.primary.endbtn', { disabled: !this.canAct(), onclick: () => this.endTurn() }, t('d.end')));
+      if (!this.cfg.spectate && this.humans[g.cur] && g.cur === this.handP() && g.turn > 0) btns.push(el('button.btn.primary.endbtn', { disabled: !this.canAct(), onclick: () => this.endTurn() }, t('d.end')));
+      if (this.mp) tools.push(el('button.btn.icon.ghost', { 'aria-label': t('mp.emotes'), title: t('mp.emotes'), onclick: () => this.openEmotes() }, '💬'));
       tools.push(el('button.btn.icon.ghost.logbtn', { html: G.ICON.log, 'aria-label': t('log'), onclick: () => this.showLog() }));
       if (this.cfg.spectate && this.specbar) btns.push(this.specbar);
       if (!this.cfg.spectate) tools.push(el('button.btn.icon.ghost', { html: G.ICON.flag, 'aria-label': t('d.menu'), onclick: () => this.menu() }));
@@ -278,7 +422,7 @@
       const acts = this.actsFor(u);
       acts.forEach((a) => {
         if (a.target) { const n = this.tokEl(a.target); if (n) n.classList.add('pick'); }
-        if (a.type === 'bench') this.z['bench' + this.g.cur].classList.add('drop');
+        if (a.type === 'bench') this.z['bench' + this.slot(this.g.cur)].classList.add('drop');
         if (['effect', 'action'].includes(a.type)) this.z.mid.classList.add('zoneglow');
         if (a.type === 'god') { const gd = this.godEl(this.g.cur); if (gd) gd.classList.add('zoneglow'); this.z.mid.classList.add('zoneglow'); }
       });
@@ -296,7 +440,13 @@
       if (!a && ev.clientY < handR.top - 10) a = drag.acts.find((x) => ['effect', 'action', 'god', 'bench'].includes(x.type));
       if (a) this.doAct(a); else this.render();
     }
-    async doAct(a) { if (!this.canAct()) return; G.click(); await this.g.perform(this.g.cur, a); this.render(); this.refreshMentor(); }
+    async doAct(a) {
+      if (!this.canAct()) return;
+      G.click();
+      if (this.mp) this.mp.sendAct(a);
+      await this.g.perform(this.g.cur, a);
+      this.render(); this.refreshMentor();
+    }
     async endTurn() {
       if (!this.canAct()) return; const g = this.g; const p = g.cur;
       const canAtk = g.P[p].active && g.c(g.P[p].active).attacks.some((_, i) => g.canAttack(p, i));
@@ -366,26 +516,35 @@
     }
     showDiscard(p) {
       const g = this.g; const ids = g.P[p].discard.slice().reverse();
-      G.ui.modal(ids.length ? el('div.grid', { style: { '--gw': '112px' } }, ids.map((u) => { const n = G.ui.card(g.inst[u].id, { w: 110 }); n.addEventListener('click', () => G.ui.zoom(g.inst[u].id)); return n; })) : el('p.muted', t('d.emptyDiscard')), { title: t('d.discardOf', { n: g.P[p].name }) });
+      G.ui.modal(ids.length ? el('div.grid', { style: { '--gw': '112px' } }, ids.map((u) => { const n = G.ui.card(g.inst[u].id, { w: 110, grid: true }); n.addEventListener('click', () => G.ui.zoom(g.inst[u].id)); return n; })) : el('p.muted', t('d.emptyDiscard')), { title: t('d.discardOf', { n: g.P[p].name }) });
     }
     showLog() { const items = this.g.log.map((e) => ({ e, s: G.logText(e, this.g) })).filter((x) => x.s).slice(-120).reverse(); G.ui.modal(el('div.log', items.map((x) => el('div.le.' + (x.e.a.p != null ? 'p' + x.e.a.p : 'sys'), x.s))), { title: t('log') }); }
     menu() {
       let m; const g = this.g;
       m = G.ui.modal(el('div.col', el('button.btn', { onclick: () => { m.close(); G.ui.modal(el('div.prose', G.TUT_QUICK ? G.L(G.TUT_QUICK).map((s) => el('p', { html: s })) : null), { title: t('d.quick') }); } }, t('d.quick')),
         G.fullscreen && G.fullscreen.supported() ? el('button.btn', { onclick: () => { m.close(); G.fullscreen.toggle(); } }, t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter')) : null,
-        el('button.btn', { onclick: () => { this.mentorOn = !this.mentorOn; m.close(); if (!this.mentorOn && this.mentorEl) { this.mentorEl.remove(); this.mentorEl = null; } this.refreshMentor(); } }, this.mentorOn ? t('d.mentorOff') : t('d.mentorOn')),
-        el('button.btn.primary', { onclick: async () => { m.close(); if (await G.ui.confirm(t('d.concedeQ'), t('d.concede'))) g.concede(this.hotseat ? g.cur : 0); } }, t('d.concede'))), { title: t('d.menu'), narrow: true });
+        this.mentorAllowed
+          ? el('button.btn', { onclick: () => { this.mentorOn = !this.mentorOn; m.close(); if (!this.mentorOn && this.mentorEl) { this.mentorEl.remove(); this.mentorEl = null; } this.refreshMentor(); } }, this.mentorOn ? t('d.mentorOff') : t('d.mentorOn'))
+          : el('button.btn', { disabled: true, title: t('d.mentorBlocked') }, t('d.mentorBlocked')),
+        el('button.btn.primary', { onclick: async () => { m.close(); if (await G.ui.confirm(t('d.concedeQ'), t('d.concede'))) { if (this.mp) this.mp.sendConcede(); g.concede(this.hotseat ? g.cur : this.localP); } } }, t('d.concede'))), { title: t('d.menu'), narrow: true });
     }
     analyze() {
       const g = this.g; const was = this.paused; this.paused = true;
-      const sec = (title, list) => el('div', el('h3', title + ' (' + list.length + ')'), el('div.grid', { style: { '--gw': '96px' } }, list.map((u) => { const n = G.ui.card(g.inst[u].id, { w: 92 }); n.addEventListener('click', () => G.ui.zoom(g.inst[u].id)); return n; })));
+      const sec = (title, list) => el('div', el('h3', title + ' (' + list.length + ')'), el('div.grid', { style: { '--gw': '96px' } }, list.map((u) => { const n = G.ui.card(g.inst[u].id, { w: 92, grid: true }); n.addEventListener('click', () => G.ui.zoom(g.inst[u].id)); return n; })));
       const pane = (p) => { const pl = g.P[p]; const deck = pl.deck.slice().sort((a, b) => G.CARD_ORDER.indexOf(g.inst[a].id) - G.CARD_ORDER.indexOf(g.inst[b].id)); return el('div.col', el('h2', pl.name), el('small.muted', t('spec.skill', { n: Math.round(100 * (this.cfg.players[p].skill || 0)) })), sec(t('d.handT'), pl.hand), sec(t('d.souls'), pl.prizes), sec(t('d.deck'), deck), sec(t('d.discard'), pl.discard)); };
       G.ui.modal(el('div.col', pane(0), pane(1)), { title: t('spec.analyze'), onClose: () => { this.paused = was; if (!was) { const u = this._unp; this._unp = []; u.forEach((r) => r()); } } });
     }
     // ---------- perguntas ao humano ----------
     ask(req) {
       return new Promise((res) => {
-        const finish = (val) => { if (!this.askState) return; this.askState = null; if (this.promptEl) { this.promptEl.remove(); this.promptEl = null; } if (this.pickerM) { this.pickerM.close(); this.pickerM = null; } this.render(); res(val); };
+        const finish = (val) => {
+          if (!this.askState) return;
+          this.askState = null;
+          if (this.promptEl) { this.promptEl.remove(); this.promptEl = null; }
+          if (this.pickerM) { this.pickerM.close(); this.pickerM = null; }
+          if (this.mp) this.mp.sendAsk(val);
+          this.render(); res(val);
+        };
         this.askState = { req, finish };
         const go = () => { if (req.from === 'board') this.boardAsk(req, finish); else this.pickerAsk(req, finish); this.mentorAsk(req); };
         if (this.hotseat && req.p !== this.viewP && G.Prog.d.settings.privacy && ['hand', 'deck', 'opphand'].includes(req.from)) this.passVeil(req.p).then(go);
@@ -409,10 +568,22 @@
       const upd = () => { ok.disabled = !(sel.size >= min && sel.size <= max); cnt.textContent = max > 0 ? t('pick.count', { n: sel.size, m: max }) : ''; };
       const w = Math.min(118, innerWidth / 3.6);
       const grid = el('div.grid', { style: { '--gw': (w + 6) + 'px' } }, pool.map((u) => {
-        const opt = req.options.includes(u); const cell = el('div.cell' + (opt ? '' : '.dim'), G.ui.card(g.inst[u].id, { w }));
-        let tm; cell.addEventListener('pointerdown', () => { tm = setTimeout(() => { tm = null; G.ui.zoom(g.inst[u].id); }, 450); });
-        cell.addEventListener('pointerup', () => { if (!tm) return; clearTimeout(tm); if (!opt || max === 0) return; if (sel.has(u)) sel.delete(u); else { if (max === 1) { sel.clear(); G.$$('.cell.on', grid).forEach((x) => x.classList.remove('on')); } if (sel.size < max) sel.add(u); } cell.classList.toggle('on', sel.has(u)); G.audio.play('card'); upd(); });
-        cell.addEventListener('contextmenu', (e) => e.preventDefault());
+        const opt = req.options.includes(u); const cell = el('div.cell' + (opt ? '' : '.dim'), G.ui.card(g.inst[u].id, { w, grid: true }));
+        let tm = null, held = false, sx = 0, sy = 0;
+        const clr = () => { if (tm) { clearTimeout(tm); tm = null; } };
+        cell.addEventListener('pointerdown', (ev) => { held = false; sx = ev.clientX; sy = ev.clientY; clr(); tm = setTimeout(() => { tm = null; held = true; G.ui.zoom(g.inst[u].id); }, 480); });
+        cell.addEventListener('pointermove', (ev) => { if (tm && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) clr(); });
+        cell.addEventListener('pointercancel', clr);
+        cell.addEventListener('pointerleave', clr);
+        cell.addEventListener('click', () => {
+          clr();
+          if (held) { held = false; return; }
+          if (!opt || max === 0) return;
+          if (sel.has(u)) sel.delete(u);
+          else { if (max === 1) { sel.clear(); G.$$('.cell.on', grid).forEach((x) => x.classList.remove('on')); } if (sel.size < max) sel.add(u); }
+          cell.classList.toggle('on', sel.has(u)); G.audio.play('card'); upd();
+        });
+        cell.addEventListener('contextmenu', (e) => { e.preventDefault(); clr(); G.ui.zoom(g.inst[u].id); });
         return cell;
       }));
       ok.addEventListener('click', () => { if (!ok.disabled) finish(Array.from(sel)); });
@@ -434,13 +605,13 @@
     // ---------- Mentor ----------
     setMentor(html, ids) {
       G.$$('.hint', this.root).forEach((n) => n.classList.remove('hint'));
-      if (!this.mentorOn) return;
+      if (!this.mentorAllowed || !this.mentorOn) return;
       if (!this.mentorEl) { this.mentorEl = el('div.mentor', el('div.ic'), el('div.tx')); this.mentorEl.addEventListener('click', () => this.mentorEl.classList.toggle('min')); this.root.appendChild(this.mentorEl); }
       this.mentorEl.querySelector('.tx').innerHTML = '<b>' + t('m.name') + '</b> ' + html;
       (ids || []).forEach((u) => { const n = this.root.querySelector(`[data-u="${u}"]`); if (n) n.classList.add('hint'); });
     }
     refreshMentor() {
-      if (!this.mentorOn) return; const g = this.g;
+      if (!this.mentorAllowed || !this.mentorOn) return; const g = this.g;
       if (!this.canAct()) { if (!this.askState) this.setMentor(g.cur === 0 ? t('m.watch') : t('m.wait'), []); return; }
       const s = G.AIH.suggest(g, 0); this.setMentor(this.mentorText(s), [s.a.u, s.a.target].filter(Boolean));
     }
@@ -471,7 +642,7 @@
       return first + txt;
     }
     mentorAsk(req) {
-      if (!this.mentorOn || req.p !== 0) return;
+      if (!this.mentorAllowed || !this.mentorOn || req.p !== 0) return;
       try { const pick = new G.AI(1).choose(this.g, req); this.setMentor(pick.length ? t('m.ask', { c: pick.map((u) => G.cardName(this.g.inst[u].id)).join(', ') }) : t('m.askSkip'), pick); } catch (e) { }
     }
     // ---------- eventos do motor ----------
@@ -488,7 +659,8 @@
     async banner(title, sub, ms) { const b = el('div.banner', { style: { animationDuration: this.dur(ms || 1100) + 'ms' } }, el('h2', title), sub ? el('small', sub) : null); this.root.appendChild(b); await this.wait(ms || 1100); b.remove(); }
     async showcase(u, ms) { const id = this.g.inst[u].id; const s = el('div.showcase', G.ui.card(id, { w: Math.min(innerWidth * 0.58, 240) })); this.root.appendChild(s); G.audio.play('card'); await this.wait(ms); s.remove(); }
     async coin(d) {
-      const lbl = el('div.lbl', t('coin.' + d.label));
+      const coinLbl = (d.label === 'first' && this.localP === 1) ? t('coin.firstMoon') : t('coin.' + d.label);
+      const lbl = el('div.lbl', coinLbl);
       const spin = el('div.spin', el('div.f.sun', { style: { backgroundImage: `url(${G.uiUrl('coin_sun')})` } }), el('div.f.moon', { style: { backgroundImage: `url(${G.uiUrl('coin_moon')})` } }));
       const toss = el('div.toss', spin); const sh = el('div.shadow');
       const c = el('div.coin3d', sh, toss, lbl); this.root.appendChild(c);
@@ -500,7 +672,7 @@
       const r = toss.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       G.audio.play('hit'); G.fx.ring(cx, cy, [d.heads ? '#ffd27a' : '#dfe6ff']); G.fx.sparks(cx, cy, d.heads ? ['#ffd27a', '#fff'] : ['#cfd8ff', '#fff']); this.shake(4);
       await this.wait(1200 * 0.18);
-      lbl.textContent = t('coin.' + d.label) + ' — ' + (d.heads ? t('sun') : t('moon')); lbl.classList.add('on'); G.audio.play(d.heads ? 'charge' : 'cond');
+      lbl.textContent = coinLbl + ' — ' + (d.heads ? t('sun') : t('moon')); lbl.classList.add('on'); G.audio.play(d.heads ? 'charge' : 'cond');
       await this.wait(700); c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: this.dur(260), fill: 'forwards' }); await this.wait(260); c.remove();
     }
     fanHand() {
@@ -534,7 +706,7 @@
     }
     mcircle(n, color) { if (!n) return; const [x, y] = this.center(n); this.mcircleXY(x, y, color); }
     async outro(r) {
-      const win = this.cfg.spectate ? null : (r.winner === 0 ? true : r.winner === 1 ? false : null);
+      const win = this.cfg.spectate ? null : (r.winner === this.localP ? true : r.winner === 1 - this.localP ? false : null);
       document.body.classList.remove('cur-wait', 'cur-target');
       this.root.classList.add('ending');
       const title = this.cfg.spectate ? (r.winner != null ? t('log.win', { name: this.g.P[r.winner].name }) : t('res.draw')) : (win === true ? t('res.win') : win === false ? t('res.lose') : t('res.draw'));
@@ -550,7 +722,7 @@
     }
     async godWave(p, u, opts) {
       opts = opts || {};
-      const g = this.g; const pl = g.P[p];
+      const g = this.g; const pl = g.P[p]; const sl = this.slot(p);
       const godCard = u && g.inst[u] ? g.c(u) : (pl.god ? g.c(pl.god) : null);
       const aff = godCard && G.AFF[godCard.aff] ? G.AFF[godCard.aff] : { color: '#e8c25a', glow: '#fff1b0' };
       const dz = this.godEl(p);
@@ -561,24 +733,27 @@
         G.fx.ring(gx, gy, [aff.glow, aff.color]);
         G.fx.burst(gx, gy, { n: 16, color: [aff.glow, aff.color, '#fff'], spd: 2.2, grav: -0.02, size: 2.2, life: 32 });
       }
-      // Onda luminosa percorrendo todo o lado / deck daquele jogador
-      const zones = [this.z['row' + p], this.z['bench' + p], this.z['bar' + p]];
+      // Onda luminosa com bordas suaves (fade radial/linear) + reflexo de luz divina no chão da arena
+      const zones = [this.z['row' + sl], this.z['bench' + sl], this.z['bar' + sl]];
       if (this.handP() === p && this.z.hand) zones.push(this.z.hand);
       const rects = zones.map((z) => z && z.getBoundingClientRect()).filter((r) => r && r.width > 0 && r.height > 0);
       if (rects.length) {
         const rr = this.root.getBoundingClientRect();
-        const left = Math.min(...rects.map((r) => r.left)) - rr.left;
-        const right = Math.max(...rects.map((r) => r.right)) - rr.left;
-        const top = Math.min(...rects.map((r) => r.top)) - rr.top;
-        const bottom = Math.max(...rects.map((r) => r.bottom)) - rr.top;
-        const wave = el('div.godwave' + (p === 1 ? '.top' : '.bot'), {
+        const padX = 36, padY = 28;
+        const left = Math.min(...rects.map((r) => r.left)) - rr.left - padX;
+        const right = Math.max(...rects.map((r) => r.right)) - rr.left + padX;
+        const top = Math.min(...rects.map((r) => r.top)) - rr.top - padY;
+        const bottom = Math.max(...rects.map((r) => r.bottom)) - rr.top + padY;
+        const w = right - left, h = bottom - top;
+        const wave = el('div.godwave' + (sl === 1 ? '.top' : '.bot'), {
           style: {
-            left: left + 'px', top: top + 'px', width: (right - left) + 'px', height: (bottom - top) + 'px',
-            '--gc': aff.color, '--gg': aff.glow, animationDuration: this.dur(opts.passive ? 650 : 780) + 'ms'
+            left: left + 'px', top: top + 'px', width: w + 'px', height: h + 'px',
+            '--gc': aff.color, '--gg': aff.glow, animationDuration: this.dur(opts.passive ? 700 : 860) + 'ms'
           }
         });
         this.root.appendChild(wave);
-        setTimeout(() => wave.remove(), this.dur(opts.passive ? 700 : 840));
+        setTimeout(() => wave.remove(), this.dur(opts.passive ? 760 : 920));
+        this.groundPulse(rr.left + left + w / 2, rr.top + top + h / 2, aff.color, Math.max(w, h) * 0.95, opts.passive ? 900 : 1400, 'divine');
       }
       // Pulso em cascata por todas as cartas do jogador (Ativo -> Reserva -> Deck -> Mão)
       const nodes = [];
@@ -608,17 +783,24 @@
         case 'sync': case 'start': case 'setupDone': case 'switch': case 'promote': case 'bounce': case 'discardRelic': case 'godGone': case 'handDiscard': this.render(); return this.wait(type === 'sync' ? 260 : 380);
         case 'draw': G.audio.play('draw'); this.render(); return this.wait(300);
         case 'shuffle': G.audio.play('shuffle'); return this.wait(160);
-        case 'turn': this.render(); G.audio.play('turn'); return this.banner(this.humans[d.p] && !this.hotseat && !this.cfg.spectate ? t('d.yourTurn') : t('d.turnOf', { n: g.P[d.p].name }), t('d.turnN', { n: g.turn }), 1000);
+        case 'turn': this.render(); this.resetTurnTimer(); G.audio.play('turn'); return this.banner(this.humans[d.p] && d.p === this.handP() && !this.hotseat && !this.cfg.spectate ? t('d.yourTurn') : t('d.turnOf', { n: g.P[d.p].name }), t('d.turnN', { n: g.turn }), 1000);
         case 'coin': return this.coin(d);
-        case 'play': G.audio.play('place'); this.render(); await this.wait(380); { const n = this.tokEl(d.u); if (n) { const [x, y] = this.center(n); G.fx.burst(x, y, { n: 18, color: ['#e8dcc2', '#c9a24e'], spd: 2.2, grav: 0.05, size: 2, life: 30 }); } } return;
-        case 'attach': { G.audio.play('charge'); const col = G.AFF[g.c(d.u).aff].glow; const src = d.from ? this.tokEl(d.from) : null; const sc = src ? this.center(src) : null; this.render(); await this.wait(d.steal ? 120 : 300); const n = this.tokEl(d.target); if (n) { const [x, y] = this.center(n); if (sc) await this.orbFly(sc[0], sc[1], x, y, [col, '#fff'], this.dur(420)); G.fx.ring(x, y, [col]); G.fx.burst(x, y, { n: 14, color: [col, '#fff'], spd: 1.8, grav: -0.04, size: 2, life: 30 }); if (d.steal) { this.floatAt(n, t('d.stolen'), 'txt'); await this.wait(420); } } return; }
-        case 'relic': { G.audio.play('place'); this.render(); await this.wait(300); const n = this.tokEl(d.target || d.u); if (n) { const [x, y] = this.center(n); G.fx.ring(x, y, ['#ffe08a']); this.mcircle(n, '#e7c873'); } return this.wait(200); }
-        case 'ascend': { G.audio.play('rare'); this.render(); await this.wait(380); const n = this.tokEl(d.u); if (n) { const [x, y] = this.center(n); this.beam(x, y, G.AFF[g.c(d.u).aff].glow); G.fx.soul(x, y, [G.AFF[g.c(d.u).aff].glow, '#fff']); } return this.wait(350); }
-        case 'god': { G.audio.play('choir', [57, 64, 69]); await this.showcase(d.u, 900); this.render(); const dz = this.godEl(d.p); if (dz) { const [x, y] = this.center(dz); this.beam(x, y, G.AFF[g.c(d.u).aff].glow || '#ffe08a'); } await this.godWave(d.p, d.u); return; }
+        case 'play': G.audio.play('place'); this.render(); await this.wait(380); { const n = this.tokEl(d.u); if (n) { const [x, y] = this.center(n); G.fx.burst(x, y, { n: 18, color: ['#e8dcc2', '#c9a24e'], spd: 2.2, grav: 0.05, size: 2, life: 30 }); this.groundPulse(x, y, G.AFF[g.c(d.u).aff].color, 180, 750); } } return;
+        case 'attach': { G.audio.play('charge'); const col = G.AFF[g.c(d.u).aff].glow; const src = d.from ? this.tokEl(d.from) : null; const sc = src ? this.center(src) : null; this.render(); await this.wait(d.steal ? 120 : 300); const n = this.tokEl(d.target); if (n) { const [x, y] = this.center(n); if (sc) await this.orbFly(sc[0], sc[1], x, y, [col, '#fff'], this.dur(420)); G.fx.ring(x, y, [col]); G.fx.burst(x, y, { n: 14, color: [col, '#fff'], spd: 1.8, grav: -0.04, size: 2, life: 30 }); this.groundPulse(x, y, col, 220, 820); if (d.steal) { this.floatAt(n, t('d.stolen'), 'txt'); await this.wait(420); } } return; }
+        case 'relic': { G.audio.play('place'); this.render(); await this.wait(300); const n = this.tokEl(d.target || d.u); if (n) { const [x, y] = this.center(n); G.fx.ring(x, y, ['#ffe08a']); this.mcircle(n, '#e7c873'); this.groundPulse(x, y, '#c94080', 240, 900); } return this.wait(200); }
+        case 'ascend': { G.audio.play('rare'); this.render(); await this.wait(380); const n = this.tokEl(d.u); if (n) { const [x, y] = this.center(n); const gc = G.AFF[g.c(d.u).aff].glow; this.beam(x, y, gc); G.fx.soul(x, y, [gc, '#fff']); this.groundPulse(x, y, gc, 300, 1200, 'divine'); } return this.wait(350); }
+        case 'god': { G.audio.play('choir', [57, 64, 69]); const gcol = G.AFF[g.c(d.u).aff].glow || '#ffe08a'; this.groundPulse(null, null, gcol, Math.max(innerWidth, innerHeight) * 0.72, 1300, 'divine'); await this.showcase(d.u, 900); this.render(); const dz = this.godEl(d.p); if (dz) { const [x, y] = this.center(dz); this.beam(x, y, gcol); } await this.godWave(d.p, d.u); return; }
         case 'godPassive': return this.godWave(d.p, d.u, { passive: !!d.passive });
-        case 'reveal': { const kk = g.c(d.u).kind; if (kk === 'effect' || kk === 'action' || kk === 'god') this.mcircleXY(innerWidth / 2, innerHeight * 0.45, kk === 'action' ? '#7fa8ff' : kk === 'god' ? '#ffe08a' : '#6fe3d6'); return this.showcase(d.u, d.marker ? 900 : (this.humans[d.p] && !this.cfg.spectate ? 550 : 1000)); }
-        case 'ability': { const n = this.tokEl(d.u); G.audio.play('charge'); this.mcircle(n, '#c98bff'); this.floatAt(n, t('gift') + ': ' + G.L(d.a.name), 'txt'); return this.wait(550); }
-        case 'attackStart': { const n = this.tokEl(d.u); if (n) n.classList.add('acting'); G.audio.play('whoosh'); this.floatAt(n, G.L(g.c(d.u).attacks[d.i].name), 'txt', -40); await this.wait(480); if (n) n.classList.remove('acting'); return; }
+        case 'reveal': {
+          const card = g.c(d.u); const kk = card.kind;
+          const pal = G.pal(card.id);
+          const col = kk === 'action' ? '#4a88ff' : kk === 'god' ? '#ffe08a' : kk === 'marker' ? '#d4deea' : (pal && pal[0]) || '#6fe3d6';
+          if (kk === 'effect' || kk === 'action' || kk === 'god') this.mcircleXY(innerWidth / 2, innerHeight * 0.45, col);
+          this.groundPulse(innerWidth / 2, innerHeight * 0.48, col, Math.min(innerWidth, innerHeight) * 0.82, 1250);
+          return this.showcase(d.u, d.marker ? 900 : (this.humans[d.p] && d.p === this.handP() && !this.cfg.spectate ? 550 : 1000));
+        }
+        case 'ability': { const n = this.tokEl(d.u); G.audio.play('charge'); this.mcircle(n, '#c98bff'); this.floatAt(n, t('gift') + ': ' + G.L(d.a.name), 'txt'); if (n) { const [x, y] = this.center(n); this.groundPulse(x, y, '#c98bff', 240, 900); } return this.wait(550); }
+        case 'attackStart': { const n = this.tokEl(d.u); if (n) { n.classList.add('acting'); const [x, y] = this.center(n); this.groundPulse(x, y, G.AFF[g.c(d.u).aff].color, 210, 680); } G.audio.play('whoosh'); this.floatAt(n, G.L(g.c(d.u).attacks[d.i].name), 'txt', -40); await this.wait(480); if (n) n.classList.remove('acting'); return; }
         case 'hit': {
           const a = this.tokEl(d.from), b = this.tokEl(d.to); if (!b) return;
           const aid = d.from && g.inst[d.from] ? g.inst[d.from].id : null; let stl = aid ? G.styleOf(aid) : 'blade'; const pal = aid ? G.pal(aid) : [G.AFF[d.aff].glow, '#ffffff'];
@@ -626,42 +808,59 @@
           const ranged = ['arrow', 'gun', 'orb'].includes(stl);
           if (a && ranged) await this.ranged(a, b, stl, pal); else if (a) await this.melee(a, b, stl);
           this.styledSlash(b, stl, d.aff, pal); G.audio.play(stl === 'gun' ? 'hit' : 'slash');
+          const [x, y] = this.center(b);
+          this.groundPulse(x, y, G.AFF[d.aff].color, d.v >= 70 ? 340 : 250, 950, 'impact');
           if (d.v > 0) {
             G.audio.play('hit'); if (d.v >= 30) G.audio.play('blood');
             b.classList.remove('dmgshake'); void b.offsetWidth; b.classList.add('dmgshake');
-            const [x, y] = this.center(b); G.fx.blood(x, y); G.fx.sparks(x, y, [G.AFF[d.aff].glow, '#fff']); if (d.v >= 50) G.fx.splat(x, y); this.decal(b); if (d.v >= 60) this.shake(d.v >= 100 ? 10 : 6);
+            G.fx.blood(x, y); G.fx.sparks(x, y, [G.AFF[d.aff].glow, '#fff']);
+            if (d.v >= 50) G.fx.splat(x, y);
+            this.decal(b);
+            this.groundBlood(x, y, d.v >= 60);
+            if (d.v >= 60) this.shake(d.v >= 100 ? 10 : 6);
             this.floatAt(b, '−' + d.v, 'dmg'); if (d.weak) this.floatAt(b, t('d.weak'), 'txt', 34); if (d.res) this.floatAt(b, t('d.res'), 'txt', 34);
           } else { this.floatAt(b, '0', 'dmg'); G.audio.play('cond'); }
           return this.wait(d.splash ? 260 : 540);
         }
-        case 'damage': { const n = this.tokEl(d.u); if (!n) return; this.floatAt(n, '−' + d.v, 'placed'); n.classList.remove('dmgshake'); void n.offsetWidth; n.classList.add('dmgshake'); G.audio.play(d.cond ? 'cond' : 'hit'); if (d.cond) this.floatAt(n, G.L(G.COND_NOUN[d.cond]), 'txt', 30); return this.wait(450); }
-        case 'heal': { const n = this.tokEl(d.u); if (!n || !d.v) return; this.floatAt(n, '+' + d.v, 'heal'); const [x, y] = this.center(n); G.fx.heal(x, y); G.audio.play('heal'); return this.wait(380); }
-        case 'cond': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); this.mcircle(n, CC[d.k]); this.floatAt(n, G.L(G.COND[d.k]), 'txt'); if (n) { const [x, y] = this.center(n); G.fx.burst(x, y, { n: 16, color: [CC[d.k]], spd: 1.5, grav: -0.03, size: 2.2, life: 40 }); } return this.wait(450); }
-        case 'ko': { const n = this.tokEl(d.u); if (n) { n.classList.add('ko', 'dmgshake'); const [x, y] = this.center(n); if (G.gfxLevel() >= 2) this.pulverize(n, G.pal(g.inst[d.u].id)); else G.fx.soul(x, y); G.fx.splat(x, y); this.decal(n); this.shake(7); } G.audio.play('ko'); return this.wait(780); }
+        case 'damage': { const n = this.tokEl(d.u); if (!n) return; const [x, y] = this.center(n); this.groundPulse(x, y, d.cond ? CC[d.cond] : '#b3192a', 200, 750); if (!d.cond && d.v >= 20) this.groundBlood(x, y, false); this.floatAt(n, '−' + d.v, 'placed'); n.classList.remove('dmgshake'); void n.offsetWidth; n.classList.add('dmgshake'); G.audio.play(d.cond ? 'cond' : 'hit'); if (d.cond) this.floatAt(n, G.L(G.COND_NOUN[d.cond]), 'txt', 30); return this.wait(450); }
+        case 'heal': { const n = this.tokEl(d.u); if (!n || !d.v) return; this.floatAt(n, '+' + d.v, 'heal'); const [x, y] = this.center(n); G.fx.heal(x, y); this.groundPulse(x, y, '#6fe3a8', 220, 820); G.audio.play('heal'); return this.wait(380); }
+        case 'cond': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); this.mcircle(n, CC[d.k]); this.floatAt(n, G.L(G.COND[d.k]), 'txt'); if (n) { const [x, y] = this.center(n); G.fx.burst(x, y, { n: 16, color: [CC[d.k]], spd: 1.5, grav: -0.03, size: 2.2, life: 40 }); this.groundPulse(x, y, CC[d.k], 240, 950); } return this.wait(450); }
+        case 'ko': { const n = this.tokEl(d.u); if (n) { n.classList.add('ko', 'dmgshake'); const [x, y] = this.center(n); if (G.gfxLevel() >= 2) this.pulverize(n, G.pal(g.inst[d.u].id)); else G.fx.soul(x, y); G.fx.splat(x, y); this.decal(n); this.groundBlood(x, y, true); this.groundPulse(x, y, '#a11d2c', 360, 1250, 'impact'); this.shake(7); } G.audio.play('ko'); return this.wait(780); }
         case 'prize': {
-          const from = this.rectOf(this.pileEl(d.p, 'prize')); const to = this.rectOf(this.handP() === d.p ? this.z.hand : this.z['bar' + d.p]);
+          const from = this.rectOf(this.pileEl(d.p, 'prize')); const to = this.rectOf(this.handP() === d.p ? this.z.hand : this.z['bar' + this.slot(d.p)]);
           if (from && to) for (let i = 0; i < d.n; i++) { const b = G.ui.back(40); Object.assign(b.style, { position: 'fixed', left: from.left + 'px', top: from.top + 'px', zIndex: 800 }); this.root.appendChild(b); b.animate([{ transform: 'none' }, { transform: `translate(${to.left + to.width / 2 - from.left}px,${to.top - from.top}px) rotate(${10 - i * 8}deg)`, opacity: 0.2 }], { duration: this.dur(600), easing: 'ease-in-out' }).onfinish = () => b.remove(); }
           G.audio.play('coin'); if (this.humans[d.p] || this.cfg.spectate) G.ui.toast(t('d.prize', { n: d.n, name: g.P[d.p].name })); this.render(); return this.wait(650);
         }
         case 'retreat': G.audio.play('whoosh'); this.render(); return this.wait(380);
-        case 'strip': G.audio.play('cond'); this.render(); return this.wait(300);
+        case 'strip': {
+          G.audio.play('cond'); this.render();
+          const n = d.u ? this.tokEl(d.u) : null;
+          if (n) {
+            const [x, y] = this.center(n);
+            G.fx.burst(x, y, { n: 14, color: ['#9fd2ff', '#c98bff', '#fff'], spd: 2.5, grav: 0.08, size: 2, life: 28 });
+            this.groundPulse(x, y, '#9a4fd6', 190, 700);
+            this.floatAt(n, t('d.drained', { n: d.n || 1 }), 'txt');
+          }
+          return this.wait(340);
+        }
         case 'mulligan': G.ui.toast(t('log.mulligan', { name: g.P[d.p].name })); return this.wait(700);
         case 'checkup': { const any = [0, 1].some((q) => g.P[q].active && g.anyCond(g.P[q].active)); if (any) return this.banner(t('d.checkup'), null, 700); return; }
         case 'miss': this.floatAt(this.tokEl(d.u), t('d.miss'), 'txt'); return this.wait(500);
-        case 'debuff': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); this.mcircle(n, d.k === 'feeble' ? '#9fb4ff' : '#ff7a9a'); this.floatAt(n, t('es.' + d.k), 'txt'); return this.wait(520); }
+        case 'debuff': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); const dc = d.k === 'feeble' ? '#9fb4ff' : '#ff7a9a'; this.mcircle(n, dc); this.floatAt(n, t('es.' + d.k), 'txt'); if (n) { const [x, y] = this.center(n); this.groundPulse(x, y, dc, 210, 820); } return this.wait(520); }
         case 'fatigue': G.audio.play('bell'); return this.banner(t('d.fatigueT'), t('d.fatigue', { name: g.P[d.p].name }), 1400);
-        case 'sacrifice': G.audio.play('blood'); G.audio.play('groan'); return this.wait(400);
+        case 'sacrifice': { G.audio.play('blood'); G.audio.play('groan'); const n = d.u ? this.tokEl(d.u) : null; if (n) { const [x, y] = this.center(n); this.groundBlood(x, y, true); this.groundPulse(x, y, '#8e0f1c', 260, 900); } return this.wait(400); }
       }
     }
     async run() {
       const s = document.getElementById('screen'); G.fill(s, this.root); s.className = '';
       document.body.classList.add('induel'); G.App.cur = 'duel';
-      const arena = this.cfg.arena || G.Prog.ARENAS[0]; G.fx.ambient(arena.amb); G.audio.arenaMood = 'arena_' + arena.id; G.audio.music(G.audio.arenaMood);
+      const arena = this.cfg.arena || G.Prog.ARENAS[0]; G.fx.ambient(null); G.audio.arenaMood = 'arena_' + arena.id; G.audio.music(G.audio.arenaMood);
       this.root.classList.add('intro'); this.render();
-      const ib = el('div.introban', el('small', G.L(arena.name)), el('h2', this.g.P[0].name, el('em', ' ' + t('vs') + ' '), this.g.P[1].name));
+      const ib = el('div.introban', el('small', G.L(arena.name)), el('h2', this.g.P[this.localP].name, el('em', ' ' + t('vs') + ' '), this.g.P[1 - this.localP].name));
       this.root.appendChild(ib); G.audio.play('horn'); G.audio.play('drum');
       await G.sleep(1400); this.root.classList.remove('intro'); ib.classList.add('out'); await G.sleep(650); ib.remove();
       const r = await this.g.run();
+      this.cleanup();
       if (this.promptEl) this.promptEl.remove(); if (this.pickerM) this.pickerM.close(); if (this.mentorEl) this.mentorEl.remove();
       await this.outro(r);
       this.finish(r);
@@ -670,19 +869,22 @@
       const g = this.g; const cfg = this.cfg;
       if (r.reason === 'error') G.ui.toast(t('d.error'));
       if (cfg.spectate) { G.Prog.recordMatch({ mode: 'spectate' }); if (this.exitSpec) { G.App.go('hub'); return; } G.App.go('results', { mode: 'spectate', win: null, reason: r.reason, turns: r.turns, winnerName: r.winner != null ? g.P[r.winner].name : null }); return; }
-      const win = r.winner === 0 ? true : r.winner === 1 ? false : null;
-      const info = { mode: cfg.mode, win, oppMmr: cfg.players[1].mmr, oppName: cfg.players[1].name, oppAff: cfg.players[1].aff, turns: r.turns, st: g.P[0].st, reason: r.reason, conceded: r.reason === 'concede' && r.winner === 1, lostPrizes: g.P[1].st.prizes, deckAff: cfg.deckAff };
+      const me = this.localP, op = 1 - this.localP;
+      const win = r.winner === me ? true : r.winner === op ? false : null;
+      const info = { mode: cfg.mode, win, oppMmr: cfg.players[op].mmr, oppName: cfg.players[op].name, oppAff: cfg.players[op].aff, turns: r.turns, st: g.P[me].st, reason: r.reason, conceded: r.reason === 'concede' && r.winner === op, lostPrizes: g.P[op].st.prizes, deckAff: cfg.deckAff };
       const rewards = G.Prog.recordMatch(info);
       if (rewards.essence) setTimeout(() => G.ui.toast('✦ ' + t('ess.drop')), 1200);
       (rewards.mastery || []).forEach((x, i) => setTimeout(() => G.ui.toast(t('mas.up', { c: G.cardName(x.id), l: t('mas.lv' + x.to) })), 2000 + i * 1500));
+      if (this.mp) { this.mp.state = 'postmatch'; this.mp.game = null; this.mp.view = null; }
       if (cfg.mode === 'cup') { const st = G.Prog.cupGame(win === true, cfg.players[0].deck); G.App.go('cup', { last: { win: win === true, st } }); return; }
-      G.App.go('results', { mode: cfg.mode, win, reason: r.reason, turns: r.turns, rewards, souls: [g.P[0].st.prizes, g.P[1].st.prizes] });
+      G.App.go('results', { mode: cfg.mode, win, reason: r.reason, turns: r.turns, rewards, souls: [g.P[me].st.prizes, g.P[op].st.prizes], mp: this.mp || null });
     }
   }
   D.View = View;
   D.start = async function (cfg) {
-    const ids = ['coin_sun']; const scan = (o, dep) => { if (!o || dep > 3) return; if (Array.isArray(o)) o.forEach((x) => { if (typeof x === 'string' && G.CARDS[x]) ids.push(G.CARDS[x].art); else scan(x, dep + 1); }); else if (typeof o === 'object') Object.keys(o).forEach((k) => scan(o[k], dep + 1)); }; scan(cfg, 0);
-    const work = Promise.all([G.preloadArt(ids.filter((x) => G.CARDS[x] || /^[a-z]\d/.test(x))), G.audio.renderMood ? G.audio.renderMood('arena_' + ((cfg.arena || G.Prog.ARENAS[0]).id)) : null]).catch(() => { });
-    await G.App.loader(1300, Promise.race([work, G.sleep(5000)])); const v = new View(cfg); D.current = v; return v.run();
+    const ids = ['coin_sun']; const scan = (o, dep) => { if (!o || dep > 3) return; if (Array.isArray(o)) o.forEach((x) => { if (typeof x === 'string' && G.CARDS[x]) ids.push(G.CARDS[x].art); else scan(x, dep + 1); }); else if (typeof o === 'object') Object.keys(o).forEach((k) => { if (k !== 'mp') scan(o[k], dep + 1); }); }; scan(cfg, 0);
+    const arenaId = (cfg.arena || G.Prog.ARENAS[0]).id;
+    const work = Promise.all([G.preloadArt(ids.filter((x) => G.CARDS[x] || /^[a-z]\d/.test(x))), G.preloadArena(arenaId), G.audio.renderMood ? G.audio.renderMood('arena_' + arenaId) : null]).catch(() => { });
+    await G.App.loader(1200, Promise.race([work, G.sleep(5000)])); const v = new View(cfg); D.current = v; return v.run();
   };
 })(typeof window !== 'undefined' ? window : globalThis);

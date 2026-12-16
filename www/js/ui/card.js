@@ -5,6 +5,7 @@
   G.L = (o) => (o ? (o[G.lang] || o.pt || '') : '');
   G.uiUrl = (n) => (G.UI && G.UI[n]) || 'assets/ui/' + n + '.webp';
   G.artUrl = (id) => (G.ART && G.ART[id]) || 'assets/cards/' + id + '.webp';
+  G.arenaUrl = (id) => (G.ARENAS_IMG && G.ARENAS_IMG[id]) || 'assets/arenas/' + id + '.jpg';
   const sv = (d, stroke) => `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="${stroke ? 'none' : 'currentColor'}" stroke="${stroke ? 'currentColor' : 'none'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const I = G.ICON = {
     ign: sv('M12 2c1 4-3 5-3 9a3 3 0 006 0c0-2-1-3-1-3 3 1 4 4 4 6a6 6 0 01-12 0c0-5 5-7 6-12z'),
@@ -44,11 +45,11 @@
   G.ui = {};
   G.ui.card = function (id, o) {
     o = o || {}; const c = G.CARDS[id]; const w = o.w || 200; const t = G.t;
-    const node = el('div.card.k-' + c.kind + (c.legend ? '.legend' : '') + (c.variantOf ? '.variant' : '') + (c.aff ? '.a-' + c.aff : '') + '.r-' + c.rarity + (o.mini ? '.mini' : ''), { style: o.noW ? null : { '--cw': w + 'px' }, dataset: { id } });
+    const node = el('div.card.k-' + c.kind + (c.legend ? '.legend' : '') + (c.variantOf ? '.variant' : '') + (c.aff ? '.a-' + c.aff : '') + '.r-' + c.rarity + (o.mini ? '.mini' : '') + (o.grid ? '.static' : ''), { style: o.noW ? null : { '--cw': w + 'px' }, dataset: { id } });
     const head = el('div.chead', el('span.cname', G.L(c.name)));
     if (c.kind === 'creature') head.appendChild(el('span.chp', el('small', t('hp')), String(c.hp + (o.hpBonus || 0))));
     if (c.kind === 'creature' || c.kind === 'charge' || c.kind === 'god') head.appendChild(G.orb(c.aff));
-    const art = el('div.cart', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } });
+    const art = el('div.cart', el('img.cart-img', { src: G.artUrl(c.art), alt: '', loading: o.grid ? 'lazy' : 'eager', decoding: 'async', draggable: 'false' }));
     if (c.kind === 'creature') { art.appendChild(el('span.cbadge', c.stage ? t('stage.asc') : t('stage.basic'))); if (c.legend) art.appendChild(el('span.cbadge.leg', t('legend'))); if (c.variantOf) art.appendChild(el('span.cbadge.var', t('variant'))); if (c.faction && G.FACTIONS) art.appendChild(el('span.cfac.s-' + G.FACTIONS[c.faction].side, G.L(G.FACTIONS[c.faction].name))); }
     if (c.kind === 'effect' && c.mode === 'cont') art.appendChild(el('span.cbadge', t('cont')));
     const reg = c.region ? G.L(G.REGIONS[c.region].name) : '';
@@ -85,6 +86,11 @@
   // pré-carrega e decodifica artes (mantidas em memória para evitar engasgos durante o duelo)
   G._imgCache = G._imgCache || {};
   G.preloadArt = (ids) => Promise.race([Promise.all(G.uniq(ids).map((id) => { if (G._imgCache[id]) return Promise.resolve(); const im = new Image(); im.src = G.artUrl(id); G._imgCache[id] = im; return im.decode ? im.decode().catch(() => { }) : Promise.resolve(); })), G.sleep(4000)]);
+  G.preloadArena = (id) => {
+    const key = 'arena:' + id;
+    if (G._imgCache[key]) return Promise.resolve();
+    return new Promise((res) => { const im = new Image(); im.onload = im.onerror = () => res(); im.src = G.arenaUrl(id); G._imgCache[key] = im; if (im.decode) im.decode().then(res).catch(res); });
+  };
 
   // ---------- modais ----------
   const mroot = () => document.getElementById('modal-root');
@@ -145,8 +151,24 @@ body.cur-wait .board,body.cur-wait .board *{cursor:${C.wait}!important}.dragging
   G.gfx = () => { const s = G.Prog && G.Prog.d && G.Prog.d.settings; if (s && !s.gfx && s.particles === 'low') s.gfx = 'low'; return (s && s.gfx) || G.gfxDefault(); };
   G.gfxLevel = () => ({ low: 0, med: 1, high: 2, ultra: 3 })[G.gfx()] || 1;
   G.applyGfx = () => { const b = document.body; const v = G.gfx(); ['low', 'med', 'high', 'ultra'].forEach((k) => b.classList.toggle('gfx-' + k, v === k)); if (G.fx && G.fx.resize) G.fx.resize(); };
-  const _card = G.ui.card; G.ui.card = function (id, o) { const n = _card(id, o); if (!(o && o.mini) && G.gfxLevel() >= 2) n.appendChild(G.el('div.gloss')); return n; };
-  if (typeof document !== 'undefined') document.addEventListener('pointermove', (e) => { if (G.gfxLevel() < 2) return; const c = e.target && e.target.closest && e.target.closest('.card'); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%'); c.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%'); }, { passive: true });
+  const _card = G.ui.card; G.ui.card = function (id, o) { const n = _card(id, o); if (!(o && (o.mini || o.grid)) && G.gfxLevel() >= 2) n.appendChild(G.el('div.gloss')); return n; };
+  if (typeof document !== 'undefined') {
+    let pmRaf = 0, pmEv = null;
+    document.addEventListener('pointermove', (e) => {
+      if (G.gfxLevel() < 2) return;
+      pmEv = e;
+      if (pmRaf) return;
+      pmRaf = requestAnimationFrame(() => {
+        pmRaf = 0;
+        const ev = pmEv; if (!ev || !ev.target || !ev.target.closest) return;
+        const c = ev.target.closest('.card:not(.static):not(.mini)'); if (!c) return;
+        const r = c.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        c.style.setProperty('--mx', ((ev.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+        c.style.setProperty('--my', ((ev.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+      });
+    }, { passive: true });
+  }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 (function (root) {

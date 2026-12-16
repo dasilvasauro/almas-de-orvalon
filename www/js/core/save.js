@@ -23,11 +23,11 @@
 
   // ---------- Santuário: boosters, fragmentos e forja ----------
   P.DUST = { C: 2, U: 5, R: 12, E: 30, L: 60 };          // Essência por cópia acima do limite
-  P.CRAFT = { C: 6, U: 12, R: 25, E: 50, L: 100 };       // fragmentos para forjar
-  P.FRAG_AMT = { C: [4, 8], U: [3, 6], R: [2, 5], E: [2, 4], L: [1, 3] };
+  P.CRAFT = { C: 5, U: 10, R: 20, E: 40, L: 80 };        // fragmentos para forjar
+  P.FRAG_AMT = { C: [5, 10], U: [4, 8], R: [4, 8], E: [3, 7], L: [3, 6] };
   P.PITY = 150; // rede de segurança oculta (não é exibida)
   const RORD = ['C', 'U', 'R', 'E', 'L'];
-  const W = P.W = { C: { C: 1 }, U: { U: 1 }, RP: { R: 0.922, E: 0.07, L: 0.008 }, CU: { C: 0.7, U: 0.3 }, EP: { E: 0.92, L: 0.08 }, R: { R: 1 }, E: { E: 1 }, L: { L: 1 }, TAG: { C: 0.5, U: 0.35, R: 0.13, E: 0.02 }, VAR: { U: 0.62, R: 0.32, E: 0.055, L: 0.005 }, FR: { C: 0.46, U: 0.3, R: 0.18, E: 0.055, L: 0.005 }, FRR: { R: 0.74, E: 0.23, L: 0.03 } };
+  const W = P.W = { C: { C: 1 }, U: { U: 1 }, RP: { R: 0.922, E: 0.07, L: 0.008 }, CU: { C: 0.7, U: 0.3 }, EP: { E: 0.92, L: 0.08 }, R: { R: 1 }, E: { E: 1 }, L: { L: 1 }, TAG: { C: 0.5, U: 0.35, R: 0.13, E: 0.02 }, VAR: { U: 0.62, R: 0.32, E: 0.055, L: 0.005 }, FR: { C: 0.36, U: 0.28, R: 0.22, E: 0.10, L: 0.04 }, FRR: { R: 0.62, E: 0.28, L: 0.10 } };
   const coll = () => P.collectible().map((id) => G.CARDS[id]);
   const F = {
     any: () => true, creature: (c) => c.kind === 'creature', relic: (c) => c.kind === 'relic', effect: (c) => c.kind === 'effect',
@@ -37,27 +37,27 @@
   };
   const SL = (n, w, f) => ({ n, w, f: f || F.any });
   P.PACKS = [];
-  const pk = (o) => P.PACKS.push(Object.assign({ lvl: 1, slots: [], frag: [], bonusFrag: 0 }, o));
-  pk({ id: 'aprendiz', tier: 'basic', price: 150, art: 'h3_15', name: L('Selo do Aprendiz', 'Apprentice Seal'), desc: L('3 cartas Comuns e Incomuns. Barato, bom para completar decks.', '3 Common and Uncommon cards. Cheap, good for filling decks.'), slots: [SL(2, 'C'), SL(1, 'U')] });
-  pk({ id: 'basic', tier: 'basic', price: 300, art: 'e1_25', name: L('Selos de Orvalon', 'Seals of Orvalon'), desc: L('O booster clássico: 3 Comuns, 1 Incomum e 1 Rara ou melhor. Pode trazer fragmentos.', 'The classic booster: 3 Commons, 1 Uncommon and 1 Rare or better. May include fragments.'), slots: [SL(3, 'C'), SL(1, 'U'), SL(1, 'RP')], bonusFrag: 0.3 });
+  const pk = (o) => P.PACKS.push(Object.assign({ lvl: 1, slots: [], frag: [], bonusFrag: 0, bonusFragF: null }, o));
+  pk({ id: 'aprendiz', tier: 'basic', price: 150, art: 'h3_15', name: L('Selo do Aprendiz', 'Apprentice Seal'), desc: L('3 cartas Comuns e Incomuns. Barato, com boa chance de trazer fragmentos extras.', '3 Common and Uncommon cards. Cheap, with a solid chance of bonus fragments.'), slots: [SL(2, 'C'), SL(1, 'U')], bonusFrag: 0.55 });
+  pk({ id: 'basic', tier: 'basic', price: 300, art: 'e1_25', name: L('Selos de Orvalon', 'Seals of Orvalon'), desc: L('O booster clássico: 3 Comuns, 1 Incomum e 1 Rara ou melhor. Quase sempre traz fragmentos.', 'The classic booster: 3 Commons, 1 Uncommon and 1 Rare or better. Almost always includes fragments.'), slots: [SL(3, 'C'), SL(1, 'U'), SL(1, 'RP')], bonusFrag: 0.80 });
   const AFFP = { ign: ['brasa', 'h1_01'], sac: ['solen', 'h3_14'], occ: ['umbra', 'h2_11'], ene: ['vort', 'h2_09'], pri: ['sylv', 'h1_09'] };
-  Object.keys(AFFP).forEach((a) => { const reg = G.REGIONS[AFFP[a][0]].name; const f = F.aff(a); pk({ id: 'aff_' + a, tier: 'aff', price: 450, art: AFFP[a][1], name: L('Selos de ' + reg.pt, 'Seals of ' + reg.en), desc: L(`5 cartas ${G.AFF[a].ptPl}: 3 Comuns, 1 Incomum e 1 Rara ou melhor.`, `5 ${G.AFF[a].en} cards: 3 Commons, 1 Uncommon and 1 Rare or better.`), slots: [SL(3, 'C', f), SL(1, 'U', f), SL(1, 'RP', f)] }); });
-  [['sahr', 'h1_17'], ['valc', 'h2_15']].forEach(([r, art]) => { const reg = G.REGIONS[r].name; pk({ id: 'reg_' + r, tier: 'aff', price: 450, lvl: 3, art, name: L('Selos de ' + reg.pt, 'Seals of ' + reg.en), desc: L(`3 criaturas de ${reg.pt} e 2 cartas variadas.`, `3 creatures from ${reg.en} and 2 assorted cards.`), slots: [SL(2, 'CU', F.region(r)), SL(1, 'RP', F.region(r)), SL(2, 'CU')] }); });
-  pk({ id: 'hoste', tier: 'kind', price: 400, art: 'h2_12', name: L('Hoste de Almas', 'Host of Souls'), desc: L('Só criaturas: 3 Comuns, 1 Incomum e 1 Rara ou melhor.', 'Creatures only: 3 Commons, 1 Uncommon and 1 Rare or better.'), slots: [SL(3, 'C', F.creature), SL(1, 'U', F.creature), SL(1, 'RP', F.creature)] });
-  pk({ id: 'arsenal', tier: 'kind', price: 400, art: 'r2_19', name: L('Arsenal de Relíquias', 'Relic Arsenal'), desc: L('5 Relíquias, com 1 Rara ou melhor.', '5 Relics, including 1 Rare or better.'), slots: [SL(3, 'C', F.relic), SL(1, 'U', F.relic), SL(1, 'RP', F.relic)] });
-  pk({ id: 'grimorio', tier: 'kind', price: 400, art: 'e2_11', name: L('Grimório Proibido', 'Forbidden Grimoire'), desc: L('5 Efeitos, com 1 Raro ou melhor.', '5 Effects, including 1 Rare or better.'), slots: [SL(3, 'C', F.effect), SL(1, 'U', F.effect), SL(1, 'RP', F.effect)] });
-  pk({ id: 'decretos', tier: 'kind', price: 450, art: 'm_17', name: L('Decretos dos Deuses', 'Decrees of the Gods'), desc: L('4 cartas entre Ações, Deuses e Marcadores.', '4 cards among Actions, Gods and Markers.'), slots: [SL(2, 'CU', F.decree), SL(1, 'U', F.decree), SL(1, 'RP', F.decree)] });
-  [['coro', 'h2_03'], ['matilha', 'h1_04'], ['arqueira', 'h3_25']].forEach(([tg, art]) => pk({ id: 'tag_' + tg, tier: 'theme', price: 500, lvl: 2, art, name: L('Selos: ' + G.TAGS[tg].pt, 'Seals: ' + G.TAGS[tg].en), desc: L(`2 criaturas ${G.TAGS[tg].pt} e 3 cartas variadas.`, `2 ${G.TAGS[tg].en} creatures and 3 assorted cards.`), slots: [SL(2, 'TAG', F.tag(tg)), SL(2, 'C'), SL(1, 'U')] }));
-  [['blood', 'h1_01v'], ['eclipse', 'h1_02v'], ['ancestral', 'h1_03v'], ['spectral', 'h1_04v']].forEach(([th, art]) => { const nm = { blood: L('Lua Sangrenta', 'Blood Moon'), eclipse: L('Eclipse', 'Eclipse'), ancestral: L('Ancestral', 'Ancestral'), spectral: L('Espectral', 'Spectral') }[th]; pk({ id: 'th_' + th, tier: 'theme', price: 650, lvl: 4, art, name: L('Reflexos: ' + nm.pt, 'Reflections: ' + nm.en), desc: L(`3 variantes ${nm.pt} e 2 criaturas originais.`, `3 ${nm.en} variants and 2 original creatures.`), slots: [SL(3, 'VAR', F.theme(th)), SL(2, 'CU', F.base)] }); });
-  pk({ id: 'reflexos', tier: 'theme', price: 700, lvl: 4, art: 'h3_14v', name: L('Galeria de Reflexos', 'Gallery of Reflections'), desc: L('3 variantes de qualquer tema e 2 cartas variadas.', '3 variants of any theme and 2 assorted cards.'), slots: [SL(3, 'VAR', F.variant), SL(2, 'CU')] });
-  pk({ id: 'bau', tier: 'premium', price: 1100, lvl: 3, art: 'e1_10', name: L('Baú do Coliseu', 'Coliseum Chest'), desc: L('12 cartas: 7 Comuns, 3 Incomuns e 2 Raras ou melhores.', '12 cards: 7 Commons, 3 Uncommons and 2 Rares or better.'), slots: [SL(7, 'C'), SL(3, 'U'), SL(2, 'RP')] });
-  pk({ id: 'aureo', tier: 'premium', price: 1400, lvl: 5, art: 'm_12', name: L('Selo Áureo', 'Golden Seal'), desc: L('2 Incomuns, 2 Raras e 1 Épica garantida (8% de chance de Lendária).', '2 Uncommons, 2 Rares and 1 guaranteed Epic (8% Legendary chance).'), slots: [SL(2, 'U'), SL(2, 'R'), SL(1, 'EP')] });
-  pk({ id: 'relicario', tier: 'legend', price: 4000, lvl: 10, art: 'h2_20', name: L('Relicário Lendário', 'Legendary Reliquary'), desc: L('3 cartas: 1 Rara, 1 Épica e 1 Lendária garantidas.', '3 cards: 1 Rare, 1 Epic and 1 Legendary, guaranteed.'), slots: [SL(1, 'R'), SL(1, 'E'), SL(1, 'L')] });
-  pk({ id: 'fr_cri', tier: 'frag', price: 250, art: 'h1_04v', name: L('Fragmentos de Criaturas', 'Creature Fragments'), desc: L('4 pacotes de fragmentos de criaturas para a Forja.', '4 bundles of creature fragments for the Forge.'), frag: [SL(4, 'FR', F.creature)] });
-  pk({ id: 'fr_acao', tier: 'frag', price: 250, art: 'm_18', name: L('Fragmentos de Ações', 'Action Fragments'), desc: L('4 pacotes de fragmentos de Ações, Efeitos, Deuses e Marcadores.', '4 bundles of fragments of Actions, Effects, Gods and Markers.'), frag: [SL(4, 'FR', F.actionish)] });
-  pk({ id: 'fr_rel', tier: 'frag', price: 250, art: 'r1_22', name: L('Fragmentos de Relíquias', 'Relic Fragments'), desc: L('4 pacotes de fragmentos de Relíquias.', '4 bundles of Relic fragments.'), frag: [SL(4, 'FR', F.relic)] });
-  pk({ id: 'fr_var', tier: 'frag', price: 400, lvl: 4, art: 'h3_25v', name: L('Fragmentos de Variantes', 'Variant Fragments'), desc: L('4 pacotes de fragmentos de variantes.', '4 bundles of variant fragments.'), frag: [SL(4, 'VAR', F.variant)] });
-  pk({ id: 'fr_raro', tier: 'frag', price: 900, lvl: 6, art: 'h2_09', name: L('Estilhaços Raros', 'Rare Shards'), desc: L('3 pacotes de fragmentos de cartas Raras, Épicas ou Lendárias.', '3 bundles of fragments of Rare, Epic or Legendary cards.'), frag: [SL(3, 'FRR')] });
+  Object.keys(AFFP).forEach((a) => { const reg = G.REGIONS[AFFP[a][0]].name; const f = F.aff(a); pk({ id: 'aff_' + a, tier: 'aff', price: 450, art: AFFP[a][1], name: L('Selos de ' + reg.pt, 'Seals of ' + reg.en), desc: L(`5 cartas ${G.AFF[a].ptPl}: 3 Comuns, 1 Incomum e 1 Rara ou melhor. Alta chance de fragmentos.`, `5 ${G.AFF[a].en} cards: 3 Commons, 1 Uncommon and 1 Rare or better. High chance of fragments.`), slots: [SL(3, 'C', f), SL(1, 'U', f), SL(1, 'RP', f)], bonusFrag: 0.80, bonusFragF: f }); });
+  [['sahr', 'h1_17'], ['valc', 'h2_15']].forEach(([r, art]) => { const reg = G.REGIONS[r].name; pk({ id: 'reg_' + r, tier: 'aff', price: 450, lvl: 3, art, name: L('Selos de ' + reg.pt, 'Seals of ' + reg.en), desc: L(`3 criaturas de ${reg.pt} e 2 cartas variadas. Alta chance de fragmentos.`, `3 creatures from ${reg.en} and 2 assorted cards. High chance of fragments.`), slots: [SL(2, 'CU', F.region(r)), SL(1, 'RP', F.region(r)), SL(2, 'CU')], bonusFrag: 0.80, bonusFragF: F.region(r) }); });
+  pk({ id: 'hoste', tier: 'kind', price: 400, art: 'h2_12', name: L('Hoste de Almas', 'Host of Souls'), desc: L('Só criaturas: 3 Comuns, 1 Incomum e 1 Rara ou melhor. Alta chance de fragmentos.', 'Creatures only: 3 Commons, 1 Uncommon and 1 Rare or better. High chance of fragments.'), slots: [SL(3, 'C', F.creature), SL(1, 'U', F.creature), SL(1, 'RP', F.creature)], bonusFrag: 0.80, bonusFragF: F.creature });
+  pk({ id: 'arsenal', tier: 'kind', price: 400, art: 'r2_19', name: L('Arsenal de Relíquias', 'Relic Arsenal'), desc: L('5 Relíquias, com 1 Rara ou melhor. Alta chance de fragmentos.', '5 Relics, including 1 Rare or better. High chance of fragments.'), slots: [SL(3, 'C', F.relic), SL(1, 'U', F.relic), SL(1, 'RP', F.relic)], bonusFrag: 0.80, bonusFragF: F.relic });
+  pk({ id: 'grimorio', tier: 'kind', price: 400, art: 'e2_11', name: L('Grimório Proibido', 'Forbidden Grimoire'), desc: L('5 Efeitos, com 1 Raro ou melhor. Alta chance de fragmentos.', '5 Effects, including 1 Rare or better. High chance of fragments.'), slots: [SL(3, 'C', F.effect), SL(1, 'U', F.effect), SL(1, 'RP', F.effect)], bonusFrag: 0.80, bonusFragF: F.effect });
+  pk({ id: 'decretos', tier: 'kind', price: 450, art: 'm_17', name: L('Decretos dos Deuses', 'Decrees of the Gods'), desc: L('4 cartas entre Ações, Deuses e Marcadores. Alta chance de fragmentos.', '4 cards among Actions, Gods and Markers. High chance of fragments.'), slots: [SL(2, 'CU', F.decree), SL(1, 'U', F.decree), SL(1, 'RP', F.decree)], bonusFrag: 0.80, bonusFragF: F.decree });
+  [['coro', 'h2_03'], ['matilha', 'h1_04'], ['arqueira', 'h3_25']].forEach(([tg, art]) => pk({ id: 'tag_' + tg, tier: 'theme', price: 500, lvl: 2, art, name: L('Selos: ' + G.TAGS[tg].pt, 'Seals: ' + G.TAGS[tg].en), desc: L(`2 criaturas ${G.TAGS[tg].pt} e 3 cartas variadas. Alta chance de fragmentos.`, `2 ${G.TAGS[tg].en} creatures and 3 assorted cards. High chance of fragments.`), slots: [SL(2, 'TAG', F.tag(tg)), SL(2, 'C'), SL(1, 'U')], bonusFrag: 0.80, bonusFragF: F.tag(tg) }));
+  [['blood', 'h1_01v'], ['eclipse', 'h1_02v'], ['ancestral', 'h1_03v'], ['spectral', 'h1_04v']].forEach(([th, art]) => { const nm = { blood: L('Lua Sangrenta', 'Blood Moon'), eclipse: L('Eclipse', 'Eclipse'), ancestral: L('Ancestral', 'Ancestral'), spectral: L('Espectral', 'Spectral') }[th]; pk({ id: 'th_' + th, tier: 'theme', price: 650, lvl: 4, art, name: L('Reflexos: ' + nm.pt, 'Reflections: ' + nm.en), desc: L(`3 variantes ${nm.pt} e 2 criaturas originais. Inclui chance de fragmentos.`, `3 ${nm.en} variants and 2 original creatures. High chance of fragments.`), slots: [SL(3, 'VAR', F.theme(th)), SL(2, 'CU', F.base)], bonusFrag: 0.85, bonusFragF: F.theme(th) }); });
+  pk({ id: 'reflexos', tier: 'theme', price: 700, lvl: 4, art: 'h3_14v', name: L('Galeria de Reflexos', 'Gallery of Reflections'), desc: L('3 variantes de qualquer tema, 2 cartas variadas e fragmentos garantidos.', '3 variants of any theme, 2 assorted cards and guaranteed fragments.'), slots: [SL(3, 'VAR', F.variant), SL(2, 'CU')], frag: [SL(1, 'VAR', F.variant)] });
+  pk({ id: 'bau', tier: 'premium', price: 1100, lvl: 3, art: 'e1_10', name: L('Baú do Coliseu', 'Coliseum Chest'), desc: L('12 cartas (7 Comuns, 3 Incomuns, 2 Raras+) e 2 pacotes de fragmentos garantidos.', '12 cards (7 Commons, 3 Uncommons, 2 Rares+) and 2 guaranteed fragment bundles.'), slots: [SL(7, 'C'), SL(3, 'U'), SL(2, 'RP')], frag: [SL(2, 'FR')] });
+  pk({ id: 'aureo', tier: 'premium', price: 1400, lvl: 5, art: 'm_12', name: L('Selo Áureo', 'Golden Seal'), desc: L('2 Incomuns, 2 Raras, 1 Épica garantida (8% Lendária) e 1 pacote de fragmentos Raros+.', '2 Uncommons, 2 Rares, 1 guaranteed Epic (8% Legendary) and 1 Rare+ fragment bundle.'), slots: [SL(2, 'U'), SL(2, 'R'), SL(1, 'EP')], frag: [SL(1, 'FRR')] });
+  pk({ id: 'relicario', tier: 'legend', price: 4000, lvl: 10, art: 'h2_20', name: L('Relicário Lendário', 'Legendary Reliquary'), desc: L('1 Rara, 1 Épica, 1 Lendária e 2 pacotes de fragmentos Raros+ garantidos.', '1 Rare, 1 Epic, 1 Legendary and 2 guaranteed Rare+ fragment bundles.'), slots: [SL(1, 'R'), SL(1, 'E'), SL(1, 'L')], frag: [SL(2, 'FRR')] });
+  pk({ id: 'fr_cri', tier: 'frag', price: 200, art: 'h1_04v', name: L('Fragmentos de Criaturas', 'Creature Fragments'), desc: L('5 pacotes de fragmentos de criaturas para a Forja.', '5 bundles of creature fragments for the Forge.'), frag: [SL(5, 'FR', F.creature)] });
+  pk({ id: 'fr_acao', tier: 'frag', price: 200, art: 'm_18', name: L('Fragmentos de Ações', 'Action Fragments'), desc: L('5 pacotes de fragmentos de Ações, Efeitos, Deuses e Marcadores.', '5 bundles of fragments of Actions, Effects, Gods and Markers.'), frag: [SL(5, 'FR', F.actionish)] });
+  pk({ id: 'fr_rel', tier: 'frag', price: 200, art: 'r1_22', name: L('Fragmentos de Relíquias', 'Relic Fragments'), desc: L('5 pacotes de fragmentos de Relíquias.', '5 bundles of Relic fragments.'), frag: [SL(5, 'FR', F.relic)] });
+  pk({ id: 'fr_var', tier: 'frag', price: 320, lvl: 4, art: 'h3_25v', name: L('Fragmentos de Variantes', 'Variant Fragments'), desc: L('5 pacotes de fragmentos de variantes.', '5 bundles of variant fragments.'), frag: [SL(5, 'VAR', F.variant)] });
+  pk({ id: 'fr_raro', tier: 'frag', price: 700, lvl: 6, art: 'h2_09', name: L('Estilhaços Raros', 'Rare Shards'), desc: L('4 pacotes de fragmentos de cartas Raras, Épicas ou Lendárias.', '4 bundles of fragments of Rare, Epic or Legendary cards.'), frag: [SL(4, 'FRR')] });
   const wOf = (s) => (typeof s.w === 'string' ? W[s.w] : s.w);
   function rollR(w, rng) { const ks = Object.keys(w); let x = rng() * G.sum(ks, (k) => w[k]); for (const k of ks) { x -= w[k]; if (x <= 0) return k; } return ks[ks.length - 1]; }
   function pickCard(f, r, rng, avoid) {
@@ -71,7 +71,7 @@
     const items = []; let gotL = false; const pity = (P.d.pity || 0) >= P.PITY - 1;
     const avoid = new Set((P.d.lastHigh || []).concat([]));
     pack.slots.forEach((s) => { const w = wOf(s); for (let k = 0; k < s.n; k++) { let r = rollR(w, rng); if (pity && !gotL && w.L) r = 'L'; const id = pickCard(s.f, r, rng, avoid) || pickCard(s.f, r, rng); if (id) { items.push({ type: 'card', id }); avoid.add(id); const rr = G.CARDS[id].rarity; if (rr === 'L') gotL = true; if (rr === 'L' || rr === 'E') { P.d.lastHigh = [id].concat(P.d.lastHigh || []).slice(0, 6); } } } });
-    const fr = pack.frag.slice(); if (pack.bonusFrag && rng() < pack.bonusFrag) fr.push(SL(1, 'FR'));
+    const fr = pack.frag.slice(); if (pack.bonusFrag && rng() < pack.bonusFrag) fr.push(SL(1, 'FR', pack.bonusFragF || F.any));
     fr.forEach((s) => { const w = wOf(s); for (let k = 0; k < s.n; k++) { const id = pickCard(s.f, rollR(w, rng), rng); if (id) { const a = P.FRAG_AMT[G.CARDS[id].rarity]; items.push({ type: 'frag', id, n: a[0] + rng.int(a[1] - a[0] + 1) }); } } });
     if (pack.slots.some((s) => wOf(s).L)) P.d.pity = gotL ? 0 : (P.d.pity || 0) + 1;
     return items;
@@ -122,7 +122,7 @@
   P.arenasUnlocked = () => P.ARENAS.filter((a) => P.d.level >= a.lvl);
   P.addXP = function (n) {
     const d = P.d; d.xp += n; const ups = [];
-    while (d.xp >= P.xpNeed(d.level)) { d.xp -= P.xpNeed(d.level); d.level++; const rw = { level: d.level, boosters: 1, shards: 0 }; if (d.level % 5 === 0) { rw.boosters++; rw.premium = true; rw.shards = 150; } const ar = P.ARENAS.find((a) => a.lvl === d.level); if (ar) rw.arena = ar.id; P.addPack('basic', 1); if (rw.premium) P.addPack('aureo', 1); d.shards += rw.shards; ups.push(rw); }
+    while (d.xp >= P.xpNeed(d.level)) { d.xp -= P.xpNeed(d.level); d.level++; const rw = { level: d.level, boosters: 1, shards: 0 }; if (d.level % 5 === 0) { rw.boosters++; rw.premium = true; rw.shards = 150; } const ar = P.ARENAS.find((a) => a.lvl === d.level); if (ar) rw.arena = ar.id; P.addPack('basic', 1); if (rw.premium) P.addPack('aureo', 1); d.shards += rw.shards; rw.frags = P.giveFrags(d.level % 5 === 0 ? 3 : 2, d.level % 5 === 0); ups.push(rw); }
     return ups;
   };
 
@@ -141,29 +141,31 @@
     return { i, t, div, label: t.name[G.lang] + (div ? ' ' + div : ''), next: nx };
   };
 
-  // ---------- jogadores fictícios ----------
-  const SA = ['Vex', 'Mor', 'Kael', 'Lyr', 'Thal', 'Nyx', 'Ser', 'Dra', 'Gor', 'Ves', 'Ul', 'Zar', 'Ash', 'Bel', 'Cyr', 'Eld', 'Fen', 'Hra', 'Isk', 'Jor', 'Kor', 'Mal', 'Nor', 'Ory', 'Pyr', 'Quel', 'Rav', 'Syl', 'Tor', 'Umb', 'Val', 'Wyr', 'Xan', 'Yse', 'Zeph', 'Ari', 'Bran', 'Cael', 'Duna', 'Ery'];
-  const SB = ['ra', 'mor', 'eth', 'ion', 'dris', 'wyn', 'ath', 'ix', 'or', 'ael', 'une', 'is', 'ar', 'en', 'oth', 'ys', 'an', 'iel', 'vash', 'ka'];
-  const W1 = ['Sombra', 'Cinza', 'Lua', 'Brasa', 'Vitral', 'Corvo', 'Ferro', 'Rubro', 'Noite', 'Trovão', 'Raiz', 'Osso', 'Alma', 'Lâmina', 'Shadow', 'Ash', 'Moon', 'Ember', 'Raven', 'Iron', 'Storm', 'Bone', 'Soul', 'Blade', 'Hex', 'Rune'];
-  const W2 = ['Rubra', 'Eterna', 'Partida', 'Negra', 'Fria', 'Viva', 'Caller', 'Bound', 'Wraith', 'Fang', 'Born', 'Heart', 'do_Norte', 'da_Forja', 'Errante', 'Real'];
+  // ---------- jogadores fictícios (1.680 únicos: 240 exclusivos por Elo, zero repetições) ----------
   P.fakes = (function () {
-    const r = G.rng(777); const out = []; const used = {};
-    for (let i = 0; i < 420; i++) {
-      let n; const k = r();
-      if (k < 0.5) n = r.pick(SA) + r.pick(SB) + (r() < 0.35 ? (r() < 0.5 ? '_' : '') + (r.int(98) + 1) : '');
-      else if (k < 0.82) n = r.pick(W1) + (r() < 0.4 ? '_' : '') + r.pick(W2) + (r() < 0.25 ? r.int(9) : '');
-      else { const c = G.CARDS[r.pick(G.CARD_ORDER.filter((id) => G.CARDS[id].kind === 'creature'))]; n = (r() < 0.5 ? 'xX_' : '') + c.name.pt.split(/[ ,]/)[0].replace(/[^A-Za-zÀ-ú]/g, '') + (r() < 0.5 ? r.int(999) : '_Main'); }
-      if (used[n]) n += r.int(9); used[n] = 1;
-      const base = Math.round(G.clamp(1250 + (r() + r() + r() - 1.5) * 700, 650, 2450));
-      const affs = G.AFF_LIST; const aff = r.pick(affs); let aff2 = r.pick(affs); if (aff2 === aff) aff2 = null;
-      out.push({ id: 'f' + i, name: n, base, ph: r() * 6.28, f: 0.15 + r() * 0.4, aff, aff2, avatar: r.pick(G.CARD_ORDER.filter((id) => G.CARDS[id].kind === 'creature')), level: Math.max(1, Math.round((base - 600) / 22 + r.int(10))) });
+    const PER_TIER = 240;
+    const total = P.TIERS.length * PER_TIER;
+    const r = G.rng(77731);
+    const names = G.genUniquePlayerNames ? G.genUniquePlayerNames(total, 202607) : Array.from({ length: total }, (_, i) => 'Summoner_' + (i + 1));
+    const creatures = G.CARD_ORDER.filter((id) => G.CARDS[id].kind === 'creature');
+    const out = [];
+    for (let ti = 0; ti < P.TIERS.length; ti++) {
+      const T = P.TIERS[ti], nx = P.TIERS[ti + 1];
+      const lo = ti === 0 ? 720 : T.min, hi = nx ? nx.min - 1 : T.min + 520;
+      for (let j = 0; j < PER_TIER; j++) {
+        const i = ti * PER_TIER + j;
+        const base = Math.round(lo + (j / PER_TIER) * (hi - lo) + (r() - 0.5) * 28);
+        const affs = G.AFF_LIST; const aff = r.pick(affs); let aff2 = r.pick(affs); if (aff2 === aff) aff2 = null;
+        out.push({ id: 'f' + i, tier: ti, name: names[i], base: G.clamp(base, 650, 2550), ph: r() * 6.28, f: 0.15 + r() * 0.4, aff, aff2, avatar: r.pick(creatures), level: Math.max(1, Math.round((base - 600) / 22 + r.int(10))) });
+      }
     }
     return out;
   })();
-  P.fakeMmr = (f, day) => Math.round(f.base + 90 * Math.sin(day * f.f + f.ph) + 35 * ((G.hash(day + ':' + f.id) % 1000) / 500 - 1));
+  P.fakeMmr = (f, day) => Math.round(f.base + 55 * Math.sin(day * f.f + f.ph) + 22 * ((G.hash(day + ':' + f.id) % 1000) / 500 - 1));
   P.leaderboard = function () {
     const day = G.dayIndex();
-    const list = P.fakes.map((f) => ({ name: f.name, mmr: P.fakeMmr(f, day), aff: f.aff, avatar: f.avatar, level: f.level, id: f.id }));
+    const myLow = (P.d.name || '').trim().toLowerCase();
+    const list = P.fakes.filter((f) => !myLow || f.name.toLowerCase() !== myLow).map((f) => ({ name: f.name, mmr: P.fakeMmr(f, day), aff: f.aff, avatar: f.avatar, level: f.level, id: f.id }));
     list.push({ name: P.d.name || '—', mmr: P.d.mmr, aff: null, avatar: P.d.avatar, level: P.d.level, you: true });
     list.sort((a, b) => b.mmr - a.mmr); list.forEach((x, i) => { x.pos = i + 1; });
     return list;
@@ -174,20 +176,22 @@
     if (r < 0.1) v = s - 0.22; else if (r > 0.9) v = s + 0.2; else v = s + (rng() - 0.5) * 0.1;
     return G.clamp(v, 0.08, 0.98);
   };
-  P.findOpponent = function (mode) {
+  P.findOpponent = function (mode, excludeId) {
     const rng = G.rng((Date.now() ^ (Math.random() * 1e9)) >>> 0); const day = G.dayIndex();
-    const me = P.d.mmr; const near = P.fakes.map((f) => ({ f, m: P.fakeMmr(f, day) })).sort((a, b) => Math.abs(a.m - me) - Math.abs(b.m - me)).slice(0, 18);
+    const me = P.d.mmr; const myLow = (P.d.name || '').trim().toLowerCase();
+    const pool = P.fakes.filter((f) => f.id !== excludeId && (!myLow || f.name.toLowerCase() !== myLow));
+    const near = pool.map((f) => ({ f, m: P.fakeMmr(f, day) })).sort((a, b) => Math.abs(a.m - me) - Math.abs(b.m - me)).slice(0, 28);
     const pick = near[rng.int(near.length)];
     const skill = P.oppSkill(rng);
-    return { name: pick.f.name, mmr: mode === 'ranked' ? pick.m : null, avatar: pick.f.avatar, aff: pick.f.aff, aff2: pick.f.aff2, skill, q: G.clamp(skill + 0.1, 0.2, 0.95), level: pick.f.level, seed: rng.int(1e9) };
+    return { id: pick.f.id, name: pick.f.name, mmr: mode === 'ranked' ? pick.m : null, avatar: pick.f.avatar, aff: pick.f.aff, aff2: pick.f.aff2, skill, q: G.clamp(skill + 0.1, 0.2, 0.95), level: pick.f.level, seed: rng.int(1e9) };
   };
   // Calendário do Ciclo das Luas (28 dias): uma oferenda por dia real, recompensas maiores nos marcos
   P.CAL = Array.from({ length: 28 }, (_, i) => { const d = i + 1;
-    if (d === 7) return { ess: 120, frags: 2, big: true };
-    if (d === 14) return { ess: 200, frags: 3, prim: 1, big: true };
-    if (d === 21) return { ess: 250, frags: 4, rare: true, big: true };
-    if (d === 28) return { ess: 600, frags: 6, rare: true, prim: 1, big: true };
-    return { ess: 40 + Math.floor(d / 7) * 15 + (d % 7) * 5 }; });
+    if (d === 7) return { ess: 120, frags: 3, big: true };
+    if (d === 14) return { ess: 200, frags: 4, prim: 1, big: true };
+    if (d === 21) return { ess: 250, frags: 5, rare: true, big: true };
+    if (d === 28) return { ess: 600, frags: 8, rare: true, prim: 1, big: true };
+    return { ess: 40 + Math.floor(d / 7) * 15 + (d % 7) * 5, frags: d % 3 === 0 ? 1 : 0 }; });
   // pacotes de fragmentos (preferindo cartas que faltam ou ainda não completas)
   P.giveFrags = (n, rare) => { const out = []; const rng = G.rng((Date.now() ^ (Math.random() * 1e9)) >>> 0); const pool = P.collectible().filter((id) => G.CARDS[id].kind !== 'charge' && P.own(id) < G.copyLimit(G.CARDS[id]));
     for (let k = 0; k < n && pool.length; k++) { const want = rare && k === 0 ? pool.filter((id) => 'REL'.includes(G.CARDS[id].rarity)) : pool; const src = want.length ? want : pool; const id = src[rng.int(src.length)]; const a = P.FRAG_AMT[G.CARDS[id].rarity]; const q = a[0] + rng.int(a[1] - a[0] + 1); P.d.frags[id] = (P.d.frags[id] || 0) + q; out.push({ id, n: q }); }
@@ -219,9 +223,11 @@
   P.dayNow = () => G.dayIndex() + (+G.store.get('orvDayShift', 0) || 0);
   P.CUP_NAMES = [L('Torneio da Lua Sangrenta', 'Blood Moon Tournament'), L('Copa do Eclipse', 'Eclipse Cup'), L('Torneio Ancestral', 'Ancestral Tournament'), L('Copa Espectral', 'Spectral Cup')];
   P.CUP_REWARDS = { 1: { ess: 2000, prim: 5, trophy: 'gold' }, 2: { ess: 1000, prim: 3, trophy: 'silver' }, 3: { ess: 500, prim: 2 }, 5: { ess: 250, prim: 1 } };
-  // ranking de cada Elo: 240 Invocadores fictícios + você (Pro 1–64, Mid 65–128, Bottom 129–192)
+  // ranking de cada Elo: 240 Invocadores fictícios EXCLUSIVOS daquele Elo + você (Pro 1–64, Mid 65–128, Bottom 129–192)
   P.eloBoard = (ti) => { const T = P.TIERS[ti], nx = P.TIERS[ti + 1]; const lo = ti === 0 ? 800 : T.min, hi = nx ? nx.min - 1 : T.min + 600; const rng = G.rng((ti + 1) * 7919 + P.dayNow() * 31);
-    const arr = []; for (let i = 0; i < 240; i++) { const f = P.fakes[(i * 7 + ti * 241) % P.fakes.length]; arr.push({ name: f.name, avatar: f.avatar, aff: f.aff, aff2: f.aff2, level: f.level, mmr: Math.round(lo + rf(rng) * (hi - lo)) }); }
+    const myLow = (P.d.name || '').trim().toLowerCase();
+    const slice = P.fakes.slice(ti * 240, (ti + 1) * 240);
+    const arr = []; for (let i = 0; i < slice.length; i++) { const f = slice[i]; if (myLow && f.name.toLowerCase() === myLow) continue; arr.push({ name: f.name, avatar: f.avatar, aff: f.aff, aff2: f.aff2, level: f.level, mmr: Math.round(lo + rf(rng) * (hi - lo)) }); }
     if (P.rankOf(P.d.mmr).i === ti) arr.push({ name: P.d.name, avatar: P.d.avatar, mmr: P.d.mmr, level: P.d.level, you: true });
     arr.sort((a, b) => b.mmr - a.mmr); arr.forEach((x, i) => { x.pos = i + 1; x.tier = i < 64 ? 'pro' : i < 128 ? 'mid' : i < 192 ? 'bot' : null; }); return arr; };
   P.myCupTier = () => { const b = P.eloBoard(P.rankOf(P.d.mmr).i); const me = b.find((x) => x.you); return { tier: me.tier, pos: me.pos }; };
@@ -368,19 +374,38 @@
       // habilidade estimada (para IA acompanhar o jogador)
       d.skill = G.clamp(d.skill + (win === true ? 0.035 : win === false ? -0.03 : 0), 0.12, 0.97);
     }
-    const mult = { ranked: 1.3, quick: 1, adv: 0.8, train: 0.4 }[info.mode] || 1;
-    // Essências Primordiais: raras de propósito
-    if (win === true && ['ranked', 'quick', 'cup'].includes(info.mode)) { let ch = info.mode === 'quick' ? 0.03 : 0.10; if (st.legendKos) ch += 0.05; if (Math.random() < ch) { d.essences = (d.essences || 0) + 1; res.essence = 1; } }
+    const mult = { ranked: 1.3, mp: 1.2, cup: 1.3, quick: 1, adv: 0.8, train: 0.4 }[info.mode] || 1;
+    // Essências Primordiais
+    if (win === true && ['ranked', 'quick', 'cup', 'mp'].includes(info.mode)) { let ch = info.mode === 'quick' ? 0.05 : 0.14; if (st.legendKos) ch += 0.06; if (Math.random() < ch) { d.essences = (d.essences || 0) + 1; res.essence = 1; } }
+    // Fragmentos de cartas após partidas (muito mais frequentes!)
+    res.frags = [];
+    if (info.mode !== 'train') {
+      const fCh = win === true
+        ? ({ ranked: 1.0, cup: 1.0, mp: 1.0, quick: 0.85, adv: 0.55 }[info.mode] || 0.7)
+        : ({ ranked: 0.55, cup: 0.55, mp: 0.55, quick: 0.4, adv: 0.25 }[info.mode] || 0.3);
+      if (Math.random() < fCh) {
+        const cnt = (win === true && ['ranked', 'cup', 'mp'].includes(info.mode) && Math.random() < 0.45) ? 2 : 1;
+        const rare = win === true && (['ranked', 'cup', 'mp'].includes(info.mode) ? Math.random() < 0.35 : Math.random() < 0.18);
+        res.frags = P.giveFrags(cnt, rare);
+      }
+    }
     res.xp = Math.round(((win === true ? 120 : 50) + 10 * (st.prizes || 0)) * mult);
-    res.shards = Math.round((win === true ? ({ ranked: 40, quick: 25, adv: 20, train: 5 }[info.mode] || 10) : (info.mode === 'train' ? 2 : 10)) * (d.rep >= 75 ? 1.1 : 1));
+    res.shards = Math.round((win === true ? ({ ranked: 40, cup: 40, mp: 35, quick: 25, adv: 20, train: 5 }[info.mode] || 10) : (info.mode === 'train' ? 2 : 10)) * (d.rep >= 75 ? 1.1 : 1));
     if (info.mode === 'ranked') {
+      const rankBefore = P.rankOf(d.mmr);
+      const divOrd = (r) => r.i * 3 + ({ III: 0, II: 1, I: 2, '': 2 }[r.div] || 0);
       s.rankedMatches++; if (win) s.rankedWins++;
       const exp = 1 / (1 + Math.pow(10, ((info.oppMmr || d.mmr) - d.mmr) / 400));
       let delta = Math.round(32 * ((win === true ? 1 : win === false ? 0 : 0.5) - exp));
       if (win === true) delta = Math.max(8, delta); if (win === false) delta = Math.min(-6, delta);
       d.mmr = Math.max(0, d.mmr + delta); d.peak = Math.max(d.peak, d.mmr); d.mmrHist.push(d.mmr); if (d.mmrHist.length > 60) d.mmrHist.shift();
       res.mmrDelta = delta;
+      const rankAfter = P.rankOf(d.mmr);
+      if (divOrd(rankAfter) > divOrd(rankBefore)) {
+        res.eloUp = { from: rankBefore, to: rankAfter, tierUp: rankAfter.i > rankBefore.i, mmr: d.mmr };
+      }
     }
+    res.levelBefore = d.level; res.xpBefore = d.xp;
     d.shards += res.shards; res.ups = P.addXP(res.xp);
     d.history.unshift({ mode: info.mode, win, opp: info.oppName, oppAff: info.oppAff, turns: info.turns, mmr: res.mmrDelta, date: Date.now(), reason: info.reason });
     d.history = d.history.slice(0, 30); d.inMatch = null;

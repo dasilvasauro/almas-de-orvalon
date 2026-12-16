@@ -4,6 +4,14 @@ Jogo de cartas colecionáveis offline, com a jogabilidade central do Pokémon TC
 
 
 
+## Novidades da 1.6.0
+- **Arenas detalhadas com terreno reativo:** 6 terrenos detalhados de batalha em visão aérea (Coliseu das Almas, Catedral de Solênia, Forja de Brasaforja, Necrópole de Umbravel, Picos de Vórtica e Bosque de Sylvanor), remoção das partículas ambientes das arenas e sistema de reflexos coloridos no chão para Deuses, efeitos contínuos/instantâneos, ataques e manchas de sangue.
+- **Modo Multiplayer Online:** batalhe remotamente com um amigo via código de sala (funciona no Android APK, Linux e Web/PWA), com salas de anfitrião/convidado, sincronização confiável, timer de turno (90s), indicador de latência, reações rápidas (emotes), reconexão automática e revanche.
+- **Animações de celebração:** novas animações em tela cheia para **Level Up** (com resumo de recompensas e nova arena desbloqueada) e **Subida de Elo** (transformação do brasão de Elo e fanfarra dedicada).
+- **Performance (Android & Desktop):** remoção do filtro SVG pesado em cartas/tokens, renderização progressiva em lotes com `content-visibility: auto`, cartas estáticas em grades de coleção/deck, pré-carregamento ao abrir decks, atualização incremental no editor de decks sem recriar a grade e loop de partículas sob demanda.
+- **Pacotes de cartas realistas:** boosters reformulados como embalagens metálicas de TCG com selos serrilhados superior/inferior, brilho cilíndrico foil, entalhe de rasgo e abertura interativa por deslize ou toque.
+- **Correções:** subtração de Cargas agora aplicada corretamente ao recuar, drenar/descartar cargas do atacante ou do oponente, curas com custo de carga e Furtar; onda de área dos Deuses com fade suave nas bordas; Mentor desabilitado em partidas ranqueadas, campeonato e multiplayer; 1.680 nomes de jogadores IA 100% únicos (240 exclusivos por Elo, sem repetições); fragmentos muito mais frequentes em pacotes, partidas, calendário e level up; menus dropdown sempre dentro dos limites da tela.
+
 ## Novidades da 1.5.0
 - **Quintessências (Roda dos Cinco):** 28 runas em 5 ramos e um anel central, 3 páginas de 12 pontos ligadas a decks, grimório explicativo e Essências Primordiais raras. A IA usa páginas do arquétipo dela quando você usa runas. O equilíbrio foi medido com `scripts/sim-runes.js`.
 - **Campeonato:** um torneio por semana, com chave de 64 por faixa do Elo (Pro, Mid e Bottom Tier), melhor de 3 com troca de deck, um embate por dia, W.O. e troféus no perfil. O Ranking ganhou abas por Elo com as faixas.
