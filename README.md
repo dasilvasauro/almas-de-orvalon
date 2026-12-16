@@ -4,6 +4,9 @@ Jogo de cartas colecionáveis offline, com a jogabilidade central do Pokémon TC
 
 
 
+## Novidades da 1.8.0
+- **Todas as 95 variantes com artes inéditas:** concluída a reformulação completa das **95 cartas variantes** (*Lua Sangrenta*, *Eclipse*, *Ancestral* e *Espectral*), geradas com Nano Banana preservando fielmente o visual de cada criatura enquanto trocam completamente pose, ângulo de câmera, cenário e paleta de cores (substituindo todas as antigas artes espelhadas/recoloridas), com `palette.js` recalculado para cada arte.
+
 ## Novidades da 1.7.0
 - **Correções de interface:** cabeçalho da tela inicial reestruturado em layout responsivo (sem cortar nome, Elo ou nível em telas estreitas como 360px); ícone de Configurações substituído por engrenagem dentada; removida a sobreposição do nome do jogador sobre a arte das cartas com Perícia III+ (como Azhur); imagens de fundo únicas para Crônicas (`Tomo Acorrentado`) e Campeonato (`Seraphel`) no Hub; corrigida a tag `"Nova!"` (e `+X Essências`) que aparecia invertida ao virar cartas de pacotes.
 - **Animações de energização por tipo de Carga:** cada tipo de Carga (`Ígnea`, `Sagrada`, `Oculta`, `Energética`, `Primal` e `Neutra`) agora possui animação visual GPU-otimizada, partículas e som próprios ao ser associada a uma criatura.
