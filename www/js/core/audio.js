@@ -34,6 +34,15 @@
     const o = A.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
     const gg = g(0, dest); env(gg, t, att || 0.005, dur, peak); o.connect(gg); o.start(t); o.stop(t + dur + 0.1); return o;
   }
+  // oscilador filtrado sombrio (evita timbres brilhantes/infantis)
+  function darkTone(type, f, t, dur, peak, dest, f2, cut1, cut2, att) {
+    const o = A.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    const lp = A.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2.2;
+    lp.frequency.setValueAtTime(cut1 || 520, t);
+    if (cut2) lp.frequency.exponentialRampToValueAtTime(cut2, t + dur);
+    const gg = g(0, dest); env(gg, t, att || 0.012, dur, peak);
+    o.connect(lp); lp.connect(gg); o.start(t); o.stop(t + dur + 0.12); return o;
+  }
   function send(node, amt) { const s = g(amt, A.rev); node.connect(s); }
   function playSample(k, rate) { const b = A.samples[k]; if (!b) return false; const s = A.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate || 1; s.connect(A.sfx); s.start(); return true; }
   // vogais (formantes)
@@ -53,51 +62,70 @@
     draw: (t) => { noiseBurst(t, 0.2, 'bandpass', 700, 1.2, 0.18, null, 3200); },
     shuffle: (t) => { for (let i = 0; i < 9; i++) noiseBurst(t + i * 0.035 + Math.random() * 0.01, 0.03, 'highpass', 2200, 0.8, 0.14); },
     place: (t) => { tone('sine', 85, t, 0.16, 0.35, null, 45); S.card(t); },
-    charge: (t) => { tone('sine', 120, t, 0.22, 0.42, null, 46); tone('sine', 660, t, 0.42, 0.14, null, 990); noiseBurst(t, 0.22, 'bandpass', 1400, 1.8, 0.14, null, 3800); },
-    // Sons impactantes de energização na borda da carta por tipo de Carga
+    charge: (t) => {
+      const out = g(0.95); send(out, 0.55);
+      tone('sine', 96, t, 0.34, 0.52, null, 32);
+      darkTone('sawtooth', 110, t + 0.01, 0.42, 0.14, out, 98, 620, 200, 0.02);
+      noiseBurst(t, 0.32, 'bandpass', 640, 2.2, 0.22, out, 220);
+    },
+    // Sons sombrios e ritualísticos de energização por tipo de Carga (3 fases: impacto -> fluxo -> selo)
     charge_ign: (t) => {
-      // Sub-impacto de ignição + labareda forte + acorde quente em quinta
-      tone('sine', 135, t, 0.28, 0.52, null, 42);
-      noiseBurst(t, 0.42, 'bandpass', 260, 0.9, 0.42, null, 2800);
-      noiseBurst(t + 0.03, 0.26, 'highpass', 1800, 1.2, 0.2, null, 4200);
-      [220, 330, 440].forEach((f, i) => tone('sawtooth', f, t + 0.02 + i * 0.02, 0.38, 0.09 - i * 0.015, null, f * 1.12));
+      // Fornalha abissal: impacto vulcânico + labareda grave crescendo e estalando + brasa metálica
+      const out = g(0.95); send(out, 0.52);
+      tone('sine', 98, t, 0.36, 0.58, null, 28);
+      noiseBurst(t, 0.48, 'bandpass', 220, 1.1, 0.44, out, 980);
+      noiseBurst(t + 0.12, 0.34, 'lowpass', 720, 0.9, 0.28, out, 160);
+      [0.09, 0.21, 0.34].forEach((dt, i) => noiseBurst(t + dt, 0.035, 'bandpass', 1800 + i * 320, 3.2, 0.18));
+      darkTone('sawtooth', 73.4, t + 0.02, 0.52, 0.17, out, 69.3, 460, 140, 0.03);
+      darkTone('sawtooth', 110, t + 0.06, 0.46, 0.12, out, 103.8, 540, 180, 0.04);
     },
     charge_sac: (t) => {
-      // Impacto grave de sino + acorde dourado cintilante com reverb
-      tone('sine', 146, t, 0.3, 0.44, null, 55);
-      const out = g(0.9); send(out, 0.65);
-      [587.3, 880, 1174.7, 1760].forEach((f, i) => tone('triangle', f, t + i * 0.035, 0.62 - i * 0.06, 0.14 - i * 0.018, out));
-      noiseBurst(t + 0.04, 0.28, 'highpass', 4200, 1.8, 0.12, out, 7200);
+      // Catedral gótica: badalada profunda de bronze + coro grave solene (sem sininhos agudos)
+      const out = g(0.95); send(out, 0.78);
+      tone('sine', 110, t, 0.42, 0.54, null, 36);
+      // parciais escuros de sino de bronze grave (Lá menor)
+      [110, 220, 261.6, 329.6, 440].forEach((f, i) => darkTone('triangle', f, t + 0.015 + i * 0.012, 0.72 - i * 0.06, 0.15 / (1 + i * 0.45), out, f * 0.996, 980 - i * 90, 260));
+      voice(t + 0.04, 146.8, 0.58, 'o', 0.11, { att: 0.08, vib: 4.2, vibD: 0.012, rev: 0.85, dest: out });
+      noiseBurst(t, 0.22, 'bandpass', 920, 2.6, 0.12, out, 380);
     },
     charge_occ: (t) => {
-      // Sub-drop abissal + acorde sombrio dissonante + sopro espectral
-      tone('sine', 110, t, 0.36, 0.52, null, 34);
-      const out = g(0.9); send(out, 0.6);
-      [146.8, 174.6, 220, 311.1].forEach((f, i) => tone('sawtooth', f, t + i * 0.025, 0.48, 0.075, out, f * 0.94));
-      noiseBurst(t, 0.4, 'bandpass', 1100, 3.0, 0.22, out, 280);
+      // Abismo necromântico: sub-queda + trítono sombrio + vento oco + sussurro espectral
+      const out = g(0.95); send(out, 0.75);
+      tone('sine', 88, t, 0.46, 0.56, null, 24);
+      [73.4, 103.8, 138.6].forEach((f, i) => darkTone('sawtooth', f, t + i * 0.025, 0.58, 0.12 - i * 0.018, out, f * 0.91, 440, 130, 0.03));
+      noiseBurst(t, 0.5, 'bandpass', 760, 4.2, 0.24, out, 170);
+      voice(t + 0.08, 122, 0.46, 'u', 0.09, { glide: [1.05, 0.82], att: 0.06, vib: 6, vibD: 0.025, rev: 0.8, dest: out });
     },
     charge_ene: (t) => {
-      // Soco eletromagnético + estalos de alta voltagem + arco elétrico crescente
-      tone('sine', 150, t, 0.22, 0.52, null, 44);
-      for (let i = 0; i < 5; i++) {
-        noiseBurst(t + i * 0.038, 0.04, 'bandpass', 2800 + i * 750, 2.4, 0.36, null, 6200);
-        tone('square', 320 + i * 240, t + i * 0.036, 0.045, 0.09, null, 900 + i * 320);
-      }
-      tone('sawtooth', 260, t + 0.02, 0.28, 0.14, null, 1480);
+      // Trovão contido e bobina de alta tensão sombria (sem bipes agudos/retrô)
+      const out = g(0.95); send(out, 0.5);
+      tone('sine', 108, t, 0.34, 0.58, null, 28);
+      darkTone('sawtooth', 60, t, 0.48, 0.18, out, 54, 420, 150, 0.01);
+      darkTone('sawtooth', 120.5, t + 0.02, 0.42, 0.12, out, 112, 680, 220, 0.015);
+      // 3 estalos orgânicos de descarga elétrica descendente
+      [0.0, 0.11, 0.24].forEach((dt, i) => {
+        noiseBurst(t + dt, 0.075, 'bandpass', 3600 - i * 700, 2.2, 0.38 - i * 0.05, out, 680);
+        noiseBurst(t + dt + 0.01, 0.04, 'highpass', 2400, 1.4, 0.2);
+      });
+      noiseBurst(t + 0.18, 0.34, 'lowpass', 380, 1.0, 0.28, out, 110);
     },
     charge_pri: (t) => {
-      // Tambor primal pesado + rajada orgânica de vento/vinhas + harmônico terroso
-      tone('sine', 118, t, 0.32, 0.56, null, 40);
-      noiseBurst(t, 0.14, 'lowpass', 720, 0.9, 0.34);
-      noiseBurst(t + 0.02, 0.34, 'bandpass', 900, 1.6, 0.22, null, 2900);
-      [293.7, 440, 587.3].forEach((f, i) => tone('triangle', f, t + 0.02 + i * 0.035, 0.46, 0.13 - i * 0.02));
+      // Tambor de guerra telúrico + raízes/espinhos estalando + trompa grave sombria
+      const out = g(0.95); send(out, 0.55);
+      tone('sine', 84, t, 0.34, 0.6, null, 28);
+      tone('sine', 72, t + 0.11, 0.34, 0.46, null, 25);
+      noiseBurst(t, 0.22, 'lowpass', 420, 1.0, 0.36, out, 140);
+      noiseBurst(t + 0.06, 0.36, 'bandpass', 620, 2.4, 0.22, out, 240);
+      [98, 146.8, 116.5].forEach((f, i) => darkTone('sawtooth', f, t + 0.04 + i * 0.03, 0.48, 0.12 - i * 0.02, out, f * 0.97, 460, 160, 0.03));
     },
     charge_neu: (t) => {
-      // Trava cinética metálica + pulso cristalino limpo e firme
-      tone('sine', 140, t, 0.24, 0.48, null, 48);
-      noiseBurst(t, 0.09, 'highpass', 3200, 1.2, 0.24, null, 1800);
-      const out = g(0.9); send(out, 0.45);
-      [523.3, 784, 1046.5, 1568].forEach((f, i) => tone('sine', f, t + i * 0.028, 0.46, 0.12 - i * 0.015, out));
+      // Ferro forjado e selo de aço frio (grave, pesado e metálico)
+      const out = g(0.95); send(out, 0.58);
+      tone('sine', 96, t, 0.32, 0.56, null, 32);
+      noiseBurst(t, 0.14, 'bandpass', 1750, 2.8, 0.26, out, 520);
+      noiseBurst(t + 0.18, 0.1, 'bandpass', 1200, 3.4, 0.2, out, 380);
+      // acorde menor frio e sombrio de metal ressonante (Dó menor grave)
+      [130.8, 155.6, 196, 261.6].forEach((f, i) => darkTone('triangle', f, t + 0.015 + i * 0.018, 0.54 - i * 0.05, 0.13 - i * 0.02, out, f * 0.992, 760, 220));
     },
     // Novos sons para animações de ataque diversificadas
     gun_dual: (t) => {
@@ -140,16 +168,18 @@
       tone('sine', 105, t + 0.03, 0.26, 0.48, null, 36);
     },
     trap_set: (t) => {
-      tone('sine', 108, t, 0.26, 0.42, null, 42);
-      noiseBurst(t, 0.12, 'bandpass', 1400, 2.2, 0.22, null, 480);
-      [293.7, 349.2].forEach((f, i) => tone('triangle', f, t + 0.04 + i * 0.05, 0.34, 0.08));
+      const out = g(0.9); send(out, 0.55);
+      tone('sine', 92, t, 0.3, 0.46, null, 34);
+      noiseBurst(t, 0.14, 'bandpass', 980, 2.4, 0.22, out, 320);
+      [146.8, 174.6].forEach((f, i) => darkTone('triangle', f, t + 0.04 + i * 0.05, 0.38, 0.1, out, f * 0.97, 520, 180));
     },
     trap_trigger: (t) => {
-      const out = g(0.95); send(out, 0.65);
-      tone('sine', 150, t, 0.32, 0.56, null, 38);
-      noiseBurst(t, 0.14, 'highpass', 3600, 1.1, 0.42, null, 1100);
-      [440, 554.4, 659.3, 880].forEach((f, i) => tone('sawtooth', f, t + i * 0.035, 0.52 - i * 0.05, 0.11 - i * 0.015, out, f * 1.03));
-      tone('sine', 1318.5, t + 0.11, 0.55, 0.12, out);
+      const out = g(0.95); send(out, 0.72);
+      tone('sine', 112, t, 0.42, 0.62, null, 28);
+      noiseBurst(t, 0.16, 'bandpass', 2400, 1.4, 0.42, out, 520);
+      // acorde diminuto sombrio de emboscada (Ré menor / diminuto grave)
+      [146.8, 174.6, 207.7, 293.7].forEach((f, i) => darkTone('sawtooth', f, t + i * 0.032, 0.64 - i * 0.05, 0.14 - i * 0.015, out, f * 0.985, 920, 260));
+      darkTone('triangle', 415.3, t + 0.1, 0.58, 0.1, out, 392, 1100, 320);
     },
     slash: (t) => { noiseBurst(t, 0.17, 'highpass', 6500, 0.8, 0.45, null, 1400); [1250, 2310, 3720].forEach((f, i) => tone('sine', f, t + 0.02, 0.35 - i * 0.08, 0.05)); },
     hit: (t) => { tone('sine', 70, t, 0.3, 0.6, null, 34); noiseBurst(t, 0.12, 'lowpass', 500, 0.7, 0.4); },

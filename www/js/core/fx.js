@@ -91,29 +91,28 @@
     F.burst(x, y, { n: 22, color: pal.s || pal.p, spd: heavy ? 4.4 : 5.4, grav: heavy ? 0.52 : 0.42, size: heavy ? 3.1 : 2.5, life: 48, drag: 0.94, glow: false, sq: true });
     if (kind === 'oil') F.burst(x, y, { n: 16, color: ['#ffd27a', '#ff7a2b', '#ffffff'], spd: 7.4, grav: 0.24, size: 1.7, life: 25, glow: true, streak: true });
   };
-  // partículas específicas na BORDA da carta por tipo de Carga (sem símbolo central)
-  F.energize = (x, y, aff, rect) => {
+  // partículas sincronizadas em 2 ondas (Ato 1: Ignição na origem -> Ato 3: Convergência no extremo oposto)
+  F.energize = (x, y, aff, rect, dur) => {
     const r = rect || { left: x - 48, top: y - 64, right: x + 48, bottom: y + 64, width: 96, height: 128 };
-    switch (aff) {
-      case 'ign':
-        F.edgeBurst(r, { n: 30, color: ['#ff3d00', '#ff7b19', '#ffca4a', '#fff1b0'], out: 1.1, up: 2.4, grav: -0.1, size: 2.5, life: 36, drag: 0.96, streak: true });
-        break;
-      case 'sac':
-        F.edgeBurst(r, { n: 28, color: ['#ffffff', '#fff4c2', '#f2d68d', '#ffd26a'], out: 1.9, tang: 1.2, up: 0.8, grav: -0.04, size: 2.2, life: 40, drag: 0.95 });
-        break;
-      case 'occ':
-        F.edgeBurst(r, { n: 30, color: ['#9a4fd6', '#d8a6ff', '#5e1799', '#ff64c8'], out: 0.8, tang: 2.5, grav: -0.03, size: 2.3, life: 42, drag: 0.97, streak: true });
-        break;
-      case 'ene':
-        F.edgeBurst(r, { n: 32, color: ['#36b8ff', '#bff4ff', '#ffffff', '#72d4ff'], out: 3.6, jit: 2.2, grav: 0.05, size: 1.8, life: 22, drag: 0.91, streak: true });
-        break;
-      case 'pri':
-        F.edgeBurst(r, { n: 28, color: ['#46b84a', '#9ef06a', '#e8ffd0', '#2e8836'], out: 1.3, tang: 1.8, up: 1.2, grav: -0.05, size: 2.3, life: 40, drag: 0.96, sq: true });
-        break;
-      default: // neu
-        F.edgeBurst(r, { n: 28, color: ['#ffffff', '#e6edf6', '#b8c6d8', '#90a4be'], out: 2.4, tang: 2.0, grav: 0, size: 2.0, life: 30, drag: 0.93, streak: true });
-        break;
-    }
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const pts = {
+      ign: [[cx, r.bottom], [cx, r.top], ['#c42608', '#ff5a14', '#ffb84d', '#3a1008']],
+      ene: [[r.left + 6, r.top + 6], [r.right - 6, r.bottom - 6], ['#1d78d8', '#68d4ff', '#e4f8ff', '#163866']],
+      occ: [[cx, r.bottom], [cx, r.top], ['#5c1c94', '#9a4fd6', '#d8a6ff', '#1c082c']],
+      sac: [[cx, r.top], [cx, r.bottom], ['#b88928', '#e6c15c', '#fff0b8', '#42300e']],
+      pri: [[cx, r.bottom], [cx, r.top], ['#266e2c', '#4ea844', '#a8e878', '#142e16']],
+      neu: [[r.left, cy], [r.right, cy], ['#6c788a', '#b8c4d4', '#e8eff7', '#2c323d']]
+    }[aff] || [[r.left, cy], [r.right, cy], ['#6c788a', '#b8c4d4', '#e8eff7', '#2c323d']];
+    const [[ix, iy], [ex, ey], pal] = pts;
+    const isUp = aff === 'ign' || aff === 'pri' || aff === 'occ';
+    // Onda 1 (Começo): explosão concentrada no ponto de ignição
+    F.burst(ix, iy, { n: 16, color: pal, spd: 3.4, up: isUp ? 1.8 : 0.3, grav: isUp ? -0.07 : 0.04, size: 2.3, life: 28, drag: 0.94, streak: true });
+    // Onda 2 (Meio -> Fim): rastro nas bordas + estalo de selamento na convergência
+    const tSeal = Math.round((dur || 760) * 0.62);
+    setTimeout(() => {
+      F.edgeBurst(r, { n: 16, color: pal, out: 1.6, tang: 1.4, up: isUp ? 1.0 : 0, grav: isUp ? -0.04 : 0.03, size: 2.0, life: 24, drag: 0.93, streak: aff === 'ene' || aff === 'ign' });
+      F.burst(ex, ey, { n: 20, color: [pal[2], pal[1], pal[0]], spd: 4.2, grav: 0.02, size: 2.2, life: 26, drag: 0.91, streak: true });
+    }, tSeal);
   };
   F.sparks = (x, y, c) => F.burst(x, y, { n: 20, color: c || ['#ffd27a', '#fff'], spd: 5.5, grav: 0.18, size: 1.8, life: 26 });
   F.heal = (x, y) => F.burst(x, y, { n: 18, color: ['#9cff9c', '#e8ffd0', '#6fe3d6'], spd: 1.2, grav: -0.05, up: 1.2, size: 2.4, life: 50 });

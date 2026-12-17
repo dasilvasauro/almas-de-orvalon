@@ -4,6 +4,12 @@ Jogo de cartas colecionáveis offline, com a jogabilidade central do Pokémon TC
 
 
 
+## Novidades da 1.11.0
+- **Leitura de Armadilhas com auto-skip em 10s:** ao ativar uma Armadilha, a carta agora permanece em tela com tempo mínimo de leitura (`1,8s`) para evitar toques acidentais, permitindo tocar em seguida para continuar ou aguardar o auto-skip automático após 10 segundos com barra de contagem regressiva.
+- **Layout do tabuleiro corrigido:** Cartas de Efeito Contínuo e Armadilhas agora ficam alinhadas lado a lado em grade simétrica ao redor do Ativo, sem sobreposição visual mesmo em telas mobile estreitas.
+- **Revamp de áudio sombrio para Cargas e Armadilhas:** todos os sons de associação de Carga (`Ígnea`, `Sagrada`, `Oculta`, `Energética`, `Primal` e `Neutra`) e de revelação de Armadilha foram recriados com timbres graves, filtros passa-baixa, sinos de bronze, tambores rituais e acordes menores/diminutos, eliminando timbres agudos ou *playful*.
+- **Revamp das animações de Carga em 3 atos (Começo → Meio → Fim):** em vez de uma borda estática, cada Carga agora executa ignição no ponto de entrada, percurso dinâmico de dois fluxos elementais opostos percorrendo toda a moldura da carta e convergência/selamento no extremo oposto sincronizados com partículas em duas ondas.
+
 ## Novidades da 1.10.0
 - **Cartas de Armadilha (Selos Ocultos) — 15 novas cartas (`t1_01` a `t1_15`):** nova mecânica reativa inspirada nos clássicos de TCG! Prepare até 1 Armadilha virada para baixo no slot dedicado do tabuleiro (1 por turno); ela permanece oculta para o oponente e dispara automaticamente no turno inimigo com revelação animada e efeito sonoro exclusivo.
 - **7 gatilhos reativos completos:** Ataque (*Emboscada de Espinhos*, *Espelho da Ruptura*, *Névoa do Desvio*, *Muro de Ossos*, *Força do Espelho Sombrio*), Carga ligada (*Alçapão do Sepulcro*, *Sifão Oculto*), Ascensão (*Selo da Queda*, *Correntes da Estagnação*), Feitiço/Ação (*Anulação Arcana*, *Preço do Grimório*), Nocaute (*Pacto Póstumo*, *Chamado da Cripta*), Reserva (*Fosso das Sombras*) e Relíquia/Deus (*Heresia Oculta*).

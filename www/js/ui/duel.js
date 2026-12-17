@@ -701,7 +701,9 @@
       }, pl.trap
         ? el('div.trapback', el('span.trapsig', '✦'), el('small', isMine ? t('d.trapSet') : '?'))
         : t('d.trap'));
-      const conts = el('div.side.trapside', trapNode, ...pl.conts.map((x) => el('div.cont', { dataset: { u: x.uid } }, G.ui.card(g.inst[x.uid].id, { mini: true, noW: true }), el('b', String(Math.max(1, Math.ceil((x.exp - g.turn + 1) / 2)))))));
+      const contNodes = pl.conts.map((x) => el('div.cont', { dataset: { u: x.uid } }, G.ui.card(g.inst[x.uid].id, { mini: true, noW: true }), el('b', String(Math.max(1, Math.ceil((x.exp - g.turn + 1) / 2))))));
+      const contWrap = contNodes.length ? el('div.contwrap' + (contNodes.length > 1 ? '.multi' : ''), contNodes) : null;
+      const conts = el('div.side.trapside' + (contNodes.length ? '.hascont' : ''), contWrap, trapNode);
       const godCard = pl.god ? (() => { const c = G.ui.card(g.inst[pl.god].id, { mini: true, noW: true }); c.dataset.u = pl.god; return c; })() : t('d.dominion');
       const godAff = pl.god ? G.AFF[g.c(pl.god).aff] : null;
       const dom = el('div.dom.pdom' + (pl.god ? '.hasgod' : ''), { dataset: { god: p }, style: godAff ? { '--gc': godAff.color, '--gg': godAff.glow } : null }, godCard);
@@ -1021,49 +1023,99 @@
         { transform: 'translate3d(0,0,0)' }
       ], { duration: this.dur(320), easing: 'ease-out' });
     }
-    // Animação de energização NA BORDA da carta (sem símbolo central!):
-    // elétrica na borda para ene, fogo na borda para ign, auréola dourada para sac, sombras para occ, vinhas para pri, pulso metálico para neu
+    // Animação de energização NA BORDA da carta em 3 atos claros (Começo -> Meio -> Fim, ~760ms, sem símbolo central!):
+    // Ato 1 (0-180ms): ignição no ponto de entrada + recuo tátil da carta
+    // Ato 2 (120-540ms): dois fluxos elementais opostos percorrem dinamicamente toda a moldura
+    // Ato 3 (480-760ms): convergência no extremo oposto + selamento/absorção na borda
     energize(n, aff, pt) {
       if (!n) return;
       aff = aff || 'neu';
       const r = n.getBoundingClientRect();
       const x = r.left + r.width / 2, y = r.top + r.height / 2;
-      const rr = this.rootRect();
       const A = G.AFF[aff] || G.AFF.neu;
-      const d = this.dur(820);
-      const pad = 8;
-      // SVG ajustado exatamente à moldura da carta (viewBox 100x136)
+      const d = this.dur(760);
+      // Cada tipo tem ponto de ignição (ix,iy), ponto de convergência (ex,ey) e 2 trilhas abertas que viajam de verdade
       const BORDER_SVGS = {
-        // Raios elétricos zig-zag percorrendo as 4 bordas da carta
-        ene: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><path class="fb-arc a1" d="M8 9 L24 4 L38 11 L56 3 L74 10 L92 6 L96 28 L89 48 L97 70 L90 94 L95 116 L91 130 L72 126 L52 133 L32 125 L10 130 L4 106 L11 82 L4 58 L10 34 Z"/><path class="fb-arc a2" d="M12 6 L34 11 L50 4 L68 11 L88 5 L92 38 L97 64 L91 96 L94 126 L64 132 L40 125 L12 131 L7 94 L3 62 L9 30 Z"/></svg>',
-        // Chamas lambendo toda a borda da carta com labaredas dinâmicas nos 4 lados
-        ign: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><path class="fb-flame f1" d="M6 128 C2 110 9 98 4 82 C10 68 2 52 7 34 C4 20 10 10 20 5 C32 10 42 1 52 7 C64 0 76 9 86 5 C95 12 92 26 96 42 C90 58 98 76 93 94 C98 110 92 122 86 130 C70 134 56 127 42 133 C26 128 14 134 6 128 Z"/><path class="fb-flame f2" d="M10 124 C7 104 12 88 7 70 C13 54 6 36 12 18 C24 8 38 12 50 4 C64 12 78 6 90 16 C94 34 89 52 94 72 C88 90 95 108 88 126 C72 130 50 124 28 130 Z"/></svg>',
-        // Moldura luminosa dourada sagrada com varredura contínua e brilhos nos cantos
-        sac: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><rect class="fb-trace" x="6" y="6" width="88" height="124" rx="7" pathLength="100"/><rect class="fb-trace t2" x="9" y="9" width="82" height="118" rx="5" pathLength="100"/></svg>',
-        // Fumaça e tentáculos sombrios violeta serpenteando pela borda da carta
-        occ: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><path class="fb-wisp w1" d="M8 10 Q28 2 50 8 T92 10 Q98 42 92 68 T92 126 Q70 134 50 128 T8 126 Q2 96 8 68 T8 10 Z" pathLength="100"/><path class="fb-wisp w2" d="M10 14 Q34 6 56 12 T90 16 Q95 50 89 76 T90 122 Q64 130 44 124 T10 122 Q5 88 11 60 T10 14 Z" pathLength="100"/></svg>',
-        // Vinhas e fluxo esmeralda subindo e envolvendo a moldura da carta
-        pri: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><path class="fb-vine v1" d="M12 130 C4 108 13 92 6 70 C13 48 4 28 12 9 C32 3 68 3 88 9 C96 28 87 48 94 70 C87 92 96 108 88 130 C68 134 32 134 12 130 Z" pathLength="100"/><rect class="fb-trace t2" x="8" y="8" width="84" height="120" rx="6" pathLength="100"/></svg>',
-        // Feixe cinético prateado/metálico percorrendo toda a borda em alta velocidade
-        neu: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><rect class="fb-trace" x="6" y="6" width="88" height="124" rx="7" pathLength="100"/><rect class="fb-trace t2" x="9" y="9" width="82" height="118" rx="5" pathLength="100"/></svg>'
+        // Ígnea: nasce na base (50,132), sobe lambendo os dois flancos em labaredas e fecha no topo (50,5)
+        ign: '<svg viewBox="0 0 100 136" preserveAspectRatio="none">'
+          + '<rect class="fb-rim" x="5" y="5" width="90" height="126" rx="7"/>'
+          + '<circle class="fb-ignit" cx="50" cy="131" r="11"/>'
+          + '<path class="fb-stream s1" pathLength="100" d="M50 131 L18 131 Q4 126 7 110 L3 92 Q11 76 5 58 L9 38 Q3 18 14 7 L50 5"/>'
+          + '<path class="fb-stream s2" pathLength="100" d="M50 131 L82 131 Q96 126 93 110 L97 92 Q89 76 95 58 L91 38 Q97 18 86 7 L50 5"/>'
+          + '<path class="fb-core s1" pathLength="100" d="M50 131 L18 131 Q4 126 7 110 L3 92 Q11 76 5 58 L9 38 Q3 18 14 7 L50 5"/>'
+          + '<path class="fb-core s2" pathLength="100" d="M50 131 L82 131 Q96 126 93 110 L97 92 Q89 76 95 58 L91 38 Q97 18 86 7 L50 5"/>'
+          + '<circle class="fb-seal" cx="50" cy="5" r="13"/>'
+          + '</svg>',
+        // Energética: raios zig-zag disparam do canto superior esquerdo (8,8), correm em alta voltagem pelos 4 lados e fecham no canto oposto (92,128)
+        ene: '<svg viewBox="0 0 100 136" preserveAspectRatio="none">'
+          + '<rect class="fb-rim" x="5" y="5" width="90" height="126" rx="7"/>'
+          + '<circle class="fb-ignit" cx="9" cy="9" r="11"/>'
+          + '<path class="fb-stream s1" pathLength="100" d="M9 9 L28 3 L44 10 L66 3 L88 8 L96 28 L89 48 L97 72 L90 96 L95 118 L91 128"/>'
+          + '<path class="fb-stream s2" pathLength="100" d="M9 9 L3 30 L11 54 L4 78 L11 102 L6 124 L28 133 L52 126 L74 133 L91 128"/>'
+          + '<path class="fb-core s1" pathLength="100" d="M9 9 L28 3 L44 10 L66 3 L88 8 L96 28 L89 48 L97 72 L90 96 L95 118 L91 128"/>'
+          + '<path class="fb-core s2" pathLength="100" d="M9 9 L3 30 L11 54 L4 78 L11 102 L6 124 L28 133 L52 126 L74 133 L91 128"/>'
+          + '<circle class="fb-seal" cx="91" cy="128" r="14"/>'
+          + '</svg>',
+        // Oculta: tentáculos sombrios nascem na base (50,131), serpenteiam pelos flancos e se fecham em eclipse no topo (50,6)
+        occ: '<svg viewBox="0 0 100 136" preserveAspectRatio="none">'
+          + '<rect class="fb-rim" x="5" y="5" width="90" height="126" rx="7"/>'
+          + '<circle class="fb-ignit" cx="50" cy="131" r="11"/>'
+          + '<path class="fb-stream s1" pathLength="100" d="M50 131 Q20 135 8 122 Q1 100 10 78 Q1 54 10 32 Q4 10 24 6 L50 6"/>'
+          + '<path class="fb-stream s2" pathLength="100" d="M50 131 Q80 135 92 122 Q99 100 90 78 Q99 54 90 32 Q96 10 76 6 L50 6"/>'
+          + '<path class="fb-core s1" pathLength="100" d="M50 131 Q20 135 8 122 Q1 100 10 78 Q1 54 10 32 Q4 10 24 6 L50 6"/>'
+          + '<path class="fb-core s2" pathLength="100" d="M50 131 Q80 135 92 122 Q99 100 90 78 Q99 54 90 32 Q96 10 76 6 L50 6"/>'
+          + '<circle class="fb-seal" cx="50" cy="6" r="13"/>'
+          + '</svg>',
+        // Sagrada: desce do topo da catedral (50,5) em dois feixes de ouro envelhecido pelas laterais e sela na base (50,131)
+        sac: '<svg viewBox="0 0 100 136" preserveAspectRatio="none">'
+          + '<rect class="fb-rim" x="5" y="5" width="90" height="126" rx="7"/>'
+          + '<circle class="fb-ignit" cx="50" cy="5" r="11"/>'
+          + '<path class="fb-stream s1" pathLength="100" d="M50 5 L12 5 Q6 5 6 12 L6 124 Q6 131 12 131 L50 131"/>'
+          + '<path class="fb-stream s2" pathLength="100" d="M50 5 L88 5 Q94 5 94 12 L94 124 Q94 131 88 131 L50 131"/>'
+          + '<path class="fb-core s1" pathLength="100" d="M50 5 L12 5 Q6 5 6 12 L6 124 Q6 131 12 131 L50 131"/>'
+          + '<path class="fb-core s2" pathLength="100" d="M50 5 L88 5 Q94 5 94 12 L94 124 Q94 131 88 131 L50 131"/>'
+          + '<circle class="fb-seal" cx="50" cy="131" r="13"/>'
+          + '</svg>',
+        // Primal: raízes e espinhos irrompem da base (50,131), enroscam pelos lados e travam no topo (50,5)
+        pri: '<svg viewBox="0 0 100 136" preserveAspectRatio="none">'
+          + '<rect class="fb-rim" x="5" y="5" width="90" height="126" rx="7"/>'
+          + '<circle class="fb-ignit" cx="50" cy="131" r="11"/>'
+          + '<path class="fb-stream s1" pathLength="100" d="M50 131 L14 130 C3 114 13 96 5 76 C13 56 3 34 10 12 L50 5"/>'
+          + '<path class="fb-stream s2" pathLength="100" d="M50 131 L86 130 C97 114 87 96 95 76 C87 56 97 34 90 12 L50 5"/>'
+          + '<path class="fb-core s1" pathLength="100" d="M50 131 L14 130 C3 114 13 96 5 76 C13 56 3 34 10 12 L50 5"/>'
+          + '<path class="fb-core s2" pathLength="100" d="M50 131 L86 130 C97 114 87 96 95 76 C87 56 97 34 90 12 L50 5"/>'
+          + '<circle class="fb-seal" cx="50" cy="5" r="13"/>'
+          + '</svg>',
+        // Neutra: pulso de aço forjado parte do flanco esquerdo (6,68), corta as bordas superior/inferior e trava no flanco direito (94,68)
+        neu: '<svg viewBox="0 0 100 136" preserveAspectRatio="none">'
+          + '<rect class="fb-rim" x="5" y="5" width="90" height="126" rx="7"/>'
+          + '<circle class="fb-ignit" cx="6" cy="68" r="10"/>'
+          + '<path class="fb-stream s1" pathLength="100" d="M6 68 L6 12 Q6 6 12 6 L88 6 Q94 6 94 12 L94 68"/>'
+          + '<path class="fb-stream s2" pathLength="100" d="M6 68 L6 124 Q6 130 12 130 L88 130 Q94 130 94 124 L94 68"/>'
+          + '<path class="fb-core s1" pathLength="100" d="M6 68 L6 12 Q6 6 12 6 L88 6 Q94 6 94 12 L94 68"/>'
+          + '<path class="fb-core s2" pathLength="100" d="M6 68 L6 124 Q6 130 12 130 L88 130 Q94 130 94 124 L94 68"/>'
+          + '<circle class="fb-seal" cx="94" cy="68" r="12"/>'
+          + '</svg>'
       };
       const fx = el('div.fxborder.fb-' + aff, {
         style: {
           '--ec': A.color,
           '--eg': A.glow,
-          animationDuration: d + 'ms'
+          '--fd': d + 'ms'
         },
         html: BORDER_SVGS[aff] || BORDER_SVGS.neu
       });
       n.appendChild(fx);
-      setTimeout(() => fx.remove(), d + 90);
+      setTimeout(() => fx.remove(), d + 110);
+      // Carta responde aos 3 atos: recuo na ignição -> expansão no percurso -> selamento firme
       n.animate([
         { transform: 'scale(1)', boxShadow: '0 .2em .6em rgba(0,0,0,.6)' },
-        { transform: 'scale(1.07)', boxShadow: `0 0 0 2.5px ${A.glow}, 0 0 26px ${A.color}`, offset: 0.32 },
+        { transform: 'scale(.95)', boxShadow: `0 0 0 1.5px ${A.color}, 0 0 14px ${A.color}`, offset: 0.14 },
+        { transform: 'scale(1.06)', boxShadow: `0 0 0 2.5px ${A.glow}, 0 0 28px ${A.color}`, offset: 0.68 },
         { transform: 'scale(1)', boxShadow: '0 .2em .6em rgba(0,0,0,.6)' }
-      ], { duration: this.dur(520), easing: 'cubic-bezier(.2,.8,.3,1)' });
-      G.fx.energize(x, y, aff, r);
-      this.groundPulse(x, y, A.color, 210, 780);
+      ], { duration: d, easing: 'cubic-bezier(.22,.82,.32,1)' });
+      G.fx.energize(x, y, aff, r, d);
+      this.groundPulse(x, y, A.color, 210, d);
     }
     async banner(title, sub, ms) { const b = el('div.banner', { style: { animationDuration: this.dur(ms || 1100) + 'ms' } }, el('h2', title), sub ? el('small', sub) : null); this.root.appendChild(b); await this.wait(ms || 1100); b.remove(); }
     async showcase(u, ms) { const id = this.g.inst[u].id; const s = el('div.showcase', G.ui.card(id, { w: Math.min(innerWidth * 0.58, 240) })); this.root.appendChild(s); G.audio.play('card'); await this.wait(ms); s.remove(); }
@@ -1244,10 +1296,44 @@
           G.fx.burst(cx, cy, { n: 26, color: ['#ff4a8d', '#ffd27a', '#9b1d52', '#ffffff'], spd: 5.2, grav: 0.04, size: 2.3, life: 34, streak: true });
           this.shake(6);
           const id = d.id || (d.u && this.g.inst[d.u] && this.g.inst[d.u].id);
-          const s = el('div.showcase.trapshow', el('div.trapban', t('d.trapActivated')), id ? G.ui.card(id, { w: Math.min(innerWidth * 0.6, 244) }) : null);
+          const isSpec = !!this.cfg.spectate;
+          const minMs = isSpec ? 900 : 1800;
+          const maxMs = isSpec ? 2600 : 10000;
+          const cardEl = id ? G.ui.card(id, { w: Math.min(innerWidth * 0.66, 260) }) : null;
+          const cueEl = el('span.trapcue', t('d.trapRead', { s: Math.ceil(maxMs / 1000) }));
+          const barFill = el('i', { style: { animationDuration: maxMs + 'ms' } });
+          const footEl = el('div.trapfoot', cueEl, el('div.trapbar', barFill));
+          const s = el('div.showcase.trapshow', el('div.trapban', t('d.trapActivated')), cardEl, footEl);
           this.root.appendChild(s);
-          await this.wait(1150);
-          s.remove();
+          await new Promise((resolve) => {
+            let done = false;
+            let canSkip = false;
+            const startTs = Date.now();
+            const finish = () => {
+              if (done) return;
+              done = true;
+              clearTimeout(minTm);
+              clearTimeout(maxTm);
+              clearInterval(tick);
+              s.classList.add('out');
+              setTimeout(() => { s.remove(); resolve(); }, 180);
+            };
+            const updateCue = () => {
+              const left = Math.max(1, Math.ceil((maxMs - (Date.now() - startTs)) / 1000));
+              cueEl.textContent = t(canSkip ? 'd.trapSkip' : 'd.trapRead', { s: left });
+            };
+            const minTm = setTimeout(() => {
+              canSkip = true;
+              s.classList.add('ready');
+              updateCue();
+            }, minMs);
+            const tick = setInterval(updateCue, 250);
+            const maxTm = setTimeout(finish, maxMs);
+            s.addEventListener('pointerdown', (ev) => {
+              ev.stopPropagation();
+              if (canSkip) finish();
+            });
+          });
           return;
         }
         case 'reveal': {

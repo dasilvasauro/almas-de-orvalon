@@ -335,6 +335,8 @@
     'd.trapSet': ['Selo Oculto', 'Hidden Seal'],
     'd.trapSecret': ['Selo Oculto do oponente — só é revelado quando disparar!', 'Opponent’s Hidden Seal — stays secret until triggered!'],
     'd.trapActivated': ['Armadilha Ativada!', 'Trap Activated!'],
+    'd.trapRead': ['Leia o efeito… ({s}s)', 'Read the effect… ({s}s)'],
+    'd.trapSkip': ['Toque para continuar ({s}s)', 'Tap to continue ({s}s)'],
     'act.trap': ['Baixar Selo Oculto (virado)', 'Set Hidden Seal (face-down)'],
     'why.trapFull': ['Você já tem uma Armadilha armada no tabuleiro.', 'You already have a Trap set on the board.'],
     'why.trapUsed': ['Você já baixou uma Armadilha neste turno.', 'You already set a Trap this turn.'],
