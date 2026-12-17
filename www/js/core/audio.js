@@ -53,13 +53,92 @@
     draw: (t) => { noiseBurst(t, 0.2, 'bandpass', 700, 1.2, 0.18, null, 3200); },
     shuffle: (t) => { for (let i = 0; i < 9; i++) noiseBurst(t + i * 0.035 + Math.random() * 0.01, 0.03, 'highpass', 2200, 0.8, 0.14); },
     place: (t) => { tone('sine', 85, t, 0.16, 0.35, null, 45); S.card(t); },
-    charge: (t) => { tone('sine', 880, t, 0.5, 0.12); tone('sine', 1320, t + 0.05, 0.6, 0.08); noiseBurst(t, 0.25, 'bandpass', 1200, 2, 0.08, null, 4000); },
-    charge_ign: (t) => { noiseBurst(t, 0.34, 'bandpass', 420, 1.4, 0.24, null, 2400); tone('triangle', 220, t, 0.36, 0.14, null, 520); tone('sine', 440, t + 0.06, 0.32, 0.1, null, 880); },
-    charge_sac: (t) => { [587, 880, 1175, 1760].forEach((f, i) => tone('sine', f, t + i * 0.045, 0.52, 0.09 - i * 0.012)); },
-    charge_occ: (t) => { tone('sawtooth', 196, t, 0.45, 0.07, null, 146); tone('sine', 202, t, 0.48, 0.09, null, 294); noiseBurst(t, 0.38, 'bandpass', 950, 3.8, 0.11, null, 420); },
-    charge_ene: (t) => { for (let i = 0; i < 4; i++) noiseBurst(t + i * 0.045, 0.035, 'highpass', 3200 + i * 600, 2.2, 0.2); tone('sawtooth', 420, t, 0.22, 0.08, null, 1560); },
-    charge_pri: (t) => { [392, 587, 784].forEach((f, i) => tone('triangle', f, t + i * 0.05, 0.42, 0.1)); noiseBurst(t, 0.24, 'bandpass', 1400, 2.4, 0.07, null, 2800); },
-    charge_neu: (t) => { [660, 990, 1320].forEach((f, i) => tone('sine', f, t + i * 0.04, 0.44, 0.095)); },
+    charge: (t) => { tone('sine', 120, t, 0.22, 0.42, null, 46); tone('sine', 660, t, 0.42, 0.14, null, 990); noiseBurst(t, 0.22, 'bandpass', 1400, 1.8, 0.14, null, 3800); },
+    // Sons impactantes de energização na borda da carta por tipo de Carga
+    charge_ign: (t) => {
+      // Sub-impacto de ignição + labareda forte + acorde quente em quinta
+      tone('sine', 135, t, 0.28, 0.52, null, 42);
+      noiseBurst(t, 0.42, 'bandpass', 260, 0.9, 0.42, null, 2800);
+      noiseBurst(t + 0.03, 0.26, 'highpass', 1800, 1.2, 0.2, null, 4200);
+      [220, 330, 440].forEach((f, i) => tone('sawtooth', f, t + 0.02 + i * 0.02, 0.38, 0.09 - i * 0.015, null, f * 1.12));
+    },
+    charge_sac: (t) => {
+      // Impacto grave de sino + acorde dourado cintilante com reverb
+      tone('sine', 146, t, 0.3, 0.44, null, 55);
+      const out = g(0.9); send(out, 0.65);
+      [587.3, 880, 1174.7, 1760].forEach((f, i) => tone('triangle', f, t + i * 0.035, 0.62 - i * 0.06, 0.14 - i * 0.018, out));
+      noiseBurst(t + 0.04, 0.28, 'highpass', 4200, 1.8, 0.12, out, 7200);
+    },
+    charge_occ: (t) => {
+      // Sub-drop abissal + acorde sombrio dissonante + sopro espectral
+      tone('sine', 110, t, 0.36, 0.52, null, 34);
+      const out = g(0.9); send(out, 0.6);
+      [146.8, 174.6, 220, 311.1].forEach((f, i) => tone('sawtooth', f, t + i * 0.025, 0.48, 0.075, out, f * 0.94));
+      noiseBurst(t, 0.4, 'bandpass', 1100, 3.0, 0.22, out, 280);
+    },
+    charge_ene: (t) => {
+      // Soco eletromagnético + estalos de alta voltagem + arco elétrico crescente
+      tone('sine', 150, t, 0.22, 0.52, null, 44);
+      for (let i = 0; i < 5; i++) {
+        noiseBurst(t + i * 0.038, 0.04, 'bandpass', 2800 + i * 750, 2.4, 0.36, null, 6200);
+        tone('square', 320 + i * 240, t + i * 0.036, 0.045, 0.09, null, 900 + i * 320);
+      }
+      tone('sawtooth', 260, t + 0.02, 0.28, 0.14, null, 1480);
+    },
+    charge_pri: (t) => {
+      // Tambor primal pesado + rajada orgânica de vento/vinhas + harmônico terroso
+      tone('sine', 118, t, 0.32, 0.56, null, 40);
+      noiseBurst(t, 0.14, 'lowpass', 720, 0.9, 0.34);
+      noiseBurst(t + 0.02, 0.34, 'bandpass', 900, 1.6, 0.22, null, 2900);
+      [293.7, 440, 587.3].forEach((f, i) => tone('triangle', f, t + 0.02 + i * 0.035, 0.46, 0.13 - i * 0.02));
+    },
+    charge_neu: (t) => {
+      // Trava cinética metálica + pulso cristalino limpo e firme
+      tone('sine', 140, t, 0.24, 0.48, null, 48);
+      noiseBurst(t, 0.09, 'highpass', 3200, 1.2, 0.24, null, 1800);
+      const out = g(0.9); send(out, 0.45);
+      [523.3, 784, 1046.5, 1568].forEach((f, i) => tone('sine', f, t + i * 0.028, 0.46, 0.12 - i * 0.015, out));
+    },
+    // Novos sons para animações de ataque diversificadas
+    gun_dual: (t) => {
+      [0, 0.13].forEach((dt) => {
+        tone('sine', 180, t + dt, 0.14, 0.55, null, 38);
+        noiseBurst(t + dt, 0.11, 'bandpass', 1900, 0.7, 0.52, null, 650);
+        noiseBurst(t + dt, 0.04, 'highpass', 4200, 0.9, 0.35);
+      });
+    },
+    thunder: (t) => {
+      tone('sine', 95, t, 0.55, 0.58, null, 28);
+      noiseBurst(t, 0.08, 'highpass', 3400, 1.1, 0.48, null, 1200);
+      noiseBurst(t + 0.04, 0.62, 'lowpass', 620, 0.7, 0.44, null, 95);
+    },
+    storm: (t) => {
+      const out = g(0.9); send(out, 0.65);
+      noiseBurst(t, 0.55, 'bandpass', 680, 2.2, 0.32, out, 2100);
+      tone('sawtooth', 165, t, 0.45, 0.11, out, 92);
+      [0.08, 0.18, 0.28, 0.38].forEach((dt) => tone('sine', 110, t + dt, 0.12, 0.34, null, 44));
+    },
+    beam: (t) => {
+      tone('sawtooth', 240, t, 0.36, 0.16, null, 1320);
+      tone('sine', 480, t, 0.4, 0.18, null, 1760);
+      noiseBurst(t + 0.06, 0.32, 'bandpass', 2200, 1.8, 0.28, null, 5200);
+    },
+    quake: (t) => {
+      tone('sine', 78, t, 0.52, 0.62, null, 26);
+      noiseBurst(t, 0.45, 'lowpass', 380, 0.8, 0.48, null, 85);
+      noiseBurst(t + 0.05, 0.2, 'bandpass', 950, 1.1, 0.26, null, 340);
+    },
+    sonic: (t) => {
+      const out = g(0.9); send(out, 0.55);
+      tone('sine', 140, t, 0.4, 0.5, null, 42);
+      tone('sawtooth', 310, t, 0.35, 0.14, out, 155);
+      tone('triangle', 620, t, 0.32, 0.12, out, 280);
+    },
+    claw_demon: (t) => {
+      noiseBurst(t, 0.22, 'highpass', 3800, 0.8, 0.48, null, 900);
+      tone('sawtooth', 190, t, 0.24, 0.18, null, 68);
+      tone('sine', 105, t + 0.03, 0.26, 0.48, null, 36);
+    },
     slash: (t) => { noiseBurst(t, 0.17, 'highpass', 6500, 0.8, 0.45, null, 1400); [1250, 2310, 3720].forEach((f, i) => tone('sine', f, t + 0.02, 0.35 - i * 0.08, 0.05)); },
     hit: (t) => { tone('sine', 70, t, 0.3, 0.6, null, 34); noiseBurst(t, 0.12, 'lowpass', 500, 0.7, 0.4); },
     blood: (t) => { for (let i = 0; i < 3; i++) noiseBurst(t + i * 0.04, 0.06, 'bandpass', 480 + i * 160, 1.6, 0.2); tone('sine', 160, t, 0.16, 0.16, null, 55); },

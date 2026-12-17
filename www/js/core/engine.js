@@ -923,6 +923,9 @@
           case 'vsCond': if (def && this.anyCond(def)) d += f.v; break;
           case 'vsDamaged': if (def && (this.inst[def].dmg || 0) > 0) d += f.v; break;
           case 'tag': d += f.v * this.inPlay(p).filter((x) => x !== att && this.c(x).tags.includes(f.tag)).length; break;
+          case 'twinShot': if (!this.P[op].bench.length) d += f.v; break;
+          case 'roulette': d += (ctx.rouletteHeads != null ? ctx.rouletteHeads : 1.5) * f.v; break;
+          case 'vengeance': if ((this.inst[att].dmg || 0) > 0) d += f.v; break;
         }
       }
       return d;
@@ -958,10 +961,10 @@
         if (R('pack') && nb > this.P[1 - p].bench.length) d += 10; }
       let weak = false, res = false;
       if (G.WEAK[dc.aff] === ac.aff) { d += 30; weak = true; }
-      const ignore = ar && ar.ignoreReduce;
+      const ignore = (ar && ar.ignoreReduce) || (ac.ab && ac.ab.k === 'cyberSight');
       if (dc.res && dc.res === ac.aff && !ignore) { d -= 20; res = true; }
       if (!ignore) {
-        if (dc.ab && dc.ab.k === 'dr') d -= dc.ab.v;
+        if (dc.ab && (dc.ab.k === 'dr' || dc.ab.k === 'catGuard')) d -= (dc.ab.dr != null ? dc.ab.dr : dc.ab.v);
         if (dr && dr.dr) d -= dr.dr;
         this.contsOf(op, 'dmgDown').forEach((f) => { d -= f.v; });
         this.contsOf(op, 'activeDmgDown').forEach((f) => { d -= f.v; });
@@ -1013,6 +1016,7 @@
         if (f.t === 'coinFail') { const ok = await this.flip('atk'); if (!ok) { this.addLog('atkFail', {}); await this.emit('miss', { u: att }); return; } }
         if (f.t === 'coinPlus') ctx.coinPlus = await this.flip('atk');
         if (f.t === 'coins') { let h = 0; for (let k = 0; k < f.n; k++) if (await this.flip('atk')) h++; ctx.heads = h; }
+        if (f.t === 'roulette') { let h = 0; for (let k = 0; k < 3; k++) if (await this.flip('atk')) h++; ctx.rouletteHeads = h; }
       }
       // alvo
       let target = op.active;
@@ -1021,6 +1025,7 @@
         [target] = await this.ask(p, { purpose: 'snipe', options: opts, from: 'board', src: att, v: atk.dmg });
       }
       const defActive = op.active;
+      const cyber = this.c(att).ab && this.c(att).ab.k === 'cyberSight';
       let dealt = 0;
       if (target) {
         const base = this.baseDamage(att, target, atk, ctx);
@@ -1031,7 +1036,7 @@
           dealt = r.dmg;
           if (ctx.useForce) this.inst[att].effs = this.inst[att].effs.filter((e) => e.k !== 'force');
           if (ctx.useAegis) this.inst[target].effs = this.inst[target].effs.filter((e) => e.k !== 'aegis');
-          await this.emit('hit', { from: att, to: target, v: dealt, weak: r.weak, res: r.res, aff: this.c(att).aff, base });
+          await this.emit('hit', { from: att, to: target, v: dealt, weak: r.weak, res: r.res, aff: this.c(att).aff, base, atkIdx: i });
           { const S = this.rs(p); S.struck = 1; if (S.veng === 1) S.veng = 2; if (this.rk(p, 'charged') && (this.inst[att].att || []).length >= 4) S.charged = 1; if (dealt > 0) this.rs(this.inst[target].owner).shielded = 1; }
           if (dealt > 0) this.placeDamage(target, dealt);
           this.addLog('dmg', { id: this.inst[target].id, v: dealt, weak: r.weak, res: r.res });
@@ -1040,16 +1045,16 @@
           if (dealt > 0) {
             // Doms/Relíquias reativos do defensor
             const dcab = this.c(target).ab; const dr = this.relic(target);
-            let thorns = (dcab && dcab.k === 'thorns' ? dcab.v : 0) + (dr && dr.thorns ? dr.thorns : 0);
+            let thorns = (dcab && (dcab.k === 'thorns' || dcab.k === 'catGuard') ? (dcab.thorns != null ? dcab.thorns : dcab.v) : 0) + (dr && dr.thorns ? dr.thorns : 0);
             if (thorns) { this.placeDamage(att, thorns); await this.emit('damage', { u: att, v: thorns, placed: true }); }
             if (dr && dr.madnessOnHit && this.applyCond(att, 'madness', 1 - p)) await this.emit('cond', { u: att, k: 'madness' });
             if (dr && dr.drawOnHit && this.hpLeft(target) > 0) await this.draw(1 - p, dr.drawOnHit);
             if (this.godIs(p, 'morvath') && this.c(att).aff === 'occ') { const h = this.heal(att, 20); if (h) { await this.emit('godPassive', { p, god: 'morvath', u: pl.god, target: att }); await this.emit('heal', { u: att, v: h }); } }
           }
         } else {
-          // dano de ataque à Reserva: sem Fraqueza/Resistência/bônus
-          dealt = this.benchProtected(1 - p) ? 0 : base;
-          await this.emit('hit', { from: att, to: target, v: dealt, aff: this.c(att).aff, bench: true });
+          // dano de ataque à Reserva: sem Fraqueza/Resistência/bônus (Mira Cibernética ignora proteção de Reserva)
+          dealt = (!cyber && this.benchProtected(1 - p)) ? 0 : base;
+          await this.emit('hit', { from: att, to: target, v: dealt, aff: this.c(att).aff, bench: true, atkIdx: i });
           if (dealt > 0) this.placeDamage(target, dealt);
           pl.st.dmg += dealt; pl.st.maxHit = Math.max(pl.st.maxHit, dealt);
           this.addLog('dmg', { id: this.inst[target].id, v: dealt });
@@ -1070,11 +1075,27 @@
           case 'healTeam': for (const x of this.inPlay(p)) { const h = this.heal(x, f.v); if (h) await this.emit('heal', { u: x, v: h }); } break;
           case 'benchHit': {
             if (!op.bench.length) break;
-            const prot = this.benchProtected(1 - p);
+            const prot = !cyber && this.benchProtected(1 - p);
             let targets = op.bench.slice();
             if (!f.all) targets = await this.ask(p, { purpose: 'benchHit', v: f.v, options: op.bench.slice(), from: 'board', src: att });
-            for (const t of targets) { const v = prot ? 0 : f.v; if (v) this.placeDamage(t, v); pl.st.dmg += v; await this.emit('hit', { from: att, to: t, v, aff: this.c(att).aff, bench: true, splash: true }); }
+            for (const t of targets) { const v = prot ? 0 : f.v; if (v) this.placeDamage(t, v); pl.st.dmg += v; await this.emit('hit', { from: att, to: t, v, aff: this.c(att).aff, bench: true, splash: true, atkIdx: i }); }
             await this.sync(); break;
+          }
+          case 'twinShot': {
+            if (!op.bench.length) break;
+            const prot = !cyber && this.benchProtected(1 - p);
+            const [t] = await this.ask(p, { purpose: 'benchHit', v: f.v, options: op.bench.slice(), from: 'board', src: att });
+            if (t) { const v = prot ? 0 : f.v; if (v) this.placeDamage(t, v); pl.st.dmg += v; await this.emit('hit', { from: att, to: t, v, aff: this.c(att).aff, bench: true, splash: true, atkIdx: i }); await this.sync(); }
+            break;
+          }
+          case 'roulette': {
+            if (ctx.rouletteHeads === 3 && oa && this.hpLeft(oa) > 0) {
+              if ((this.inst[oa].att || []).length) await this.stripOne(p, oa);
+              if (this.applyCond(oa, 'stun', p)) await this.emit('cond', { u: oa, k: 'stun' });
+            } else if (ctx.rouletteHeads === 0) {
+              await this.draw(p, 2);
+            }
+            break;
           }
           case 'discardSelf': {
             const ds = this.chooseChargesToDiscard(att, f.n, f.aff);

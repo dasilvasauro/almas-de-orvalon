@@ -109,6 +109,19 @@ public class AppUpdaterPlugin extends Plugin {
                     out.flush();
                 }
 
+                // Valida integridade básica do APK baixado (tamanho + assinatura ZIP "PK\\x03\\x04")
+                if (apkFile.length() < 100000L) {
+                    apkFile.delete();
+                    throw new Exception("Downloaded APK is too small (" + apkFile.length() + " bytes)");
+                }
+                try (java.io.FileInputStream fis = new java.io.FileInputStream(apkFile)) {
+                    byte[] magic = new byte[4];
+                    if (fis.read(magic) != 4 || magic[0] != 0x50 || magic[1] != 0x4B || magic[2] != 0x03 || magic[3] != 0x04) {
+                        apkFile.delete();
+                        throw new Exception("Downloaded file is not a valid APK");
+                    }
+                }
+
                 Uri apkUri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apkFile);
                 Intent installIntent = new Intent(Intent.ACTION_VIEW);
                 installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
@@ -149,8 +162,33 @@ public class MainActivity extends BridgeActivity {
 `);
 }
 if (fs.existsSync(mf)) { let s2 = fs.readFileSync(mf, 'utf8'); if (!s2.includes('android:hardwareAccelerated')) s2 = s2.replace('<application', '<application android:hardwareAccelerated="true"'); fs.writeFileSync(mf, s2); }
-// versão do APK segue o package.json (1.4.0 -> versionCode 10400)
+// versão do APK segue o package.json (1.4.0 -> versionCode 10400) + chave debug fixa explícita no Gradle
 const gr = 'android/app/build.gradle';
-if (fs.existsSync(gr)) { const v = require('../package.json').version; const [a, b, c] = v.split('.').map(Number); let g = fs.readFileSync(gr, 'utf8'); g = g.replace(/versionCode\s+\d+/, 'versionCode ' + (a * 10000 + b * 100 + c)).replace(/versionName\s+"[^"]*"/, 'versionName "' + v + '"'); fs.writeFileSync(gr, g); }
+const ksSrc = 'resources/android/debug.keystore';
+const ksDst = 'android/app/debug.keystore';
+if (fs.existsSync(ksSrc) && fs.existsSync('android/app')) {
+  fs.copyFileSync(ksSrc, ksDst);
+}
+if (fs.existsSync(gr)) {
+  const v = require('../package.json').version;
+  const [a, b, c] = v.split('.').map(Number);
+  let g = fs.readFileSync(gr, 'utf8');
+  g = g.replace(/versionCode\s+\d+/, 'versionCode ' + (a * 10000 + b * 100 + c)).replace(/versionName\s+"[^"]*"/, 'versionName "' + v + '"');
+  // Garante que o AGP 8+ SEMPRE assine assembleDebug com a chave fixa do repositório (evita erro de compatibilidade ao atualizar in-app)
+  if (fs.existsSync(ksDst) && !g.includes("storeFile file('debug.keystore')")) {
+    const signBlock = `    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }`;
+    g = g.replace(/buildTypes\s*\{/, signBlock);
+  }
+  fs.writeFileSync(gr, g);
+}
+// Garante que FileProvider exponha cache-path para o instalador in-app
+const fpXml = 'android/app/src/main/res/xml/file_paths.xml';
+if (fs.existsSync(fpXml)) {
+  let fx = fs.readFileSync(fpXml, 'utf8');
+  if (!fx.includes('cache-path')) {
+    fx = fx.replace('</paths>', '    <cache-path name="updates" path="." />\n</paths>');
+    fs.writeFileSync(fpXml, fx);
+  }
+}
 run('npx cap sync android');
 console.log('\nPronto. Abra no Android Studio com: npm run android:open  — ou gere o APK com: npm run android:apk');

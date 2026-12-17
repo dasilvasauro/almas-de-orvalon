@@ -28,7 +28,7 @@
     if (name !== 'duel') { G.fx.ambient(null); G.audio.music('menu'); if (G.audio.warm) G.audio.warm(['menu'].concat(G.Prog.arenasUnlocked().map((a) => 'arena_' + a.id), ['victory', 'defeat'])); if (!G.$('.bgglow')) document.body.prepend(el('div.bgglow')); }
     const fn = S[name]; const node = fn(arg);
     if (node) { node.classList.add('fadein'); s.appendChild(node); }
-    if (NAV.some((n) => n[0] === name) || ['achievements', 'ranking', 'settings', 'tutorial', 'deckEdit', 'calendar', 'chronicle', 'runes', 'cup', 'multiplayer'].includes(name)) {
+    if (NAV.some((n) => n[0] === name) || ['achievements', 'ranking', 'settings', 'tutorial', 'deckEdit', 'calendar', 'chronicle', 'runes', 'cup', 'multiplayer', 'news'].includes(name)) {
       s.classList.add('has-nav');
       const nav = el('nav.nav', NAV.map(([k, ic, lb]) => el('button' + ((name === k || (name === 'deckEdit' && k === 'decks') || (name === 'multiplayer' && k === 'hub')) ? '.on' : ''), { onclick: () => App.go(k) }, el('span', { html: G.ICON[ic] }), t(lb))));
       s.appendChild(nav);
@@ -112,14 +112,17 @@
       el('div.hub-acts',
         G.fullscreen && G.fullscreen.supported() ? el('button.btn.icon.ghost', { dataset: { fsbtn: '1' }, html: G.fullscreen.is() ? I().fsExit : I().fs, 'aria-label': t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), title: t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), onclick: () => G.fullscreen.toggle() }) : null,
         el('button.btn.icon.ghost', { html: I().gear, 'aria-label': t('settings'), title: t('settings'), onclick: () => App.go('settings') })));
-    const mode = (k, art, desc, fn) => el('button.mode', { onclick: fn }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl(art)})` } }), el('div.in', el('h3', t('mode.' + k)), el('small', t(desc))));
+    const latestNews = G.NEWS && G.NEWS[0];
+    const hasUnreadNews = !!(latestNews && d.lastSeenNews !== latestNews.id);
+    const mode = (k, art, desc, fn, badge) => el('button.mode', { onclick: fn }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl(art)})` } }), badge ? el('span.nbadge', badge) : null, el('div.in', el('h3', t('mode.' + k)), el('small', t(desc))));
     const cta = el('button.cta', { onclick: () => App.setup('ranked') }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl('h2_15')})` } }), el('div.shade'),
       el('div.in', el('h2', t('mode.ranked')), el('div.row', el('span.rankb', { style: { color: r.t.color } }, r.label), el('small.muted', d.mmr + ' ' + t('mmr'))), el('p', t('mode.rankedDesc'))));
     const sc = el('div.scroll',
       el('div.hub-title', App.logo()),
-      el('div.daily', el('span.online', el('i'), t('online', { n: G.fmtN(G.Prog.onlineCount()) })), G.Updater && G.Updater.last && G.Updater.last.available ? el('button.chip.on', { onclick: () => App.openUpdateModal(G.Updater.last) }, '✦ ' + t('upd.hubChip', { v: G.Updater.last.version })) : null, G.Prog.calCanClaim() ? el('button.chip.on', { onclick: () => App.go('calendar') }, '☾ ' + t('cal.waiting')) : null, G.Prog.totalPacks() ? el('button.chip', { onclick: () => App.go('shop') }, t('hub.boostersReady', { n: G.Prog.totalPacks() })) : null),
+      el('div.daily', el('span.online', el('i'), t('online', { n: G.fmtN(G.Prog.onlineCount()) })), hasUnreadNews ? el('button.chip.on', { onclick: () => App.go('news') }, '✦ ' + t('news.hubChip', { t: latestNews.version })) : null, G.Updater && G.Updater.last && G.Updater.last.available ? el('button.chip.on', { onclick: () => App.openUpdateModal(G.Updater.last) }, '✦ ' + t('upd.hubChip', { v: G.Updater.last.version })) : null, G.Prog.calCanClaim() ? el('button.chip.on', { onclick: () => App.go('calendar') }, '☾ ' + t('cal.waiting')) : null, G.Prog.totalPacks() ? el('button.chip', { onclick: () => App.go('shop') }, t('hub.boostersReady', { n: G.Prog.totalPacks() })) : null),
       cta,
       el('div.modes',
+        mode('news', (latestNews && latestNews.bannerArt) || 'h5_01', 'mode.newsDesc', () => App.go('news'), hasUnreadNews ? t('news.newBadge') : null),
         mode('mp', 'h2_09', 'mode.mpDesc', () => App.go('multiplayer')),
         mode('quick', 'h2_12', 'mode.quickDesc', () => App.setup('quick')),
         mode('adv', 'h3_21', 'mode.advDesc', () => App.setup('adv')),
@@ -133,6 +136,47 @@
         mode('chron', 'r1_02', 'mode.chronDesc', () => App.go('chronicle')),
         mode('ach', 'e1_25', 'mode.achDesc', () => App.go('achievements'))));
     return el('div.scr', bar, sc);
+  };
+
+  // ---------- novidades (notas de atualização + destaques de cartas) ----------
+  S.news = function () {
+    const list = G.NEWS || [];
+    if (list.length && P().lastSeenNews !== list[0].id) {
+      P().lastSeenNews = list[0].id;
+      G.Prog.save();
+    }
+    const entries = list.map((item) => {
+      const spots = (item.spotlights || []).map((sp) => {
+        const cardNode = G.ui.card(sp.cardId, { w: 146 });
+        cardNode.addEventListener('click', () => G.ui.zoom(sp.cardId));
+        return el('div.news-spot',
+          el('div.ns-art', cardNode, el('small.muted', { style: { fontSize: '.72rem', textAlign: 'center', maxWidth: '150px' } }, t('news.tapCard'))),
+          el('div.ns-body',
+            el('h3', G.L(sp.title), sp.badge ? el('span.news-tag', G.L(sp.badge)) : null),
+            el('p', G.L(sp.desc)),
+            sp.points && sp.points.length ? el('ul', sp.points.map((pt) => el('li', G.L(pt)))) : null,
+            sp.buttons && sp.buttons.length ? el('div.ns-btns', sp.buttons.map((b, idx) =>
+              el('button.btn.small' + (idx === 0 ? '.primary' : ''), { onclick: () => G.ui.zoom(b.id) }, G.L(b.label))
+            )) : null));
+      });
+      return el('article.news-entry',
+        el('div.news-head',
+          el('span.news-ver', item.version),
+          item.date ? el('span.news-date', G.L(item.date)) : null,
+          item.tag ? el('span.news-tag', G.L(item.tag)) : null),
+        el('h2', G.L(item.title)),
+        item.bannerArt ? el('div.news-hero', { style: { backgroundImage: `url(${G.artUrl(item.bannerArt)})` } }) : null,
+        el('p.news-sum', G.L(item.summary)),
+        spots.length ? el('div.news-spots', spots) : null,
+        item.whereToFind ? el('div.tip.good', el('div.col', { style: { gap: '.45rem' } },
+          el('span', G.L(item.whereToFind)),
+          item.shopPack ? el('div.row', el('button.btn.small.gilded', { onclick: () => App.go('shop', 'theme') }, t('news.goShop'))) : null
+        )) : null,
+        item.highlights && item.highlights.length ? el('div',
+          el('h3', { style: { color: 'var(--gold2)', fontSize: '1.15rem', marginBottom: '.25rem' } }, t('news.highlights')),
+          el('ul.news-hl', item.highlights.map((h) => el('li', { html: G.L(h) })))) : null);
+    });
+    return el('div.scr', top(t('news.title')), el('div.scroll', el('div.news-wrap', entries)));
   };
 
   // ---------- preparação de partida ----------
@@ -702,7 +746,7 @@
     wrap.appendChild(btn); return wrap;
   };
   const KOPTS = () => ['all', 'creature', 'effect', 'relic', 'action', 'god', 'marker', 'charge'].map((k) => [k, k === 'all' ? t('all') : G.L(G.KIND[k])]);
-  const AOPTS = (neu) => [['all', t('allAff')]].concat(G.AFF_LIST.map((a) => [a, G.L(G.AFF[a]), G.orb(a)]), neu ? [['neu', t('neutral')]] : []);
+  const AOPTS = (neu) => [['all', t('allAff')]].concat(G.AFF_LIST.map((a) => [a, G.L(G.AFF[a]), G.orb(a)]), [['neu', t('neutral'), G.orb('neu')]]);
   const ROPTS = () => [['all', t('all')]].concat('CUREL'.split('').map((r) => [r, G.L(G.RARITY[r]), el('i.rar.' + r)]));
   App.filterBar = (f, st, redraw, o) => el('div.fbar2',
     App.dd(t('f.kind'), KOPTS(), f.kind, (v) => { f.kind = v; redraw(); }),

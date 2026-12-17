@@ -37,10 +37,21 @@ jobs:
         continue-on-error: true
         run: npx capacitor-assets generate --android --iconBackgroundColor '#100a15' --splashBackgroundColor '#100a15' && npx cap sync android
       - name: Chave de teste fixa (permite atualizar o APK sem desinstalar)
-        run: mkdir -p ~/.android && cp resources/android/debug.keystore ~/.android/debug.keystore
+        run: mkdir -p ~/.android && cp resources/android/debug.keystore ~/.android/debug.keystore && cp resources/android/debug.keystore android/app/debug.keystore
       - name: APK de teste (debug)
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk almas-de-orvalon-debug.apk
+      - name: Verificar assinatura fixa do APK
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          EXPECTED=$(keytool -list -v -keystore resources/android/debug.keystore -storepass android -alias androiddebugkey | grep -m1 "SHA256:" | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          ACTUAL=$("$BT/apksigner" verify --print-certs almas-de-orvalon-debug.apk | grep -m1 "SHA-256 digest:" | awk '{print $NF}' | tr 'A-F' 'a-f')
+          echo "Expected SHA-256: $EXPECTED"
+          echo "Actual   SHA-256: $ACTUAL"
+          if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "ERRO: APK não foi assinado com a chave fixa resources/android/debug.keystore!"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: almas-de-orvalon-apk

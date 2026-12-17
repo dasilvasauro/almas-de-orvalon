@@ -4,6 +4,13 @@ Jogo de cartas colecionáveis offline, com a jogabilidade central do Pokémon TC
 
 
 
+## Novidades da 1.9.0
+- **Novos personagens da classe Neutra (Sem-Bandeira):** **Kyle** (*O Pistoleiro do Olho Rubro*, Rara, sem evolução, com variante *Espectral* e ataques inovadores *Tiro Duplo* e *Roleta do Pistoleiro* + Dom *Mira Cibernética*) e **Cora** (*A Garota e seu Gato Endemoniado*, Desperta mais frágil + evolução **Cora, Dama do Gato Abissal** com *Pacto Felino* e *Garras do Protetor*, além das variantes *Lua Sangrenta* e *Eclipse*), acompanhados do novo booster **Selos dos Sem-Bandeira** no Santuário.
+- **Seção de Novidades no aplicativo:** nova tela dedicada no Hub com selo de atualização não lida, notas da versão, destaques detalhados de cada personagem e inspeção direta das cartas, evoluções e variantes.
+- **Novas animações de ataque diversificadas:** *Tempestade de Crânios* agora cai em tempestade do céu sobre o ativo inimigo, junto a raios celestes, chuva de flechas/lâminas, meteoros, feixes laser, tiros duplos de revólver, garras demoníacas, ondas sônicas, vórtices e sopros elementais.
+- **Energização nas bordas + áudio impactante:** removidos os símbolos centrais ao associar Cargas; cada tipo de Carga agora percorre e energiza a borda da carta (raios na Energética, fogo na Ígnea, brilho dourado na Sagrada, sombras na Oculta, fluxo na Primal e feixe cinético na Neutra) com sons muito mais encorpados.
+- **Visual e correções:** splatter de sangue/óleo/fluidos muito mais particuloso (gotículas e filetes nítidos em vez de poça lisa), barras de vida mais glossy, correção de z-index para cartas jogadas/arrastadas sempre ficarem por cima do Ativo, e assinatura debug fixa configurada explicitamente no Gradle + verificada no CI para corrigir o erro de compatibilidade ao atualizar pelo próprio app Android.
+
 ## Novidades da 1.8.0
 - **Todas as 95 variantes com artes inéditas:** concluída a reformulação completa das **95 cartas variantes** (*Lua Sangrenta*, *Eclipse*, *Ancestral* e *Espectral*), geradas com Nano Banana preservando fielmente o visual de cada criatura enquanto trocam completamente pose, ângulo de câmera, cenário e paleta de cores (substituindo todas as antigas artes espelhadas/recoloridas), com `palette.js` recalculado para cada arte.
 

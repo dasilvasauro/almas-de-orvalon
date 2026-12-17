@@ -1053,3 +1053,122 @@ body.induel .bgglow{display:none}
 .emobub.top{bottom:auto;top:calc(100% + 6px);border-radius:2px 12px 12px 12px}
 @keyframes emopop{0%{opacity:0;transform:scale(.6) translateY(8px)}12%{opacity:1;transform:scale(1.06) translateY(0)}22%{transform:scale(1)}82%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
 .emogrid{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem}
+
+/* =====================================================================
+   1.9 — Z-index da carta arrastada/jogada, Barra de Vida Glossy,
+   Energização na Borda da Carta (sem símbolo), Splatter Particuloso,
+   Novas Animações de Ataque e Seção de Novidades
+   ===================================================================== */
+
+/* ---- Carta usada/arrastada sempre por cima do Ativo e do tabuleiro ---- */
+.hand{position:relative;z-index:30}
+.hand .card.lift{z-index:120!important}
+.flyghost{position:fixed!important;z-index:880!important;margin:0!important;pointer-events:none}
+.dragging{position:fixed!important;z-index:920!important;margin:0!important;pointer-events:none;transform:translate(-50%,-60%) rotate(-4deg) scale(1.06);filter:drop-shadow(0 14px 20px rgba(0,0,0,.85))}
+
+/* ---- Barra de Vida Glossy ---- */
+.tok .hp{
+  height:1.22em;
+  background:linear-gradient(180deg,#1c070b 0%,#2d0d13 55%,#140407 100%);
+  border-radius:.38em;
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.85),0 1px 0 rgba(255,255,255,.16);
+  overflow:hidden;
+}
+.tok .hp i{
+  background:linear-gradient(180deg,#8eff9a 0%,#46db6c 38%,#22a44c 72%,#176f36 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -2px 3px rgba(0,0,0,.38),0 0 8px rgba(70,220,110,.38);
+  border-radius:.28em;
+}
+.tok .hp i::before{
+  content:"";
+  position:absolute;
+  left:1px;right:1px;top:1px;height:48%;
+  border-radius:.24em .24em 40% 40%;
+  background:linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.18) 100%);
+  pointer-events:none;
+}
+.tok .hp i.mid{
+  background:linear-gradient(180deg,#fff09a 0%,#f5c542 38%,#d4881e 72%,#8f4f0c 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.68),inset 0 -2px 3px rgba(0,0,0,.38),0 0 8px rgba(245,197,66,.4);
+}
+.tok .hp i.low{
+  background:linear-gradient(180deg,#ff9a8a 0%,#ee4538 38%,#b8181c 72%,#6e080c 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.62),inset 0 -2px 3px rgba(0,0,0,.4),0 0 9px rgba(238,69,56,.5);
+}
+.tok .hp span{
+  text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 4px rgba(0,0,0,.7);
+  letter-spacing:.02em;
+}
+
+/* ---- Splatter de sangue/óleo/fluidos particuloso (SVG nítido sem poça borrada) ---- */
+.arena-blood,.arena-blood.big{background:none!important;border-radius:0!important}
+.arena-blood svg,.decal svg{display:block;width:100%;height:100%;overflow:visible}
+.decal{background:none!important;overflow:visible}
+
+/* ---- Animações de energização NA BORDA da carta (sem símbolo central) ---- */
+.fxborder{position:absolute;inset:-7px;pointer-events:none;z-index:20;will-change:transform,opacity;animation:fbFade inherit ease-out forwards}
+.fxborder svg{display:block;width:100%;height:100%;overflow:visible}
+.fxborder .fb-glow{fill:none;stroke:var(--ec,#fff);stroke-width:6;opacity:.45;animation:fbGlow inherit ease-out forwards}
+@keyframes fbFade{0%{opacity:0}12%{opacity:1}78%{opacity:.95}100%{opacity:0}}
+@keyframes fbGlow{0%{stroke-width:2;opacity:0}26%{stroke-width:7.5;opacity:.68}100%{stroke-width:3;opacity:0}}
+
+/* Energética: raios elétricos estalando nas 4 bordas */
+.fxborder.fb-ene .fb-arc{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.fxborder.fb-ene .fb-arc.a1{stroke:var(--eg,#bff4ff);stroke-width:4.4;animation:fbElec1 inherit steps(5,end) forwards}
+.fxborder.fb-ene .fb-arc.a2{stroke:#ffffff;stroke-width:2.1;animation:fbElec2 inherit steps(6,end) forwards}
+@keyframes fbElec1{0%{opacity:0;transform:scale(.98)}16%{opacity:1;transform:scale(1.02)}34%{opacity:.28;transform:scale(.99)}52%{opacity:1;transform:scale(1.03)}72%{opacity:.35;transform:scale(1)}88%{opacity:1;transform:scale(1.02)}100%{opacity:0;transform:scale(1.05)}}
+@keyframes fbElec2{0%{opacity:0}14%{opacity:1}32%{opacity:.15}48%{opacity:1}66%{opacity:.22}82%{opacity:1}100%{opacity:0}}
+
+/* Ígnea: labaredas lambendo a borda da carta de baixo para cima */
+.fxborder.fb-ign .fb-flame{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.fxborder.fb-ign .fb-flame.f1{stroke:#ff4d12;stroke-width:6.2;opacity:.85;animation:fbFire1 inherit ease-out forwards}
+.fxborder.fb-ign .fb-flame.f2{stroke:#ffe07a;stroke-width:2.8;opacity:.95;animation:fbFire2 inherit ease-out forwards}
+@keyframes fbFire1{0%{transform:translateY(6px) scale(.97);opacity:0}24%{transform:translateY(-2px) scale(1.03);opacity:.95}55%{transform:translateY(-5px) scale(1.01);opacity:.88}100%{transform:translateY(-10px) scale(1.06);opacity:0}}
+@keyframes fbFire2{0%{transform:translateY(5px) scale(.98);opacity:0}30%{transform:translateY(-3px) scale(1.02);opacity:1}65%{transform:translateY(-7px) scale(1.04);opacity:.8}100%{transform:translateY(-12px) scale(1.06);opacity:0}}
+
+/* Sagrada / Neutra: feixe luminoso rápido contornando todo o perímetro da carta */
+.fxborder .fb-trace{fill:none;stroke:var(--eg,#fff);stroke-width:4;stroke-linecap:round;stroke-dasharray:34 66;stroke-dashoffset:100;animation:fbTrace inherit cubic-bezier(.2,.8,.3,1) forwards}
+.fxborder .fb-trace.t2{stroke:#ffffff;stroke-width:2;stroke-dasharray:22 78;stroke-dashoffset:150;animation:fbTrace2 inherit cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes fbTrace{0%{stroke-dashoffset:100;opacity:0}18%{opacity:1}85%{opacity:.95}100%{stroke-dashoffset:-100;opacity:0}}
+@keyframes fbTrace2{0%{stroke-dashoffset:150;opacity:0}18%{opacity:1}85%{opacity:.9}100%{stroke-dashoffset:-50;opacity:0}}
+
+/* Oculta: tentáculos sombrios violetas serpenteando pela borda */
+.fxborder.fb-occ .fb-wisp{fill:none;stroke-linecap:round;stroke-dasharray:40 60;stroke-dashoffset:100}
+.fxborder.fb-occ .fb-wisp.w1{stroke:#9a4fd6;stroke-width:5.5;animation:fbTrace inherit ease-in-out forwards}
+.fxborder.fb-occ .fb-wisp.w2{stroke:#e4b4ff;stroke-width:2.4;animation:fbTrace2 inherit ease-in-out forwards}
+
+/* Primal: fluxo esmeralda envolvendo e subindo pela borda */
+.fxborder.fb-pri .fb-vine{fill:none;stroke:#6ee864;stroke-width:5;stroke-linecap:round;stroke-dasharray:46 54;stroke-dashoffset:100;animation:fbTrace inherit ease-out forwards}
+
+/* ---- Novos efeitos de ataque diversificados ---- */
+.fxcloud{width:168px;height:68px;border-radius:50%;background:radial-gradient(ellipse 65% 58% at 50% 50%,rgba(28,8,44,.95) 0%,color-mix(in srgb,var(--c1,#9a4fd6) 55%,transparent) 52%,transparent 82%);box-shadow:0 0 28px color-mix(in srgb,var(--c2,#3bf5c8) 38%,transparent)}
+.fxskull{width:34px;height:34px;filter:drop-shadow(0 0 8px currentColor)}
+.fxbolt{width:84px;margin-left:-42px;transform-origin:50% 0}
+.fxray{height:18px;margin-top:-9px;transform-origin:0 50%;border-radius:99px;background:linear-gradient(180deg,transparent 0%,var(--c1,#4ab8ff) 24%,#ffffff 50%,var(--c2,#bff4ff) 76%,transparent 100%);box-shadow:0 0 20px var(--c1,#4ab8ff)}
+
+/* ---- Seção de Novidades (Patch Notes & Destaques de Personagens) ---- */
+.mode .nbadge{position:absolute;top:.45rem;right:.45rem;z-index:4;padding:.12em .52em;border-radius:99px;background:linear-gradient(90deg,#e83c4c,#ff9a3c);color:#fff;font-family:var(--sc);font-weight:700;font-size:.68rem;letter-spacing:.06em;box-shadow:0 0 12px rgba(255,90,60,.75);border:1px solid #ffe4b5;animation:pulse 1.8s ease-in-out infinite}
+.news-wrap{max-width:780px;margin:.6rem auto 0;display:flex;flex-direction:column;gap:1.1rem}
+.news-entry{border:12px solid transparent;border-image:var(--frame) 18 / 12px stretch;background:linear-gradient(180deg,rgba(42,23,64,.9),rgba(14,7,22,.96));background-clip:padding-box;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.8rem}
+.news-head{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.news-ver{font-family:var(--sc);font-weight:700;font-size:.8rem;padding:.16em .58em;border-radius:3px;background:linear-gradient(180deg,#f1d68a,#b8893a);color:#1e1308;border:1px solid #fff1c4}
+.news-date{font-family:var(--sc);font-size:.78rem;color:var(--bone2)}
+.news-tag{font-family:var(--sc);font-size:.74rem;padding:.12em .5em;border-radius:99px;background:rgba(111,227,214,.14);border:1px solid rgba(111,227,214,.45);color:var(--soul)}
+.news-entry h2{font-size:clamp(1.45rem,5vw,2rem);color:#fff3cf;line-height:1.08}
+.news-sum{margin:0;color:var(--bone);line-height:1.5;font-size:.96rem}
+.news-hero{position:relative;border-radius:.6rem;overflow:hidden;border:1px solid rgba(201,162,78,.42);height:clamp(135px,28vw,210px);background:#09050f center/cover no-repeat}
+.news-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(10,5,16,.92) 100%)}
+.news-spots{display:flex;flex-direction:column;gap:.85rem}
+.news-spot{display:grid;grid-template-columns:auto 1fr;gap:.85rem;align-items:start;padding:.75rem;border-radius:.55rem;border:1px solid rgba(201,162,78,.28);background:rgba(12,6,22,.68)}
+@media (max-width:560px){.news-spot{grid-template-columns:1fr;justify-items:center;text-align:left}.news-spot .ns-body{width:100%}}
+.news-spot .ns-art{display:flex;flex-direction:column;align-items:center;gap:.4rem}
+.news-spot .ns-body{display:flex;flex-direction:column;gap:.4rem;min-width:0}
+.news-spot h3{font-size:1.3rem;color:var(--gold2);display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.news-spot p{margin:0;color:var(--bone);line-height:1.48;font-size:.92rem}
+.news-spot ul{margin:.15rem 0 0;padding-left:1.15rem;color:var(--bone2);font-size:.88rem;line-height:1.42}
+.news-spot li{margin:.18rem 0}
+.news-spot .ns-btns{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.25rem}
+.news-hl{margin:.1rem 0 0;padding-left:1.15rem;color:var(--bone2);line-height:1.48;font-size:.92rem}
+.news-hl li{margin:.25rem 0}
+.news-hl b{color:#fff3cf}

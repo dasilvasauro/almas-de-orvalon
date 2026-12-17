@@ -92,16 +92,52 @@
       this.groundStains.appendChild(node);
       setTimeout(() => node.remove(), d + 80);
     }
+    // Gera SVG nítido de respingos particulosos (gotas, filetes e micro-pingos — não uma poça lisa)
+    splatterSvg(c1, c2, c3, big, seed) {
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const drops = big ? 24 : 15;
+      const parts = [];
+      // Núcleo fragmentado em pequenas gotas irregulares (sem círculo grande liso)
+      for (let i = 0; i < (big ? 5 : 3); i++) {
+        const cx = 50 + (rnd() - 0.5) * 18, cy = 50 + (rnd() - 0.5) * 18;
+        const rx = (big ? 4.2 : 3.2) + rnd() * (big ? 5.2 : 3.8);
+        const ry = rx * (0.55 + rnd() * 0.55);
+        const ang = Math.round(rnd() * 180);
+        parts.push(`<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" transform="rotate(${ang} ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="${i % 2 ? c2 : c1}"/>`);
+      }
+      // Filetes radiais e gotículas satélites espalhadas (efeito splatter real)
+      for (let i = 0; i < drops; i++) {
+        const ang = rnd() * 6.283;
+        const dist = (big ? 10 : 9) + Math.pow(rnd(), 0.72) * (big ? 38 : 34);
+        const cx = 50 + Math.cos(ang) * dist;
+        const cy = 50 + Math.sin(ang) * dist;
+        const r = (i < 6 ? 2.2 : 0.85) + rnd() * (i < 6 ? 2.8 : 1.7);
+        const col = i % 3 === 0 ? c3 : i % 2 === 0 ? c1 : c2;
+        if (i % 3 === 0) {
+          const deg = Math.round(ang * 180 / Math.PI);
+          parts.push(`<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${(r * 2.3).toFixed(1)}" ry="${(r * 0.65).toFixed(1)}" transform="rotate(${deg} ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="${col}"/>`);
+        } else {
+          parts.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${col}"/>`);
+        }
+      }
+      return `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">${parts.join('')}</svg>`;
+    }
     groundBlood(x, y, big, kind) {
       if (!this.groundStains || x == null) return;
       kind = kind || 'red';
       const rr = this.rootRect();
       const lx = x - rr.left + (Math.random() - 0.5) * 18;
       const ly = y - rr.top + (Math.random() - 0.5) * 18;
-      const sz = (big ? 114 : 72) + Math.random() * (big ? 38 : 24);
+      const sz = (big ? 132 : 88) + Math.random() * (big ? 36 : 24);
       const rot = Math.round(Math.random() * 360);
+      const pal = (G.BLOOD_PAL && G.BLOOD_PAL[kind]) || G.BLOOD_PAL.red;
+      const c1 = (pal.decal && pal.decal[0]) || pal.p[0];
+      const c2 = (pal.decal && pal.decal[1]) || pal.p[1];
+      const c3 = pal.p[2] || pal.p[0];
+      const seed = ((Date.now() ^ Math.round(lx * 73) ^ Math.round(ly * 131)) >>> 0) || 1337;
       const st = el('div.arena-blood.b-' + kind + (big ? '.big' : ''), {
-        style: { left: lx + 'px', top: ly + 'px', width: sz + 'px', height: (sz * (0.78 + Math.random() * 0.28)) + 'px', transform: `translate3d(-50%,-50%,0) rotate(${rot}deg)` }
+        style: { left: lx + 'px', top: ly + 'px', width: sz + 'px', height: sz + 'px', transform: `translate3d(-50%,-50%,0) rotate(${rot}deg)` },
+        html: this.splatterSvg(c1, c2, c3, big, seed)
       });
       this.groundStains.appendChild(st);
       requestAnimationFrame(() => st.classList.add('in'));
@@ -286,9 +322,10 @@
       });
       before.forEach((b, u) => {
         if (now.has(u)) return;
-        const dest = this.destRect(u); const gh = b.el; const rr = this.root.getBoundingClientRect();
-        gh.classList.add('flyghost'); gh.classList.remove('pick', 'hint', 'playable');
-        Object.assign(gh.style, { left: b.r.left + 'px', top: b.r.top + 'px', width: b.r.width + 'px', height: b.r.height + 'px', margin: 0, position: 'fixed' });
+        const dest = this.destRect(u); const gh = b.el;
+        gh.classList.add('flyghost'); gh.classList.remove('pick', 'hint', 'playable', 'lift');
+        gh.style.setProperty('--cw', b.r.width + 'px');
+        Object.assign(gh.style, { left: b.r.left + 'px', top: b.r.top + 'px', width: b.r.width + 'px', height: b.r.height + 'px', margin: '0px', marginLeft: '0px', position: 'fixed', zIndex: '880', transform: '' });
         this.root.appendChild(gh);
         const dx = dest ? dest.left + dest.width / 2 - (b.r.left + b.r.width / 2) : 0, dy = dest ? dest.top + dest.height / 2 - (b.r.top + b.r.height / 2) : -20;
         const sc = dest ? Math.max(0.12, dest.width / b.r.width) : 0.6;
@@ -312,6 +349,239 @@
         };
         requestAnimationFrame(step);
       });
+    }
+    // Determina a animação específica para cada ataque (tempestade de crânios do céu, raios, chuva de flechas, tiros duplos, garras demoníacas, feixes, etc.)
+    attackFxOf(aid, atkIdx, isBench, isSplash) {
+      const card = aid && G.CARDS[aid];
+      const atk = card && card.attacks && card.attacks[atkIdx];
+      const nm = atk && atk.name ? (atk.name.pt || '').toLowerCase() : '';
+      const base = aid ? G.baseId(aid) : '';
+      // Ataques temáticos vindos de cima / céu / área / específicos
+      if (/tempestade de cr[aâ]nios|gritos sepultados|ceifa dos t[uú]mulos/.test(nm)) return 'skull_storm';
+      if (/dil[uú]vio el[eé]trico|raio das correntes|tempestade de seiva|r[eé]quiem da tempestade|tempestade rubra|raio eclipsado|raio p[eé]treo|raio fantasma/.test(nm)) return 'lightning_sky';
+      if (/chuva de flechas|tempestade de flechas|chuva de espinhos|mil l[aâ]minas|v[eé]u de l[aâ]minas|bombardeio|salva total/.test(nm)) return 'arrow_rain';
+      if (/erup[cç][aã]o|cataclismo|inferno bic[eé]falo|queda celeste|avalanche|era glacial|desabamento|sol negro/.test(nm)) return 'meteor_eruption';
+      if (/raio prism[aá]tico|raio de vitral|laser focal|canh[aã]o de arco|luz ofuscante|julgamento|reden[cç][aã]o|ju[ií]zo/.test(nm)) return 'beam_ray';
+      if (base === 'h5_01' || /tiro duplo|roleta do pistoleiro|tiro fantasma|rajada espectral|disparo carmesim|disparo de bacamarte/.test(nm)) return 'dual_gun';
+      if (base === 'h5_02' || base === 'h5_03' || /gato abissal|garras do protetor|arranh[aã]o sombrio|rosnado maldito|garra eclipsada|f[uú]ria da lua/.test(nm)) return 'demon_claw';
+      if (/riff|distor[cç][aã]o|tambores|grito trovejante|[aá]ria el[eé]trica|crescendo|r[eé]quiem dissonante|rugido|canto dos ancestrais|uivo/.test(nm)) return 'sonic_wave';
+      if (/sopro|vapor|seiva [aá]cida|fuma[cç]a sagrada|cinza sufocante/.test(nm)) return 'breath_cone';
+      if (/maldi[cç][aã]o|serm[aã]o|toque p[uú]trido|teia|bandagens|possess[aã]o|redemoinho|maremoto|v[oó]rtice|enraizar|correntes/.test(nm)) return 'vortex_curse';
+      let stl = aid ? G.styleOf(aid) : 'blade';
+      if ((isBench || isSplash) && !['arrow', 'gun', 'orb', 'dual_gun'].includes(stl)) stl = 'orb';
+      return stl;
+    }
+    // Executa as novas animações diversificadas de ataque
+    async playSpecialFx(kind, a, b, aff, pal) {
+      const [bx, by] = this.center(b);
+      const [ax, ay] = a ? this.center(a) : [bx, by + 160];
+      const A = G.AFF[aff] || G.AFF.neu;
+      const c1 = pal[0] || A.color, c2 = pal[1] || A.glow;
+      const dx = bx - ax, dy = by - ay;
+      const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+
+      if (kind === 'skull_storm') {
+        // Nuvem tempestuosa sombria acima do alvo + chuva de crânios espectrais caindo do céu!
+        const cloud = this.fxNode('fxcloud', bx, Math.max(46, by - 140), { '--c1': '#9a4fd6', '--c2': '#3bf5c8' });
+        cloud.animate([{ transform: 'translate3d(-50%,-50%,0) scale(.3)', opacity: 0 }, { transform: 'translate3d(-50%,-50%,0) scale(1.08)', opacity: 0.95, offset: 0.22 }, { transform: 'translate3d(-50%,-50%,0) scale(1.15)', opacity: 0.9, offset: 0.78 }, { transform: 'translate3d(-50%,-50%,0) scale(1.3)', opacity: 0 }], { duration: this.dur(760), easing: 'ease-out' }).onfinish = () => cloud.remove();
+        G.audio.play('storm');
+        const SKULL = '<svg viewBox="0 0 36 36" width="32" height="32"><path d="M18 3C10.5 3 5 8.5 5 15.5c0 4.2 2.1 7.6 5.2 9.7V30h3.6v-3h2.4v3h3.6v-3h2.4v3h3.6v-4.8C28.9 23.1 31 19.7 31 15.5 31 8.5 25.5 3 18 3z" fill="currentColor" stroke="#180826" stroke-width="1.6"/><circle cx="13" cy="15.5" r="3" fill="#12051c"/><circle cx="23" cy="15.5" r="3" fill="#12051c"/><path d="M16.5 21.5L18 18.5l1.5 3z" fill="#12051c"/></svg>';
+        const count = G.gfxLevel() <= 1 ? 6 : 9;
+        for (let k = 0; k < count; k++) {
+          const sx = bx + (Math.random() - 0.5) * 96;
+          const sy = Math.max(12, by - 165 - Math.random() * 55);
+          const tx = bx + (Math.random() - 0.5) * 44;
+          const ty = by + (Math.random() - 0.5) * 34;
+          const sk = this.fxNode('fxskull', sx, sy, { color: k % 2 ? '#e4c4ff' : '#96ffe2' });
+          sk.innerHTML = SKULL;
+          const fd = this.dur(310 + Math.random() * 110);
+          const rot = (Math.random() - 0.5) * 38;
+          sk.animate([
+            { transform: `translate3d(-50%,-50%,0) scale(.55) rotate(${rot}deg)`, opacity: 0 },
+            { transform: `translate3d(${(tx - sx) * 0.45}px,${(ty - sy) * 0.45}px,0) translate(-50%,-50%) scale(1.05) rotate(${rot * 0.4}deg)`, opacity: 1, offset: 0.35 },
+            { transform: `translate3d(${tx - sx}px,${ty - sy}px,0) translate(-50%,-50%) scale(1.22) rotate(0deg)`, opacity: 0.95, offset: 0.88 },
+            { transform: `translate3d(${tx - sx}px,${ty - sy + 12}px,0) translate(-50%,-50%) scale(1.5)`, opacity: 0 }
+          ], { duration: fd, easing: 'ease-in' }).onfinish = () => sk.remove();
+          setTimeout(() => G.fx.burst(tx, ty, { n: 5, color: ['#c98bff', '#72ffe0', '#fff'], spd: 2.8, grav: 0.08, size: 2.0, life: 22 }), fd * 0.78);
+          await this.wait(52);
+        }
+        await this.wait(220);
+        this.mcircleXY(bx, by, '#c98bff');
+        this.shake(7);
+        return true;
+      }
+
+      if (kind === 'lightning_sky') {
+        // Raios descendo direto do topo da tela sobre o inimigo!
+        G.audio.play('thunder');
+        const bolts = G.gfxLevel() <= 1 ? 2 : 3;
+        for (let k = 0; k < bolts; k++) {
+          const ox = bx + (k - (bolts - 1) / 2) * 28;
+          const h = Math.max(160, by + 24);
+          let pts = `50,0`;
+          const segs = 7;
+          for (let s = 1; s < segs; s++) pts += ` ${(50 + (Math.random() - 0.5) * 44).toFixed(0)},${Math.round(s * 100 / segs)}`;
+          pts += ` 50,100`;
+          const elB = this.fxNode('fxbolt', ox, 0, { height: h + 'px', '--c1': aff === 'ign' ? '#ff6438' : aff === 'occ' ? '#c98bff' : '#4ab8ff' });
+          elB.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%"><polyline points="${pts}" fill="none" stroke="var(--c1)" stroke-width="11" stroke-linejoin="round" opacity=".45"/><polyline points="${pts}" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linejoin="round"/></svg>`;
+          elB.animate([{ opacity: 0 }, { opacity: 1, offset: 0.14 }, { opacity: 0.25, offset: 0.34 }, { opacity: 1, offset: 0.52 }, { opacity: 0 }], { duration: this.dur(360), easing: 'ease-out' }).onfinish = () => elB.remove();
+          G.fx.sparks(ox, by, [aff === 'ign' ? '#ff9a3c' : '#72d4ff', '#ffffff']);
+          await this.wait(70);
+        }
+        const sh = this.fxNode('fxshock', bx, by, { '--c1': '#9fd2ff' });
+        sh.animate([{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(3.6)', opacity: 0 }], { duration: this.dur(420), easing: 'ease-out' }).onfinish = () => sh.remove();
+        this.shake(8);
+        await this.wait(150);
+        return true;
+      }
+
+      if (kind === 'arrow_rain') {
+        // Chuva de flechas / lâminas / bombas caindo em diagonal do céu!
+        const n = G.gfxLevel() <= 1 ? 6 : 9;
+        for (let k = 0; k < n; k++) {
+          const sx = bx - 95 + (Math.random() - 0.5) * 80;
+          const sy = Math.max(8, by - 185 - Math.random() * 45);
+          const tx = bx + (Math.random() - 0.5) * 52;
+          const ty = by + (Math.random() - 0.5) * 44;
+          const adx = tx - sx, ady = ty - sy;
+          const aang = Math.atan2(ady, adx) * 180 / Math.PI;
+          const ar = this.fxNode('fxarrow', sx, sy, { '--c1': c1 });
+          const fd = this.dur(250);
+          ar.animate([
+            { transform: `translate3d(0,0,0) rotate(${aang}deg)`, opacity: 0 },
+            { transform: `translate3d(${adx * 0.2}px,${ady * 0.2}px,0) rotate(${aang}deg)`, opacity: 1, offset: 0.2 },
+            { transform: `translate3d(${adx}px,${ady}px,0) rotate(${aang}deg)`, opacity: 1 }
+          ], { duration: fd, easing: 'ease-in' }).onfinish = () => ar.remove();
+          if (k % 2 === 0) G.audio.play('whoosh');
+          setTimeout(() => G.fx.sparks(tx, ty, [c1, '#fff']), fd * 0.85);
+          await this.wait(42);
+        }
+        await this.wait(180);
+        this.shake(5);
+        return true;
+      }
+
+      if (kind === 'meteor_eruption') {
+        // Meteoro / impacto sísmico descendo de cima com onda de choque e destroços!
+        const sx = bx + 65, sy = Math.max(10, by - 190);
+        const met = this.fxNode('fxorb', sx, sy, { '--c1': A.glow, '--c2': A.color, '--s': '44px' });
+        const md = this.dur(340);
+        G.audio.play('whoosh');
+        met.animate([
+          { transform: 'translate3d(0,0,0) scale(.4)', opacity: 0.4 },
+          { transform: `translate3d(${bx - sx}px,${by - sy}px,0) scale(1.35)`, opacity: 1 }
+        ], { duration: md, easing: 'cubic-bezier(.5,0,.9,.5)' }).onfinish = () => met.remove();
+        await this.wait(330);
+        G.audio.play('quake');
+        const sh = this.fxNode('fxshock', bx, by, { '--c1': A.glow });
+        sh.animate([{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(4.6)', opacity: 0 }], { duration: this.dur(520), easing: 'ease-out' }).onfinish = () => sh.remove();
+        G.fx.burst(bx, by, { n: 28, color: [A.glow, A.color, '#ffffff', '#6a5848'], spd: 5.5, grav: 0.24, size: 2.8, life: 36, streak: true });
+        this.shake(10);
+        return true;
+      }
+
+      if (kind === 'beam_ray') {
+        // Raio prismático / laser concentrado do atacante até o alvo
+        G.audio.play('beam');
+        const len = Math.hypot(dx, dy);
+        const bm = this.fxNode('fxray', ax, ay, { width: len + 'px', '--c1': A.color, '--c2': A.glow, transform: `rotate(${ang}deg)` });
+        bm.animate([
+          { transform: `rotate(${ang}deg) scaleY(.15)`, opacity: 0 },
+          { transform: `rotate(${ang}deg) scaleY(1.25)`, opacity: 1, offset: 0.25 },
+          { transform: `rotate(${ang}deg) scaleY(.85)`, opacity: 0.95, offset: 0.65 },
+          { transform: `rotate(${ang}deg) scaleY(0)`, opacity: 0 }
+        ], { duration: this.dur(440), easing: 'ease-out' }).onfinish = () => bm.remove();
+        const fl = this.fxNode('fxflash', bx, by);
+        fl.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.8)', opacity: 0 }], { duration: this.dur(380) }).onfinish = () => fl.remove();
+        G.fx.burst(bx, by, { n: 22, color: [A.glow, '#ffffff', A.color], spd: 4.8, grav: 0, size: 2.2, life: 28, streak: true });
+        this.shake(6);
+        await this.wait(280);
+        return true;
+      }
+
+      if (kind === 'dual_gun') {
+        // Dois revólveres alternados com clarões duplos e traçantes cruzados (assinatura de Kyle!)
+        G.audio.play('gun_dual');
+        const perpX = -dy / Math.max(1, Math.hypot(dx, dy)) * 18;
+        const perpY = dx / Math.max(1, Math.hypot(dx, dy)) * 18;
+        for (let k = 0; k < 2; k++) {
+          const side = k === 0 ? -1 : 1;
+          const ox = ax + perpX * side, oy = ay + perpY * side;
+          const tx = bx - perpX * side * 0.45, ty = by - perpY * side * 0.45;
+          const tdx = tx - ox, tdy = ty - oy;
+          const tang = Math.atan2(tdy, tdx) * 180 / Math.PI;
+          const fl = this.fxNode('fxflash', ox + tdx * 0.14, oy + tdy * 0.14);
+          fl.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.55)', opacity: 0 }], { duration: this.dur(210) }).onfinish = () => fl.remove();
+          const tr = this.fxNode('fxtracer', ox, oy, { width: Math.hypot(tdx, tdy) + 'px', transform: `rotate(${tang}deg)` });
+          tr.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)', offset: 0.42 }, { clipPath: 'inset(0 0 0 100%)', opacity: 0 }], { duration: this.dur(260), easing: 'ease-out' }).onfinish = () => tr.remove();
+          G.fx.sparks(tx, ty, ['#ffd27a', '#ff5a36', '#ffffff']);
+          this.shake(4);
+          await this.wait(130);
+        }
+        return true;
+      }
+
+      if (kind === 'demon_claw') {
+        // Rasgo feroz de garras demoníacas (assinatura do gato endemoniado de Cora!)
+        if (a) await this.melee(a, b, 'claw');
+        G.audio.play('claw_demon');
+        const id = 'dc' + Math.random().toString(36).slice(2, 7);
+        const svg = el('div.fxl.fxslash', {
+          style: { left: bx + 'px', top: by + 'px' },
+          html: `<svg viewBox="0 0 150 150" width="164" height="164"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2e63"/><stop offset="0.55" stop-color="#9a4fd6"/><stop offset="1" stop-color="#ffe6f7"/></linearGradient></defs><path d="M22 24 Q70 64 128 118 M46 14 Q92 54 138 98 M12 48 Q58 88 106 136" stroke="#ff1e56" stroke-width="11" fill="none" stroke-linecap="round" opacity=".36"/><path d="M22 24 Q70 64 128 118 M46 14 Q92 54 138 98 M12 48 Q58 88 106 136" stroke="url(#${id})" stroke-width="5.5" fill="none" stroke-linecap="round"/></svg>`
+        });
+        document.body.appendChild(svg);
+        svg.animate([
+          { opacity: 0, transform: 'translate3d(-18px,-18px,0) scale(.55)' },
+          { opacity: 1, transform: 'translate3d(0,0,0) scale(1.12)', offset: 0.35 },
+          { opacity: 0, transform: 'translate3d(10px,10px,0) scale(1.22)' }
+        ], { duration: this.dur(420), easing: 'ease-out' }).onfinish = () => svg.remove();
+        G.fx.burst(bx, by, { n: 22, color: ['#ff2e63', '#9a4fd6', '#1c0824', '#ffb8e6'], spd: 4.8, grav: 0.08, size: 2.3, life: 30, streak: true });
+        this.shake(6);
+        return true;
+      }
+
+      if (kind === 'sonic_wave') {
+        // Ondas sônicas concêntricas viajando do atacante até o alvo
+        G.audio.play('sonic');
+        for (let k = 0; k < 3; k++) {
+          const wv = this.fxNode('fxshock', ax, ay, { '--c1': c1 });
+          wv.animate([
+            { transform: 'translate3d(0,0,0) scale(.35)', opacity: 0.95 },
+            { transform: `translate3d(${dx}px,${dy}px,0) scale(3.4)`, opacity: 0 }
+          ], { duration: this.dur(440), easing: 'ease-out' }).onfinish = () => wv.remove();
+          await this.wait(85);
+        }
+        await this.wait(160);
+        G.fx.ring(bx, by, [c1, '#fff']);
+        this.shake(5);
+        return true;
+      }
+
+      if (kind === 'breath_cone') {
+        // Jato/sopro contínuo de partículas elementais do atacante ao alvo
+        G.audio.play('whoosh');
+        const rad = Math.atan2(dy, dx);
+        for (let k = 0; k < 4; k++) {
+          const t = k / 3;
+          G.fx.burst(ax + dx * t * 0.55, ay + dy * t * 0.55, { n: 10, color: [A.glow, A.color, '#fff'], ang: rad, spread: 0.55, spd: 6.4, grav: -0.02, size: 2.6, life: 28, streak: true });
+          await this.wait(70);
+        }
+        await this.wait(110);
+        return true;
+      }
+
+      if (kind === 'vortex_curse') {
+        // Vórtice elemental / maldição emergindo diretamente ao redor do alvo
+        G.audio.play('cond');
+        this.mcircleXY(bx, by, A.color);
+        G.fx.spiral(bx, by, [A.color, A.glow, '#fff']);
+        const sh = this.fxNode('fxshock', bx, by, { '--c1': A.color });
+        sh.animate([{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'scale(.45)', opacity: 1, offset: 0.65 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: this.dur(460), easing: 'ease-in-out' }).onfinish = () => sh.remove();
+        await this.wait(320);
+        return true;
+      }
+      return false;
     }
     async ranged(a, b, st, pal) {
       const [ax, ay] = this.center(a), [bx, by] = this.center(b); const dx = bx - ax, dy = by - ay; const ang = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -475,8 +745,14 @@
     }
     actsFor(u) { const g = this.g; return g.legalActions(g.cur).filter((a) => a.u === u); }
     startDrag(u, card, ev) {
-      const r = card.getBoundingClientRect(); const clone = card.cloneNode(true); clone.classList.add('dragging'); clone.style.width = r.width + 'px'; clone.style.height = r.height + 'px';
-      clone.style.left = ev.clientX + 'px'; clone.style.top = ev.clientY + 'px'; this.root.appendChild(clone); card.style.opacity = 0.3;
+      const r = card.getBoundingClientRect(); const clone = card.cloneNode(true);
+      clone.classList.remove('lift', 'fresh');
+      clone.classList.add('dragging');
+      clone.style.setProperty('--cw', r.width + 'px');
+      clone.style.width = r.width + 'px'; clone.style.height = r.height + 'px';
+      clone.style.margin = '0px'; clone.style.marginLeft = '0px'; clone.style.zIndex = '920';
+      clone.style.left = ev.clientX + 'px'; clone.style.top = ev.clientY + 'px';
+      document.body.appendChild(clone); card.style.opacity = 0.3;
       const acts = this.actsFor(u);
       acts.forEach((a) => {
         if (a.target) { const n = this.tokEl(a.target); if (n) n.classList.add('pick'); }
@@ -725,33 +1001,48 @@
         { transform: 'translate3d(0,0,0)' }
       ], { duration: this.dur(320), easing: 'ease-out' });
     }
-    // animação de energização distinta para cada tipo de Carga (ign, sac, occ, ene, pri, neu)
+    // Animação de energização NA BORDA da carta (sem símbolo central!):
+    // elétrica na borda para ene, fogo na borda para ign, auréola dourada para sac, sombras para occ, vinhas para pri, pulso metálico para neu
     energize(n, aff, pt) {
       if (!n) return;
       aff = aff || 'neu';
-      const [x, y] = pt || this.center(n);
+      const r = n.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
       const rr = this.rootRect();
       const A = G.AFF[aff] || G.AFF.neu;
-      const d = this.dur(760);
-      const SVGS = {
-        ign: '<svg viewBox="0 0 120 120"><path d="M60 12 C74 34 88 46 84 72 C82 90 72 102 60 106 C48 102 38 90 36 72 C32 46 46 34 60 12 Z" fill="none" stroke="var(--ec)" stroke-width="4" opacity=".9"/><path d="M60 32 C68 48 76 58 72 76 C70 88 64 95 60 98 C56 95 50 88 48 76 C44 58 52 48 60 32 Z" fill="var(--eg)" opacity=".45"/><path d="M28 96 Q24 68 38 46 M92 96 Q96 68 82 46" fill="none" stroke="var(--eg)" stroke-width="3.5" stroke-linecap="round"/></svg>',
-        sac: '<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="38" fill="none" stroke="var(--eg)" stroke-width="2.5" stroke-dasharray="6 5"/><path d="M60 6 L66 52 L114 60 L66 68 L60 114 L54 68 L6 60 L54 52 Z" fill="var(--eg)" opacity=".75"/><circle cx="60" cy="60" r="14" fill="#fff" opacity=".85"/></svg>',
-        occ: '<svg viewBox="0 0 120 120"><path d="M60 12 A48 48 0 0 1 108 60 M60 108 A48 48 0 0 1 12 60" fill="none" stroke="var(--ec)" stroke-width="5" stroke-linecap="round"/><path d="M60 24 A36 36 0 0 0 24 60 M60 96 A36 36 0 0 0 96 60" fill="none" stroke="var(--eg)" stroke-width="3.5" stroke-linecap="round"/><polygon points="60,26 89,76 31,76" fill="none" stroke="var(--eg)" stroke-width="2.2" opacity=".8"/><circle cx="60" cy="60" r="10" fill="var(--ec)" opacity=".7"/></svg>',
-        ene: '<svg viewBox="0 0 120 120"><path d="M24 22 L48 48 L36 58 L64 88 M96 20 L74 48 L86 56 L58 92 M16 64 L44 56 L52 68 L82 54 L104 62" fill="none" stroke="var(--eg)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 22 L48 48 L36 58 L64 88 M96 20 L74 48 L86 56 L58 92" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-        pri: '<svg viewBox="0 0 120 120"><path d="M26 94 C18 62 34 32 60 16 C86 32 102 62 94 94" fill="none" stroke="var(--ec)" stroke-width="4" stroke-linecap="round"/><path d="M60 102 C44 82 44 48 60 22 C76 48 76 82 60 102 Z" fill="var(--eg)" opacity=".35" stroke="var(--eg)" stroke-width="2.4"/><circle cx="60" cy="60" r="30" fill="none" stroke="var(--eg)" stroke-width="2" stroke-dasharray="5 6"/></svg>',
-        neu: '<svg viewBox="0 0 120 120"><polygon points="60,10 102,60 60,110 18,60" fill="none" stroke="#fff" stroke-width="3.2"/><polygon points="60,24 88,60 60,96 32,60" fill="var(--eg)" opacity=".35" stroke="var(--ec)" stroke-width="2"/><circle cx="60" cy="60" r="44" fill="none" stroke="var(--eg)" stroke-width="2" opacity=".7"/></svg>'
+      const d = this.dur(820);
+      const pad = 8;
+      // SVG ajustado exatamente à moldura da carta (viewBox 100x136)
+      const BORDER_SVGS = {
+        // Raios elétricos zig-zag percorrendo as 4 bordas da carta
+        ene: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><path class="fb-arc a1" d="M8 9 L24 4 L38 11 L56 3 L74 10 L92 6 L96 28 L89 48 L97 70 L90 94 L95 116 L91 130 L72 126 L52 133 L32 125 L10 130 L4 106 L11 82 L4 58 L10 34 Z"/><path class="fb-arc a2" d="M12 6 L34 11 L50 4 L68 11 L88 5 L92 38 L97 64 L91 96 L94 126 L64 132 L40 125 L12 131 L7 94 L3 62 L9 30 Z"/></svg>',
+        // Chamas lambendo toda a borda da carta com labaredas dinâmicas nos 4 lados
+        ign: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><path class="fb-flame f1" d="M6 128 C2 110 9 98 4 82 C10 68 2 52 7 34 C4 20 10 10 20 5 C32 10 42 1 52 7 C64 0 76 9 86 5 C95 12 92 26 96 42 C90 58 98 76 93 94 C98 110 92 122 86 130 C70 134 56 127 42 133 C26 128 14 134 6 128 Z"/><path class="fb-flame f2" d="M10 124 C7 104 12 88 7 70 C13 54 6 36 12 18 C24 8 38 12 50 4 C64 12 78 6 90 16 C94 34 89 52 94 72 C88 90 95 108 88 126 C72 130 50 124 28 130 Z"/></svg>',
+        // Moldura luminosa dourada sagrada com varredura contínua e brilhos nos cantos
+        sac: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><rect class="fb-trace" x="6" y="6" width="88" height="124" rx="7" pathLength="100"/><rect class="fb-trace t2" x="9" y="9" width="82" height="118" rx="5" pathLength="100"/></svg>',
+        // Fumaça e tentáculos sombrios violeta serpenteando pela borda da carta
+        occ: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><path class="fb-wisp w1" d="M8 10 Q28 2 50 8 T92 10 Q98 42 92 68 T92 126 Q70 134 50 128 T8 126 Q2 96 8 68 T8 10 Z" pathLength="100"/><path class="fb-wisp w2" d="M10 14 Q34 6 56 12 T90 16 Q95 50 89 76 T90 122 Q64 130 44 124 T10 122 Q5 88 11 60 T10 14 Z" pathLength="100"/></svg>',
+        // Vinhas e fluxo esmeralda subindo e envolvendo a moldura da carta
+        pri: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><path class="fb-vine v1" d="M12 130 C4 108 13 92 6 70 C13 48 4 28 12 9 C32 3 68 3 88 9 C96 28 87 48 94 70 C87 92 96 108 88 130 C68 134 32 134 12 130 Z" pathLength="100"/><rect class="fb-trace t2" x="8" y="8" width="84" height="120" rx="6" pathLength="100"/></svg>',
+        // Feixe cinético prateado/metálico percorrendo toda a borda em alta velocidade
+        neu: '<svg viewBox="0 0 100 136" preserveAspectRatio="none"><rect class="fb-glow" x="6" y="6" width="88" height="124" rx="7"/><rect class="fb-trace" x="6" y="6" width="88" height="124" rx="7" pathLength="100"/><rect class="fb-trace t2" x="9" y="9" width="82" height="118" rx="5" pathLength="100"/></svg>'
       };
-      const fx = el('div.fxchg.chg-' + aff, {
-        style: { left: (x - rr.left) + 'px', top: (y - rr.top) + 'px', '--ec': A.color, '--eg': A.glow, animationDuration: d + 'ms' }
-      }, el('div.chg-ring'), el('div.chg-sig', { html: SVGS[aff] || SVGS.neu }));
-      this.root.appendChild(fx);
-      setTimeout(() => fx.remove(), d + 80);
+      const fx = el('div.fxborder.fb-' + aff, {
+        style: {
+          '--ec': A.color,
+          '--eg': A.glow,
+          animationDuration: d + 'ms'
+        },
+        html: BORDER_SVGS[aff] || BORDER_SVGS.neu
+      });
+      n.appendChild(fx);
+      setTimeout(() => fx.remove(), d + 90);
       n.animate([
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.09)', offset: 0.35 },
-        { transform: 'scale(1)' }
-      ], { duration: this.dur(460), easing: 'cubic-bezier(.2,.8,.3,1)' });
-      G.fx.energize(x, y, aff);
+        { transform: 'scale(1)', boxShadow: '0 .2em .6em rgba(0,0,0,.6)' },
+        { transform: 'scale(1.07)', boxShadow: `0 0 0 2.5px ${A.glow}, 0 0 26px ${A.color}`, offset: 0.32 },
+        { transform: 'scale(1)', boxShadow: '0 .2em .6em rgba(0,0,0,.6)' }
+      ], { duration: this.dur(520), easing: 'cubic-bezier(.2,.8,.3,1)' });
+      G.fx.energize(x, y, aff, r);
       this.groundPulse(x, y, A.color, 210, 780);
     }
     async banner(title, sub, ms) { const b = el('div.banner', { style: { animationDuration: this.dur(ms || 1100) + 'ms' } }, el('h2', title), sub ? el('small', sub) : null); this.root.appendChild(b); await this.wait(ms || 1100); b.remove(); }
@@ -793,12 +1084,15 @@
     decal(n, kind, rect) {
       if (!n || G.gfxLevel() <= 0) return;
       const r = rect || n.getBoundingClientRect(), rr = this.rootRect();
-      const pal = (G.BLOOD_PAL && G.BLOOD_PAL[kind || 'red']) || { decal: ['rgba(138,8,18,.92)', 'rgba(84,4,10,.62)'] };
-      const c1 = pal.decal[0], c2 = pal.decal[1];
-      const count = G.gfxLevel() >= 2 ? 5 : 3;
-      const s = [];
-      for (let k = 0; k < count; k++) { const x = 14 + Math.random() * 72, y = 14 + Math.random() * 68, q = 12 + Math.random() * 18; s.push(`radial-gradient(circle at ${x}% ${y}%, ${c1} 0 ${q * 0.42}%, ${c2} ${q * 0.68}%, transparent ${q}%)`); }
-      const d = el('div.decal.b-' + (kind || 'red'), { style: { left: (r.left - rr.left) + 'px', top: (r.top - rr.top) + 'px', width: r.width + 'px', height: r.height + 'px', background: s.join(',') } });
+      const pal = (G.BLOOD_PAL && G.BLOOD_PAL[kind || 'red']) || { p: ['#9e1020', '#c8202f', '#5c0710'], decal: ['rgba(138,8,18,.92)', 'rgba(84,4,10,.62)'] };
+      const c1 = (pal.decal && pal.decal[0]) || pal.p[0];
+      const c2 = (pal.decal && pal.decal[1]) || pal.p[1];
+      const c3 = pal.p[2] || pal.p[0];
+      const seed = ((Date.now() ^ Math.round(r.left * 37) ^ Math.round(r.top * 97)) >>> 0) || 4242;
+      const d = el('div.decal.b-' + (kind || 'red'), {
+        style: { left: (r.left - rr.left) + 'px', top: (r.top - rr.top) + 'px', width: r.width + 'px', height: r.height + 'px' },
+        html: this.splatterSvg(c1, c2, c3, G.gfxLevel() >= 2, seed)
+      });
       this.root.appendChild(d); setTimeout(() => d.remove(), 2200);
     }
     shake(px) { this.board.animate([0, 1, 2, 3, 4, 5].map((k) => ({ transform: k === 5 ? 'translate3d(0,0,0)' : `translate3d(${((Math.random() * 2 - 1) * px).toFixed(1)}px,${((Math.random() * 2 - 1) * px).toFixed(1)}px,0)` })), { duration: this.dur(280), easing: 'linear' }); }
@@ -923,23 +1217,28 @@
         case 'attackStart': { const n = this.tokEl(d.u); if (n) { n.classList.add('acting'); const [x, y] = this.center(n); this.groundPulse(x, y, G.AFF[g.c(d.u).aff].color, 210, 680); } G.audio.play('whoosh'); this.floatAt(n, G.L(g.c(d.u).attacks[d.i].name), 'txt', -40); await this.wait(480); if (n) n.classList.remove('acting'); return; }
         case 'hit': {
           const a = this.tokEl(d.from), b = this.tokEl(d.to); if (!b) return;
-          const aid = d.from && g.inst[d.from] ? g.inst[d.from].id : null; let stl = aid ? G.styleOf(aid) : 'blade'; const pal = aid ? G.pal(aid) : [G.AFF[d.aff].glow, '#ffffff'];
-          if ((d.bench || d.splash) && !['arrow', 'gun', 'orb'].includes(stl)) stl = 'orb';
-          const ranged = ['arrow', 'gun', 'orb'].includes(stl);
-          if (a && ranged) await this.ranged(a, b, stl, pal); else if (a) await this.melee(a, b, stl);
+          const aid = d.from && g.inst[d.from] ? g.inst[d.from].id : null;
+          const stl = this.attackFxOf(aid, d.atkIdx, d.bench, d.splash);
+          const pal = aid ? G.pal(aid) : [G.AFF[d.aff].glow, '#ffffff'];
+          const special = await this.playSpecialFx(stl, a, b, d.aff, pal);
+          if (!special) {
+            const ranged = ['arrow', 'gun', 'orb'].includes(stl);
+            if (a && ranged) await this.ranged(a, b, stl, pal); else if (a) await this.melee(a, b, stl);
+          }
           // mede o retângulo do alvo UMA única vez ANTES de inserir nós de FX (evita forced reflows em série!)
           const br = b.getBoundingClientRect();
           const pt = [br.left + br.width / 2, br.top + br.height / 2];
           const [x, y] = pt;
+          const dir = a ? (() => { const ar = a.getBoundingClientRect(); return Math.atan2(y - (ar.top + ar.height / 2), x - (ar.left + ar.width / 2)); })() : Math.PI / 2;
           const bk = this.bloodKind(d.to);
           const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red;
-          this.styledSlash(b, stl, d.aff, pal, pt); G.audio.play(stl === 'gun' ? 'hit' : 'slash');
+          if (!special) { this.styledSlash(b, stl, d.aff, pal, pt); G.audio.play(stl === 'gun' ? 'hit' : 'slash'); }
           this.groundPulse(x, y, G.AFF[d.aff].color, d.v >= 70 ? 310 : 230, 860, 'impact');
           if (d.v > 0) {
             G.audio.play('hit'); if (d.v >= 30) G.audio.play(bp.sfx || 'blood');
             this.hitShake(b);
-            G.fx.blood(x, y, bk); G.fx.sparks(x, y, [G.AFF[d.aff].glow, '#fff']);
-            if (d.v >= 50) G.fx.splat(x, y, bk);
+            G.fx.blood(x, y, bk, dir); G.fx.sparks(x, y, [G.AFF[d.aff].glow, '#fff']);
+            if (d.v >= 50) G.fx.splat(x, y, bk, dir);
             this.decal(b, bk, br);
             this.groundBlood(x, y, d.v >= 60, bk);
             if (d.v >= 60) this.shake(d.v >= 100 ? 9 : 5);

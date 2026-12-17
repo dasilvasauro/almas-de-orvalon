@@ -320,7 +320,15 @@
     'mp.err.notFound': ['Sala não encontrada ou anfitrião offline.', 'Room not found or host offline.'],
     'mp.err.full': ['Esta sala já está cheia.', 'This room is already full.'],
     'mp.err.badDeck': ['Seu deck não é válido (40 cartas).', 'Your deck is invalid (40 cards).'],
-    'mp.err.lost': ['Conexão perdida.', 'Connection lost.']
+    'mp.err.lost': ['Conexão perdida.', 'Connection lost.'],
+    'mode.news': ['Novidades', 'News'],
+    'mode.newsDesc': ['Novos personagens, notas de atualização e destaques.', 'New characters, patch notes and highlights.'],
+    'news.title': ['Novidades de Orvalon', 'Orvalon News'],
+    'news.newBadge': ['NOVO!', 'NEW!'],
+    'news.hubChip': ['Novidades: {t}', 'News: {t}'],
+    'news.highlights': ['Destaques da atualização', 'Update highlights'],
+    'news.goShop': ['Ver pacote no Santuário', 'View pack in Sanctum'],
+    'news.tapCard': ['Toque na carta para inspecionar em tamanho real', 'Tap the card to inspect full size']
   };
   G.TIPS = {
     pt: ['A Fraqueza soma +30 de dano. Ciclo: Sagrada > Oculta > Primal > Energética > Ígnea > Sagrada.', 'Lendas entregam 2 Almas quando derrotadas. Proteja-as.', 'Só 1 Carga por turno: decida cedo quem será seu próximo atacante.', 'Enfraquecer reduz o próximo ataque do oponente; Expor aumenta o dano que ele sofre. Recuar limpa os dois.', 'Atordoado e Em Transe impedem o Recuo — mas cartas de troca ignoram isso.', 'Deck vazio não é derrota imediata: a cada turno sem comprar, o oponente pega 1 Alma.', 'Marcadores se ativam sozinhos ao entrar na mão e ainda repõem a carta.', 'Só 1 Ação por turno. Guarde o Selamento Rúnico para puxar uma presa fácil da Reserva.', 'Deuses afetam os dois lados: confira quantas criaturas da afinidade cada um tem.', 'Variantes contam como o mesmo personagem no limite de 3 cópias.', 'Quem começa não ataca no primeiro turno: use-o para montar a Reserva.', 'O construtor de decks mostra o estilo e as fraquezas do seu baralho.'],

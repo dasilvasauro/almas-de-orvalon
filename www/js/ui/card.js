@@ -26,7 +26,8 @@
     sun: '<svg viewBox="0 0 24 24" width="1em" height="1em"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4 4l3 3M17 17l3 3M4 20l3-3M17 7l3-3" stroke="currentColor" stroke-width="2"/></svg>',
     moon: '<svg viewBox="0 0 24 24" width="1em" height="1em"><path d="M20 15A8 8 0 019 4a8 8 0 1011 11z" fill="currentColor"/></svg>',
     fs: sv('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 1),
-    fsExit: sv('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 1)
+    fsExit: sv('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 1),
+    news: sv('M4 5h13v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm13 4h3v10a2 2 0 01-2 2h-1M8 9h5M8 13h5M8 17h3', 1)
   };
   G.orb = (aff) => el('span.orb.' + aff, { html: I[aff], title: G.L(G.AFF[aff]) });
   G.costEl = (cost) => el('span.cost', cost.map((a) => G.orb(a)));
@@ -62,7 +63,7 @@
       if (c.kind === 'creature') {
         if (c.ab) body.appendChild(el('div.cab', el('b', t('gift') + ': ' + G.L(c.ab.name) + ' '), G.abilityText(c.ab, G.lang)));
         c.attacks.forEach((a) => {
-          let d = a.dmg ? String(a.dmg) : ''; if (a.fx.some((f) => f.t === 'coins')) d = a.dmg ? a.dmg + '+' : a.fx.find((f) => f.t === 'coins').v + '×'; if (a.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus'].includes(f.t)) && a.dmg) d += '+';
+          let d = a.dmg ? String(a.dmg) : ''; if (a.fx.some((f) => f.t === 'coins')) d = a.dmg ? a.dmg + '+' : a.fx.find((f) => f.t === 'coins').v + '×'; if (a.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance'].includes(f.t)) && a.dmg) d += '+';
           const tx = G.attackText(a, G.lang);
           body.appendChild(el('div.catk', G.costEl(a.cost), el('span.an', G.L(a.name)), el('span.ad', d), tx ? el('div.at', tx) : null));
         });

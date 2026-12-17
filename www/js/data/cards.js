@@ -409,6 +409,20 @@
     atk: [A('Garras Acorrentadas', 'Chained Claws', 'NNN', 40), A('Fúria Desacorrentada', 'Unchained Fury', 'NNNN', 90, [{ t: 'recoil', v: 20 }])],
     fl: ['Prenderam-no com correntes de catedral. Ele levou a catedral junto.', 'They bound him with cathedral chains. He took the cathedral with him.'] });
 
+  // ======================= SET 5 — SEM-BANDEIRA (NEUTRAS) =======================
+  cr('h5_01', { aff: 'neu', race: 'hero', hp: 100, ret: 1, reg: 'valc', rar: 'R', n: ['Kyle', 'Kyle'], s: ['O Pistoleiro do Olho Rubro', 'The Red-Eye Gunslinger'],
+    ab: ab('Mira Cibernética', 'Cybernetic Sight', 'cyberSight'),
+    atk: [A('Tiro Duplo', 'Twin Shot', 'NN', 30, [{ t: 'twinShot', v: 30 }]), A('Roleta do Pistoleiro', 'Gunslinger’s Roulette', 'NNN', 40, [{ t: 'roulette', v: 30 }])],
+    fl: ['Perdeu o olho em Valcoroa e trocou por uma mira que nunca pisca.', 'Lost an eye in Valcrown and replaced it with a sight that never blinks.'] });
+  cr('h5_02', { aff: 'neu', race: 'hero', hp: 70, ret: 1, reg: 'valc', rar: 'U', n: ['Cora', 'Cora'], s: ['A Garota e seu Gato Endemoniado', 'The Girl and Her Demon Cat'],
+    ab: ab('Gato Guardião', 'Guardian Cat', 'thorns', { v: 10 }),
+    atk: [A('Arranhão Sombrio', 'Shadow Scratch', 'N', 20), A('Rosnado Maldito', 'Cursed Hiss', 'NN', 30, [{ t: 'weaken', v: 20 }])],
+    fl: ['Ninguém ousa chegar perto dela enquanto o gato estiver olhando.', 'No one dares come close while the cat is watching.'] });
+  cr('h5_03', { aff: 'neu', race: 'hero', hp: 120, ret: 2, reg: 'valc', rar: 'R', from: 'h5_02', n: ['Cora, Dama do Gato Abissal', 'Cora, Lady of the Abyssal Cat'], s: ['A Protegida do Abismo', 'Ward of the Abyss'],
+    ab: ab('Pacto Felino', 'Feline Pact', 'catGuard', { dr: 10, thorns: 20 }),
+    atk: [A('Garras do Protetor', 'Protector’s Claws', 'NN', 50, [{ t: 'vengeance', v: 40 }]), A('Fúria do Gato Abissal', 'Abyssal Cat Fury', 'NNN', 80, [{ t: 'cond', c: 'madness' }, { t: 'guard', v: 20 }])],
+    fl: ['Quando Cora levanta a mão, o gato deixa de ser pequeno.', 'When Cora raises her hand, the cat stops being small.'] });
+
 
   // ---- nomes revisados e facções (de lore.js) ----
   Object.keys(G.RENAME || {}).forEach((id) => { const c = CARDS[id]; if (!c) return; const r = G.RENAME[id]; c.name = L(r[0][0], r[0][1]); if (r[1]) c.sub = L(r[1][0], r[1][1]); });
@@ -422,18 +436,18 @@
     spectral: { n: L('Espectral', 'Spectral'), fl: L('Metade aqui, metade no além. Difícil de acertar, impossível de esquecer.', 'Half here, half beyond. Hard to hit, impossible to forget.') }
   };
   const VN = {
-    blood: { ign: [['Mordida de Brasa', 'Ember Bite'], ['Banquete em Chamas', 'Burning Feast']], sac: [['Martírio', 'Martyrdom'], ['Sangue Bendito', 'Hallowed Blood']], occ: [['Presas da Noite', 'Night Fangs'], ['Festim Carmesim', 'Crimson Revel']], ene: [['Choque Sangrento', 'Bloody Shock'], ['Tempestade Rubra', 'Red Storm']], pri: [['Dente Selvagem', 'Wild Fang'], ['Caçada Sangrenta', 'Blood Hunt']] },
-    eclipse: { ign: [['Cinza Sufocante', 'Choking Ash'], ['Sol Negro', 'Black Sun']], sac: [['Prece Sombria', 'Dark Prayer'], ['Juízo Eclipsado', 'Eclipsed Judgment']], occ: [['Toque do Vazio', 'Void Touch'], ['Marca do Eclipse', 'Eclipse Mark']], ene: [['Faísca Negra', 'Black Spark'], ['Raio Eclipsado', 'Eclipsed Bolt']], pri: [['Seiva Negra', 'Black Sap'], ['Uivo do Eclipse', 'Eclipse Howl']] },
-    ancestral: { ign: [['Brasa Antiga', 'Ancient Ember'], ['Muralha de Fogo', 'Wall of Fire']], sac: [['Bênção Antiga', 'Ancient Blessing'], ['Égide Ancestral', 'Ancestral Aegis']], occ: [['Sussurro Antigo', 'Ancient Whisper'], ['Mortalha Ancestral', 'Ancestral Shroud']], ene: [['Runa Antiga', 'Ancient Rune'], ['Escudo de Trovão', 'Thunder Shield']], pri: [['Canto da Raiz', 'Root Chant'], ['Casca Ancestral', 'Ancestral Bark']] },
-    spectral: { ign: [['Chama Fantasma', 'Ghost Flame'], ['Passo de Cinzas', 'Ash Step']], sac: [['Luz Errante', 'Wandering Light'], ['Ascensão Espectral', 'Spectral Rise']], occ: [['Garra Fantasma', 'Phantom Claw'], ['Atravessar o Véu', 'Cross the Veil']], ene: [['Raio Fantasma', 'Phantom Bolt'], ['Salto Estático', 'Static Leap']], pri: [['Flecha Espírito', 'Spirit Arrow'], ['Vento do Além', 'Wind Beyond']] }
+    blood: { ign: [['Mordida de Brasa', 'Ember Bite'], ['Banquete em Chamas', 'Burning Feast']], sac: [['Martírio', 'Martyrdom'], ['Sangue Bendito', 'Hallowed Blood']], occ: [['Presas da Noite', 'Night Fangs'], ['Festim Carmesim', 'Crimson Revel']], ene: [['Choque Sangrento', 'Bloody Shock'], ['Tempestade Rubra', 'Red Storm']], pri: [['Dente Selvagem', 'Wild Fang'], ['Caçada Sangrenta', 'Blood Hunt']], neu: [['Arranhão Carmesim', 'Crimson Scratch'], ['Fúria da Lua Rubra', 'Red Moon Fury']] },
+    eclipse: { ign: [['Cinza Sufocante', 'Choking Ash'], ['Sol Negro', 'Black Sun']], sac: [['Prece Sombria', 'Dark Prayer'], ['Juízo Eclipsado', 'Eclipsed Judgment']], occ: [['Toque do Vazio', 'Void Touch'], ['Marca do Eclipse', 'Eclipse Mark']], ene: [['Faísca Negra', 'Black Spark'], ['Raio Eclipsado', 'Eclipsed Bolt']], pri: [['Seiva Negra', 'Black Sap'], ['Uivo do Eclipse', 'Eclipse Howl']], neu: [['Garra Eclipsada', 'Eclipsed Claw'], ['Sombra do Eclipse', 'Eclipse Shadow']] },
+    ancestral: { ign: [['Brasa Antiga', 'Ancient Ember'], ['Muralha de Fogo', 'Wall of Fire']], sac: [['Bênção Antiga', 'Ancient Blessing'], ['Égide Ancestral', 'Ancestral Aegis']], occ: [['Sussurro Antigo', 'Ancient Whisper'], ['Mortalha Ancestral', 'Ancestral Shroud']], ene: [['Runa Antiga', 'Ancient Rune'], ['Escudo de Trovão', 'Thunder Shield']], pri: [['Canto da Raiz', 'Root Chant'], ['Casca Ancestral', 'Ancestral Bark']], neu: [['Selo Antigo', 'Ancient Seal'], ['Guarda Ancestral', 'Ancestral Guard']] },
+    spectral: { ign: [['Chama Fantasma', 'Ghost Flame'], ['Passo de Cinzas', 'Ash Step']], sac: [['Luz Errante', 'Wandering Light'], ['Ascensão Espectral', 'Spectral Rise']], occ: [['Garra Fantasma', 'Phantom Claw'], ['Atravessar o Véu', 'Cross the Veil']], ene: [['Raio Fantasma', 'Phantom Bolt'], ['Salto Estático', 'Static Leap']], pri: [['Flecha Espírito', 'Spirit Arrow'], ['Vento do Além', 'Wind Beyond']], neu: [['Tiro Fantasma', 'Phantom Shot'], ['Rajada Espectral', 'Spectral Volley']] }
   };
-  const VCOND = { ign: { t: 'cond', c: 'burn' }, sac: { t: 'cond', c: 'stun', coin: true }, occ: { t: 'cond', c: 'poison' }, ene: { t: 'cond', c: 'stun', coin: true }, pri: { t: 'cond', c: 'poison' } };
+  const VCOND = { ign: { t: 'cond', c: 'burn' }, sac: { t: 'cond', c: 'stun', coin: true }, occ: { t: 'cond', c: 'poison' }, ene: { t: 'cond', c: 'stun', coin: true }, pri: { t: 'cond', c: 'poison' }, neu: { t: 'cond', c: 'madness', coin: true } };
   const RUP = { C: 'U', U: 'R', R: 'E', E: 'E', L: 'L' };
-  const ev = (a) => Math.round(((a.dmg || 0) + G.sum(a.fx, (f) => (f.t === 'coins' ? f.n * f.v / 2 : f.t === 'coinPlus' ? f.v / 2 : 0))) / 10) * 10;
+  const ev = (a) => Math.round(((a.dmg || 0) + G.sum(a.fx, (f) => (f.t === 'coins' ? f.n * f.v / 2 : f.t === 'coinPlus' ? f.v / 2 : f.t === 'roulette' ? 1.5 * f.v : f.t === 'twinShot' ? f.v * 0.6 : f.t === 'vengeance' ? f.v * 0.5 : 0))) / 10) * 10;
   ORDER.filter((id) => CARDS[id].kind === 'creature').forEach((id, i) => {
-    const b = CARDS[id]; const th = ['blood', 'eclipse', 'ancestral', 'spectral'][i % 4]; const nm = VN[th][b.aff];
+    const b = CARDS[id]; const th = ['blood', 'eclipse', 'ancestral', 'spectral'][i % 4]; const nm = VN[th][b.aff] || VN[th].neu;
     const srt = b.attacks.slice().sort((x, y) => x.cost.length - y.cost.length); const big = srt[srt.length - 1]; const light = srt.length > 1 ? srt[0] : null;
-    const lc = light ? light.cost.slice() : [b.aff === 'pri' ? 'neu' : b.aff]; const ld = light ? Math.max(10, ev(light)) : 10; const bc = big.cost.slice(); const bd = Math.max(10, ev(big));
+    const lc = light ? light.cost.slice() : [b.aff === 'pri' || b.aff === 'neu' ? 'neu' : b.aff]; const ld = light ? Math.max(10, ev(light)) : 10; const bc = big.cost.slice(); const bd = Math.max(10, ev(big));
     let A1, A2, hp = b.hp, ret = b.ret;
     const mk = (n, cost, dmg, fx, x) => Object.assign({ name: L(n[0], n[1]), cost, dmg, fx: fx || [] }, x || {});
     if (th === 'blood') { A1 = mk(nm[0], lc, ld + 10, [{ t: 'recoil', v: 10 }]); A2 = mk(nm[1], bc, bd + 10, [{ t: 'healSelf', v: 20 }]); hp -= 10; }
@@ -673,7 +687,10 @@
     handDisrupt: (f, l) => (f.coin ? coinPre(l) : '') + (l === 'en' ? 'the opponent discards 1 random card from their hand.' : 'o oponente descarta 1 carta aleatória da mão.'),
     tag: (f, l) => l === 'en' ? `Does ${f.v} more damage for each other ${G.TAGS[f.tag].en} creature you have in play.` : `Causa ${f.v} a mais para cada outra criatura ${G.TAGS[f.tag].pt} que você tiver em jogo.`,
     switchSelf: (f, l) => l === 'en' ? 'You may switch this creature with 1 of your Reserve creatures.' : 'Você pode trocar esta criatura por 1 criatura da sua Reserva.',
-    forceSwitch: (f, l) => l === 'en' ? 'The opponent switches their Active with 1 of their Reserve creatures (their choice).' : 'O oponente troca o Ativo dele por 1 criatura da Reserva dele, à escolha dele.'
+    forceSwitch: (f, l) => l === 'en' ? 'The opponent switches their Active with 1 of their Reserve creatures (their choice).' : 'O oponente troca o Ativo dele por 1 criatura da Reserva dele, à escolha dele.',
+    twinShot: (f, l) => l === 'en' ? `Also deal ${f.v} to 1 enemy Reserve creature (or +${f.v} to Active if none).` : `Também causa ${f.v} a 1 criatura da Reserva inimiga (ou +${f.v} no Ativo se não houver Reserva).`,
+    roulette: (f, l) => l === 'en' ? `Flip 3 coins: +${f.v} per Sun. 3 Suns: strip 1 Charge & Stun. 0 Suns: draw 2.` : `Lance 3 moedas: +${f.v} por Sol. 3 Sóis: descarte 1 Carga e Atordoe. 0 Sóis: compre 2 cartas.`,
+    vengeance: (f, l) => l === 'en' ? `If this creature already has damage, this attack does ${f.v} more damage.` : `Se esta criatura já tiver dano, este ataque causa ${f.v} a mais.`
   };
   const SNIPE_T = (l) => l === 'en' ? 'Choose 1 of the opponent’s creatures (Active or Reserve) and deal this damage to it. Weakness and Resistance apply only to the Active.'
     : 'Escolha 1 criatura do oponente (Ativo ou Reserva) e cause este dano a ela. Fraqueza e Resistência só valem para o Ativo.';
@@ -703,7 +720,9 @@
     searchA: (a, l) => l === 'en' ? 'Once during your turn, you may search your deck for 1 basic Charge and put it into your hand. Shuffle your deck.' : 'Uma vez durante o seu turno, você pode procurar no seu deck 1 Carga básica e colocá-la na mão. Embaralhe o deck.',
     moveA: (a, l) => l === 'en' ? 'Once during your turn, you may move 1 Charge from 1 of your creatures to another.' : 'Uma vez durante o seu turno, você pode mover 1 Carga de uma de suas criaturas para outra.',
     enterDraw: (a, l) => l === 'en' ? `When you play this creature from your hand to your Reserve, draw ${a.n} ${plCard(a.n, l)}.` : `Quando você jogar esta criatura da mão para a Reserva, compre ${a.n} ${plCard(a.n, l)}.`,
-    enterSearch: (a, l) => l === 'en' ? 'When you play this creature from your hand to your Reserve, you may search your deck for 1 Awakened creature and put it into your hand. Shuffle your deck.' : 'Quando você jogar esta criatura da mão para a Reserva, você pode procurar no seu deck 1 criatura Desperta e colocá-la na mão. Embaralhe o deck.'
+    enterSearch: (a, l) => l === 'en' ? 'When you play this creature from your hand to your Reserve, you may search your deck for 1 Awakened creature and put it into your hand. Shuffle your deck.' : 'Quando você jogar esta criatura da mão para a Reserva, você pode procurar no seu deck 1 criatura Desperta e colocá-la na mão. Embaralhe o deck.',
+    cyberSight: (a, l) => l === 'en' ? 'Ignores Resistance, damage reductions and Reserve protection.' : 'Ignora Resistência, reduções de dano e proteções da Reserva inimiga.',
+    catGuard: (a, l) => l === 'en' ? `This creature takes ${a.dr} less damage from attacks. If it is your Active and takes damage from an attack, deal ${a.thorns} damage to the attacking creature.` : `Esta criatura sofre ${a.dr} a menos de dano de ataques. Se for seu Ativo e sofrer dano de um ataque, cause ${a.thorns} de dano à criatura atacante.`
   };
   G.abilityText = (a, lang) => ABT[a.k](a, lang);
   G.ACTIVE_ABILITIES = ['drawA', 'healA', 'accelA', 'condA', 'swapA', 'searchA', 'moveA'];
@@ -888,6 +907,7 @@
           if (f.t === 'recoil') d -= f.v * 0.5; if (f.t === 'exhaust') d -= 25; if (f.t === 'discardSelf') d -= f.n * 12; if (f.t === 'tag') d += f.v * 0.6;
           if (f.t === 'perBench') d += f.v * 1.8; if (f.t === 'perCharge') d += f.v * 3; if (f.t === 'perDmg') d += f.pct != null ? Math.min(f.max || 60, f.pct * 0.6) : f.v * 3; if (f.t === 'seal') d += 6;
           if (f.t === 'switchSelf' || f.t === 'forceSwitch') d += 8; if (f.t === 'weaken' || f.t === 'expose') d += f.v * 0.6; if (f.t === 'guard') d += f.v * 0.4; if (f.t === 'handDisrupt') d += 8; if (f.t === 'stripOpp') d += 10; if (f.t === 'steal') d += 16;
+          if (f.t === 'twinShot') d += f.v * 0.9; if (f.t === 'roulette') d += 1.5 * f.v + 12; if (f.t === 'vengeance') d += f.v * 0.55;
         });
         if (a.snipe) d += 10;
         const eff = d / Math.max(1, a.cost.length);

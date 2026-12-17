@@ -73,8 +73,9 @@
     const a = g.P[p].active; const atk = g.c(a).attacks[i]; const op = g.P[1 - p];
     let best = { s: -1, target: op.active, dmg: 0, ko: false };
     const targets = atk.snipe ? g.inPlay(1 - p) : [op.active];
+    const cyber = g.c(a).ab && g.c(a).ab.k === 'cyberSight';
     for (const t of targets) {
-      const dmg = t === op.active ? g.previewAttack(a, i, t).dmg : (g.benchProtected(1 - p) ? 0 : g.baseDamage(a, t, atk, {}));
+      const dmg = t === op.active ? g.previewAttack(a, i, t).dmg : ((!cyber && g.benchProtected(1 - p)) ? 0 : g.baseDamage(a, t, atk, {}));
       const left = g.hpLeft(t);
       let s = smartOverkill ? Math.min(dmg, left) : dmg;
       if (dmg >= left) s += 110 * H.prizesFor(g, t) + 20 + (H.winningKO(g, p, t) ? 350 : 0); else s += Math.min(dmg, left) * 0.2;
@@ -87,10 +88,14 @@
         case 'recoil': s -= f.v * (smartOverkill ? 0.9 : 0.6); if (g.hpLeft(a) <= f.v) s -= 60 * H.prizesFor(g, a); break;
         case 'healSelf': s += Math.min(g.I(a).dmg || 0, f.v) * 0.7; break;
         case 'healTeam': s += G.sum(g.inPlay(p), (x) => Math.min(g.I(x).dmg || 0, f.v)) * 0.6; break;
-        case 'benchHit': if (op.bench.length && !g.benchProtected(1 - p)) {
+        case 'benchHit': if (op.bench.length && (cyber || !g.benchProtected(1 - p))) {
           if (f.all) op.bench.forEach((x) => { s += f.v * 0.8; if (g.hpLeft(x) <= f.v) s += 80 * H.prizesFor(g, x); });
           else s += op.bench.some((x) => g.hpLeft(x) <= f.v) ? 90 : f.v * 0.8;
         } break;
+        case 'twinShot': if (op.bench.length && (cyber || !g.benchProtected(1 - p))) {
+          s += op.bench.some((x) => g.hpLeft(x) <= f.v) ? 95 : f.v * 0.85;
+        } break;
+        case 'roulette': s += 6; break;
         case 'discardSelf': s -= (smartOverkill ? 22 : 12) * f.n; break;
         case 'stripOpp': s += !best.ko && op.active && (g.I(op.active).att || []).length ? (f.coin ? 10 : 20) : 0; break;
         case 'steal': s += op.active && (g.I(op.active).att || []).length ? (f.coin ? 14 : 26) : 0; break;
