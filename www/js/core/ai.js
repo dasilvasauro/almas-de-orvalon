@@ -174,6 +174,7 @@
         case 'effect': return this.scoreEffect(g, p, g.c(a.u), drawFirst);
         case 'action': return this.scoreAction(g, p, g.c(a.u), drawFirst);
         case 'god': return this.scoreGod(g, p, g.c(a.u));
+        case 'trap': return this.scoreTrap(g, p, g.c(a.u));
         case 'ability': return this.scoreAbility(g, p, a, drawFirst);
         case 'retreat': return this.scoreRetreat(g, p, a);
       }
@@ -353,6 +354,19 @@
       if (c.god === 'nyxara' && !pl.hand.some((x) => g.c(x).kind === 'charge' && g.c(x).aff === 'ene')) s -= 8;
       return s;
     }
+    scoreTrap(g, p, c) {
+      const pl = g.P[p]; const op = g.P[1 - p];
+      const thr = H.threat(g, p);
+      let s = 34;
+      if (c.trig === 'onAttack') s += thr >= 40 ? 22 : 10;
+      else if (c.trig === 'onKO') s += (pl.active && thr >= g.hpLeft(pl.active)) ? 32 : 8;
+      else if (c.trig === 'onSpell') s += op.hand.length >= 3 ? 20 : 10;
+      else if (c.trig === 'onAttach') s += g.turn <= 8 ? 22 : 12;
+      else if (c.trig === 'onAscend') s += op.bench.length > 0 ? 16 : 8;
+      else if (c.trig === 'onBench') s += op.bench.length < G.CFG.BENCH ? 16 : 2;
+      else if (c.trig === 'onEquip') s += 12;
+      return s + (c.rarity === 'E' ? 8 : c.rarity === 'R' ? 5 : 0);
+    }
     scoreAbility(g, p, a, drawFirst) {
       const s0 = g.abilitySource(a.u).find((x) => x.src === (a.src || 'ab')); if (!s0) return 0; const pl = g.P[p]; const df = drawFirst || 0;
       switch (s0.a.k) {
@@ -437,7 +451,7 @@
           return (pl.bench.length < 4 ? 30 : 8) + G.cardPower(c) / 3 + (pl.hand.some((x) => g.c(x).from === c.id) ? 15 : 0);
         case 'charge': { const n = pl.hand.filter((x) => g.c(x).kind === 'charge').length; return Math.max(5, 40 - n * 12) + Math.max(0, ...g.inPlay(p).map((x) => H.progress(g, x, c.aff))) * 0.05; }
         case 'action': return c.act === 'seal' ? 34 : 30;
-        case 'effect': return 22; case 'relic': return 20; case 'god': return 16; case 'marker': return 10;
+        case 'effect': return 22; case 'trap': return 24; case 'relic': return 20; case 'god': return 16; case 'marker': return 10;
       }
       return 10;
     }
@@ -565,8 +579,15 @@
       if (rng() < q) addC(CONT[opt.aff], 1);
       if (rng() < q * 0.8) addC(GOD[opt.aff], 1);
     }
-    const trainers = G.CARD_ORDER.map((id) => G.CARDS[id]).filter((c) => ['effect', 'relic', 'action', 'god', 'marker'].includes(c.kind) && allowed(c) && have(c.id) > 0);
+    // inclui 1-2 Armadilhas em decks da IA quando disponíveis
+    const trapPool = G.CARD_ORDER.map((id) => G.CARDS[id]).filter((c) => c.kind === 'trap' && allowed(c) && have(c.id) > 0);
+    if (trapPool.length && rng() < 0.72) {
+      const nTraps = 1 + (q > 0.55 && rng() < 0.6 ? 1 : 0);
+      for (let k = 0; k < nTraps; k++) addC(trapPool[rng.int(trapPool.length)].id, 1);
+    }
+    const trainers = G.CARD_ORDER.map((id) => G.CARDS[id]).filter((c) => ['effect', 'trap', 'relic', 'action', 'god', 'marker'].includes(c.kind) && allowed(c) && have(c.id) > 0);
     const markersIn = () => deck.filter((id) => G.CARDS[id].kind === 'marker').length;
+    const trapsIn = () => deck.filter((id) => G.CARDS[id].kind === 'trap').length;
     const ncTarget = 25 + rng.int(3);
     let guard = 0;
     while (nonCharge() < ncTarget && guard++ < 400) {
@@ -575,6 +596,7 @@
       if (c.kind === 'effect' && c.fx.some((f) => f.t === 'affAtkUp' && !affs.includes(f.aff))) continue;
       if (c.kind === 'relic' && c.r.only && !affs.includes(c.r.only)) continue;
       if (c.kind === 'marker' && markersIn() >= (q > 0.6 ? 2 : 4)) continue;
+      if (c.kind === 'trap' && trapsIn() >= 4) continue;
       if (q > 0.6 && rng() > 0.5 + G.cardPower(c) / 80) continue;
       addC(c.id, 1);
     }

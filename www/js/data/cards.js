@@ -34,7 +34,7 @@
   };
   G.KIND = {
     creature: L('Criatura', 'Creature'), effect: L('Efeito', 'Effect'), relic: L('Relíquia', 'Relic'), god: L('Deus', 'God'),
-    marker: L('Marcador', 'Marker'), charge: L('Carga', 'Charge'), action: L('Ação', 'Action')
+    marker: L('Marcador', 'Marker'), charge: L('Carga', 'Charge'), action: L('Ação', 'Action'), trap: L('Armadilha', 'Trap')
   };
 
   // ---------- Lore ----------
@@ -650,6 +650,31 @@
   cg('m_10', 'ene', 'Carga Energética', 'Storm Charge');
   G.CHARGE_OF = { neu: 'm_06', ign: 'm_07', sac: 'm_08', occ: 'm_09', ene: 'm_10' };
 
+  // ======================= ARMADILHAS (SELOS OCULTOS) =======================
+  const tr = (id, rar, pt, en, trig, fx) => add({ id, kind: 'trap', art: id, rarity: rar, name: L(pt, en), trig, fx });
+  // Gatilho: quando o Ativo do oponente atacar (onAttack)
+  tr('t1_01', 'C', 'Emboscada de Espinhos', 'Thorn Ambush', 'onAttack', { red: 30, back: 20 });
+  tr('t1_02', 'U', 'Espelho da Ruptura', 'Mirror of the Rupture', 'onAttack', { minDmg: 50, reflectHalf: true });
+  tr('t1_03', 'C', 'Névoa do Desvio', 'Mist of Misdirection', 'onAttack', { red: 40, cond: 'trance' });
+  tr('t1_04', 'R', 'Muro de Ossos', 'Wall of Bones', 'onAttack', { negate: true, seal: true });
+  tr('t1_05', 'E', 'Força do Espelho Sombrio', 'Dark Mirror Force', 'onAttack', { red: 30, back: 30, backBench: 30 });
+  // Gatilho: quando o oponente ligar uma Carga da mão (onAttach)
+  tr('t1_06', 'C', 'Alçapão do Sepulcro', 'Sepulchre Pitfall', 'onAttach', { strip: true, dmg: 10 });
+  tr('t1_07', 'R', 'Sifão Oculto', 'Hidden Siphon', 'onAttach', { steal: true });
+  // Gatilho: quando o oponente Ascender uma criatura (onAscend)
+  tr('t1_08', 'U', 'Selo da Queda', 'Seal of the Fall', 'onAscend', { dmg: 30, benchDmg: 40, stunOrPoison: true });
+  tr('t1_09', 'U', 'Correntes da Estagnação', 'Chains of Stagnation', 'onAscend', { dmg: 30, strip: true });
+  // Gatilho: quando o oponente jogar um Efeito ou Ação (onSpell)
+  tr('t1_10', 'E', 'Anulação Arcana', 'Arcane Negation', 'onSpell', { negate: true, draw: 1 });
+  tr('t1_11', 'C', 'Preço do Grimório', 'Grimoire’s Toll', 'onSpell', { oppActiveDmg: 20, draw: 2 });
+  // Gatilho: quando uma criatura sua for derrotada por um ataque (onKO)
+  tr('t1_12', 'R', 'Pacto Póstumo', 'Posthumous Pact', 'onKO', { back: 40, draw: 2 });
+  tr('t1_13', 'U', 'Chamado da Cripta', 'Call of the Crypt', 'onKO', { revive: true, fallbackDraw: 1 });
+  // Gatilho: quando o oponente jogar uma criatura Desperta na Reserva (onBench)
+  tr('t1_14', 'C', 'Fosso das Sombras', 'Shadow Pitfall', 'onBench', { dmg: 30, draw: 1 });
+  // Gatilho: quando o oponente jogar uma Relíquia ou Deus (onEquip)
+  tr('t1_15', 'U', 'Heresia Oculta', 'Hidden Heresy', 'onEquip', { negate: true, oppActiveDmg: 20 });
+
   // ======================= GERADOR DE TEXTO =======================
   const aN = (aff, lang, pl) => { const a = G.AFF[aff]; return lang === 'en' ? a.en : (pl ? a.ptPl : a.pt); };
   const cN = (c, lang) => G.COND[c][lang];
@@ -873,6 +898,51 @@
     ? (lang === 'en' ? 'Pays 1 Neutral cost. When attached to a Primal creature, heal 10 damage from it.' : 'Paga 1 custo Neutro. Quando ligada a uma criatura Primal, cure 10 de dano dela.')
     : (lang === 'en' ? `Pays 1 ${aN(card.aff, lang)} cost or 1 Neutral cost.` : `Paga 1 custo ${aN(card.aff, lang)} ou 1 custo Neutro.`);
 
+  const TRAP_TRIG = {
+    onAttack: (f, l) => f.minDmg
+      ? (l === 'en' ? `When the opponent’s Active deals ${f.minDmg}+ damage with an attack: ` : `Quando o Ativo do oponente causar ${f.minDmg}+ de dano em um ataque: `)
+      : (l === 'en' ? 'When the opponent’s Active attacks: ' : 'Quando o Ativo do oponente atacar: '),
+    onAttach: (f, l) => l === 'en' ? 'When the opponent attaches a Charge from hand: ' : 'Quando o oponente ligar uma Carga da mão: ',
+    onAscend: (f, l) => l === 'en' ? 'When the opponent Ascends a creature: ' : 'Quando o oponente Ascender uma criatura: ',
+    onSpell: (f, l) => l === 'en' ? 'When the opponent plays an Effect or Action: ' : 'Quando o oponente jogar um Efeito ou Ação: ',
+    onKO: (f, l) => l === 'en' ? 'When one of your creatures is defeated by an attack: ' : 'Quando uma criatura sua for derrotada por um ataque: ',
+    onBench: (f, l) => l === 'en' ? 'When the opponent plays an Awakened creature to their Reserve: ' : 'Quando o oponente jogar uma criatura Desperta na Reserva: ',
+    onEquip: (f, l) => l === 'en' ? 'When the opponent plays a Relic or God: ' : 'Quando o oponente jogar uma Relíquia ou Deus: '
+  };
+  G.trapText = function (card, lang) {
+    const f = card.fx || {}; const out = [];
+    if (card.trig === 'onAttack') {
+      if (f.negate) out.push(lang === 'en' ? 'Prevent all damage from that attack.' : 'Anule todo o dano daquele ataque.');
+      if (f.red) out.push(lang === 'en' ? `Reduce that attack’s damage by ${f.red}.` : `Reduza o dano daquele ataque em ${f.red}.`);
+      if (f.reflectHalf) out.push(lang === 'en' ? 'Reflect half that damage back to the attacker.' : 'Reflita metade desse dano de volta ao atacante.');
+      if (f.back && f.backBench) out.push(lang === 'en' ? `Deal ${f.back} damage to the attacker and all opponent’s Reserve creatures.` : `Cause ${f.back} de dano ao atacante e a toda a Reserva inimiga.`);
+      else if (f.back) out.push(lang === 'en' ? `Deal ${f.back} damage to the attacker.` : `Cause ${f.back} de dano ao atacante.`);
+      if (f.cond) out.push(lang === 'en' ? `The attacker is now ${cN(f.cond, lang)}.` : `O atacante fica ${cN(f.cond, lang)}.`);
+      if (f.seal) out.push(lang === 'en' ? 'The attacker can’t retreat next turn.' : 'O atacante não pode recuar no próximo turno.');
+    } else if (card.trig === 'onAttach') {
+      if (f.strip) out.push(lang === 'en' ? `Discard that Charge and put ${f.dmg} damage on that creature.` : `Descarte aquela Carga e coloque ${f.dmg} de dano na criatura.`);
+      if (f.steal) out.push(lang === 'en' ? 'Steal that Charge and attach it to your Active.' : 'Roube aquela Carga e ligue-a diretamente ao seu Ativo.');
+    } else if (card.trig === 'onAscend') {
+      if (f.stunOrPoison) out.push(lang === 'en' ? `Put ${f.dmg} damage on it and Stun it (or ${f.benchDmg} damage if on Reserve).` : `Coloque ${f.dmg} de dano nela e Atordoe-a (ou ${f.benchDmg} de dano se na Reserva).`);
+      else if (f.strip) out.push(lang === 'en' ? `Put ${f.dmg} damage on it and discard 1 Charge from it.` : `Coloque ${f.dmg} de dano nela e descarte 1 Carga dela.`);
+    } else if (card.trig === 'onSpell') {
+      if (f.negate) out.push(lang === 'en' ? 'Cancel that card (discard it with no effect).' : 'Cancele aquela carta (vai ao descarte sem efeito).');
+      if (f.oppActiveDmg) out.push(lang === 'en' ? `Put ${f.oppActiveDmg} damage on the opponent’s Active.` : `Coloque ${f.oppActiveDmg} de dano no Ativo do oponente.`);
+      if (f.draw) out.push(lang === 'en' ? `Draw ${f.draw} ${plCard(f.draw, lang)}.` : `Compre ${f.draw} ${plCard(f.draw, lang)}.`);
+    } else if (card.trig === 'onKO') {
+      if (f.back) out.push(lang === 'en' ? `Put ${f.back} damage on the attacking creature.` : `Coloque ${f.back} de dano na criatura atacante.`);
+      if (f.draw) out.push(lang === 'en' ? `Draw ${f.draw} ${plCard(f.draw, lang)}.` : `Compre ${f.draw} ${plCard(f.draw, lang)}.`);
+      if (f.revive) out.push(lang === 'en' ? 'Put 1 Awakened creature from your discard onto your Reserve (or draw 1 card if full).' : 'Reviva 1 criatura Desperta do descarte na sua Reserva (ou compre 1 carta se cheia).');
+    } else if (card.trig === 'onBench') {
+      if (f.dmg) out.push(lang === 'en' ? `Put ${f.dmg} damage on that creature.` : `Coloque ${f.dmg} de dano nessa criatura.`);
+      if (f.draw) out.push(lang === 'en' ? `Draw ${f.draw} ${plCard(f.draw, lang)}.` : `Compre ${f.draw} ${plCard(f.draw, lang)}.`);
+    } else if (card.trig === 'onEquip') {
+      if (f.negate) out.push(lang === 'en' ? 'Destroy that Relic or God immediately (no effect).' : 'Destrua aquela Relíquia ou Deus imediatamente (sem efeito).');
+      if (f.oppActiveDmg) out.push(lang === 'en' ? `Put ${f.oppActiveDmg} damage on the opponent’s Active.` : `Coloque ${f.oppActiveDmg} de dano no Ativo do oponente.`);
+    }
+    return (TRAP_TRIG[card.trig] ? TRAP_TRIG[card.trig](f, lang) : '') + out.join(' ');
+  };
+
   G.cardText = function (c, lang) {
     switch (c.kind) {
       case 'effect': return G.effectText(c, lang);
@@ -881,6 +951,7 @@
       case 'action': return G.actionText(c, lang);
       case 'marker': return G.markerText(c, lang);
       case 'charge': return G.chargeText(c, lang);
+      case 'trap': return G.trapText(c, lang);
       default: return '';
     }
   };

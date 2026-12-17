@@ -328,7 +328,19 @@
     'news.hubChip': ['Novidades: {t}', 'News: {t}'],
     'news.highlights': ['Destaques da atualização', 'Update highlights'],
     'news.goShop': ['Ver pacote no Santuário', 'View pack in Sanctum'],
-    'news.tapCard': ['Toque na carta para inspecionar em tamanho real', 'Tap the card to inspect full size']
+    'news.tapCard': ['Toque na carta para inspecionar em tamanho real', 'Tap the card to inspect full size'],
+    'news.galleryT': ['Todas as {n} novas cartas (toque para ver)', 'All {n} new cards (tap to inspect)'],
+    'trap.badge': ['Selo Oculto', 'Hidden Seal'],
+    'd.trap': ['Armadilha', 'Trap'],
+    'd.trapSet': ['Selo Oculto', 'Hidden Seal'],
+    'd.trapSecret': ['Selo Oculto do oponente — só é revelado quando disparar!', 'Opponent’s Hidden Seal — stays secret until triggered!'],
+    'd.trapActivated': ['Armadilha Ativada!', 'Trap Activated!'],
+    'act.trap': ['Baixar Selo Oculto (virado)', 'Set Hidden Seal (face-down)'],
+    'why.trapFull': ['Você já tem uma Armadilha armada no tabuleiro.', 'You already have a Trap set on the board.'],
+    'why.trapUsed': ['Você já baixou uma Armadilha neste turno.', 'You already set a Trap this turn.'],
+    'log.trapSet': ['{name} baixou um Selo Oculto (virado para baixo).', '{name} set a Hidden Seal (face-down).'],
+    'log.trapTrigger': ['Armadilha de {name} disparou: {card}!', '{name}’s Trap triggered: {card}!'],
+    'm.trap': ['Baixe {c} virada para baixo como Selo Oculto para surpreender o oponente.', 'Set {c} face-down as a Hidden Seal to ambush the opponent.']
   };
   G.TIPS = {
     pt: ['A Fraqueza soma +30 de dano. Ciclo: Sagrada > Oculta > Primal > Energética > Ígnea > Sagrada.', 'Lendas entregam 2 Almas quando derrotadas. Proteja-as.', 'Só 1 Carga por turno: decida cedo quem será seu próximo atacante.', 'Enfraquecer reduz o próximo ataque do oponente; Expor aumenta o dano que ele sofre. Recuar limpa os dois.', 'Atordoado e Em Transe impedem o Recuo — mas cartas de troca ignoram isso.', 'Deck vazio não é derrota imediata: a cada turno sem comprar, o oponente pega 1 Alma.', 'Marcadores se ativam sozinhos ao entrar na mão e ainda repõem a carta.', 'Só 1 Ação por turno. Guarde o Selamento Rúnico para puxar uma presa fácil da Reserva.', 'Deuses afetam os dois lados: confira quantas criaturas da afinidade cada um tem.', 'Variantes contam como o mesmo personagem no limite de 3 cópias.', 'Quem começa não ataca no primeiro turno: use-o para montar a Reserva.', 'O construtor de decks mostra o estilo e as fraquezas do seu baralho.'],

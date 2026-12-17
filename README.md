@@ -4,6 +4,11 @@ Jogo de cartas colecionáveis offline, com a jogabilidade central do Pokémon TC
 
 
 
+## Novidades da 1.10.0
+- **Cartas de Armadilha (Selos Ocultos) — 15 novas cartas (`t1_01` a `t1_15`):** nova mecânica reativa inspirada nos clássicos de TCG! Prepare até 1 Armadilha virada para baixo no slot dedicado do tabuleiro (1 por turno); ela permanece oculta para o oponente e dispara automaticamente no turno inimigo com revelação animada e efeito sonoro exclusivo.
+- **7 gatilhos reativos completos:** Ataque (*Emboscada de Espinhos*, *Espelho da Ruptura*, *Névoa do Desvio*, *Muro de Ossos*, *Força do Espelho Sombrio*), Carga ligada (*Alçapão do Sepulcro*, *Sifão Oculto*), Ascensão (*Selo da Queda*, *Correntes da Estagnação*), Feitiço/Ação (*Anulação Arcana*, *Preço do Grimório*), Nocaute (*Pacto Póstumo*, *Chamado da Cripta*), Reserva (*Fosso das Sombras*) e Relíquia/Deus (*Heresia Oculta*).
+- **Booster dedicado + integração total:** novo pacote **Câmara das Armadilhas** no Santuário (aba *Por Tipo*, com 5 Armadilhas garantidas e 1 Rara+), suporte completo na IA, no filtro da Coleção/Editor de Deck, no Mentor e na seção de **Novidades** com galeria interativa para inspecionar todas as 15 cartas.
+
 ## Novidades da 1.9.0
 - **Novos personagens da classe Neutra (Sem-Bandeira):** **Kyle** (*O Pistoleiro do Olho Rubro*, Rara, sem evolução, com variante *Espectral* e ataques inovadores *Tiro Duplo* e *Roleta do Pistoleiro* + Dom *Mira Cibernética*) e **Cora** (*A Garota e seu Gato Endemoniado*, Desperta mais frágil + evolução **Cora, Dama do Gato Abissal** com *Pacto Felino* e *Garras do Protetor*, além das variantes *Lua Sangrenta* e *Eclipse*), acompanhados do novo booster **Selos dos Sem-Bandeira** no Santuário.
 - **Seção de Novidades no aplicativo:** nova tela dedicada no Hub com selo de atualização não lida, notas da versão, destaques detalhados de cada personagem e inspeção direta das cartas, evoluções e variantes.

@@ -69,6 +69,13 @@
       if (this.mp) this.bindMP();
       this.root.addEventListener('click', (e) => {
         const tk = e.target.closest('.tok[data-u]'); if (tk) { this.onTok(tk.dataset.u); return; }
+        const tp = e.target.closest('.ptrap[data-trap]'); if (tp) {
+          const p = +tp.dataset.trap; const u = this.g.P[p] && this.g.P[p].trap;
+          if (!u || !this.g.inst[u]) return;
+          if (this.cfg.spectate || p === this.handP()) G.ui.zoom(this.g.inst[u].id);
+          else G.ui.toast(t('d.trapSecret'));
+          return;
+        }
         const ct = e.target.closest('.cont[data-u],.pdom .card[data-u]'); if (ct) { const u = ct.dataset.u; if (u && this.g.inst[u]) G.ui.zoom(this.g.inst[u].id); return; }
         const pl = e.target.closest('[data-pile]'); if (pl && pl.dataset.pile.startsWith('discard')) this.showDiscard(+pl.dataset.pile.slice(-1));
       });
@@ -260,7 +267,7 @@
       return g.turn + ':' + g.cur + ':' + this.handP() + ':' + (this.canAct() ? 1 : 0) + ':' + (this.tmode ? 't' : '') + ':' + (this.askState ? 'a' : '') + '|' +
         [0, 1].map((p) => {
           const pl = g.P[p];
-          return [tokSig(pl.active), pl.bench.map(tokSig).join(','), pl.hand.join(','), pl.god || '', pl.conts.map((x) => x.uid + ':' + x.exp).join(','), pl.prizes.length, pl.deck.length, pl.discard.length, pl.flags ? (pl.flags.attached ? 1 : 0) + '' + (pl.flags.action ? 1 : 0) + '' + (pl.flags.retreated ? 1 : 0) : ''].join(';');
+          return [tokSig(pl.active), pl.bench.map(tokSig).join(','), pl.hand.join(','), pl.god || '', pl.trap || '', pl.conts.map((x) => x.uid + ':' + x.exp).join(','), pl.prizes.length, pl.deck.length, pl.discard.length, pl.flags ? (pl.flags.attached ? 1 : 0) + '' + (pl.flags.action ? 1 : 0) + '' + (pl.flags.retreated ? 1 : 0) + '' + (pl.flags.trap ? 1 : 0) : ''].join(';');
         }).join('|');
     }
     // atualização leve in-place de HP, condições e cargas (evita reconstruir o DOM inteiro durante ataques!)
@@ -299,6 +306,7 @@
     }
     pileEl(p, k) { return this.root.querySelector(`[data-pile="${k}${p}"]`); }
     godEl(p) { return this.root.querySelector(`.pdom[data-god="${p}"]`); }
+    trapEl(p) { return this.root.querySelector(`.ptrap[data-trap="${p}"]`); }
     rectOf(n) { return n ? n.getBoundingClientRect() : null; }
     destRect(u) {
       const g = this.g; const I = g.inst[u]; if (!I) return null; const pl = g.P[I.owner];
@@ -307,6 +315,7 @@
       if (pl.prizes.includes(u)) return this.rectOf(this.pileEl(I.owner, 'prize'));
       for (const x of g.allInPlay()) { const J = g.inst[x]; if ((J.att || []).includes(u) || J.relic === u || (J.under || []).includes(u)) return this.rectOf(this.tokEl(x)); }
       if (pl.god === u) return this.rectOf(this.godEl(I.owner));
+      if (pl.trap === u) return this.rectOf(this.trapEl(I.owner));
       return null;
     }
     flip(before) {
@@ -685,7 +694,14 @@
     }
     renderRow(p) {
       const g = this.g; const pl = g.P[p]; const z = this.z['row' + this.slot(p)];
-      const conts = el('div.side', pl.conts.map((x) => el('div.cont', { dataset: { u: x.uid } }, G.ui.card(g.inst[x.uid].id, { mini: true, noW: true }), el('b', String(Math.max(1, Math.ceil((x.exp - g.turn + 1) / 2)))))));
+      const isMine = this.cfg.spectate || p === this.handP();
+      const trapNode = el('div.ptrap' + (pl.trap ? '.hastrap' : '') + (isMine && pl.trap ? '.mine' : ''), {
+        dataset: { trap: p },
+        title: pl.trap ? (isMine ? G.cardName(g.inst[pl.trap].id) : t('d.trapSet')) : t('d.trap')
+      }, pl.trap
+        ? el('div.trapback', el('span.trapsig', '✦'), el('small', isMine ? t('d.trapSet') : '?'))
+        : t('d.trap'));
+      const conts = el('div.side.trapside', trapNode, ...pl.conts.map((x) => el('div.cont', { dataset: { u: x.uid } }, G.ui.card(g.inst[x.uid].id, { mini: true, noW: true }), el('b', String(Math.max(1, Math.ceil((x.exp - g.turn + 1) / 2)))))));
       const godCard = pl.god ? (() => { const c = G.ui.card(g.inst[pl.god].id, { mini: true, noW: true }); c.dataset.u = pl.god; return c; })() : t('d.dominion');
       const godAff = pl.god ? G.AFF[g.c(pl.god).aff] : null;
       const dom = el('div.dom.pdom' + (pl.god ? '.hasgod' : ''), { dataset: { god: p }, style: godAff ? { '--gc': godAff.color, '--gg': godAff.glow } : null }, godCard);
@@ -759,6 +775,7 @@
         if (a.type === 'bench') this.z['bench' + this.slot(this.g.cur)].classList.add('drop');
         if (['effect', 'action'].includes(a.type)) this.z.mid.classList.add('zoneglow');
         if (a.type === 'god') { const gd = this.godEl(this.g.cur); if (gd) gd.classList.add('zoneglow'); this.z.mid.classList.add('zoneglow'); }
+        if (a.type === 'trap') { const tp = this.trapEl(this.g.cur); if (tp) tp.classList.add('zoneglow'); this.z.mid.classList.add('zoneglow'); }
       });
       G.audio.play('card');
       return { el: clone, acts, card };
@@ -771,7 +788,7 @@
       let a = null;
       if (tk) a = drag.acts.find((x) => x.target === tk.dataset.u);
       if (!a && bench) a = drag.acts.find((x) => x.type === 'bench');
-      if (!a && ev.clientY < handR.top - 10) a = drag.acts.find((x) => ['effect', 'action', 'god', 'bench'].includes(x.type));
+      if (!a && ev.clientY < handR.top - 10) a = drag.acts.find((x) => ['effect', 'action', 'god', 'trap', 'bench'].includes(x.type));
       if (a) this.doAct(a); else this.render();
     }
     async doAct(a) {
@@ -796,6 +813,7 @@
         case 'relic': return t('why.noRelicTarget');
         case 'action': return pl.flags.action ? t('why.actionUsed') : (p === g.first && g.turn === 1) ? t('why.firstAction') : t('why.noEffect');
         case 'god': return pl.flags.god ? t('why.godUsed') : t('why.sameGod');
+        case 'trap': return pl.trap ? t('why.trapFull') : t('why.trapUsed');
         case 'effect': return c.mode === 'cont' && pl.conts.length >= G.CFG.CONT_SLOTS ? t('why.contFull') : t('why.noEffect');
         case 'marker': return t('why.marker');
       }
@@ -810,6 +828,7 @@
         let lb; switch (a.type) {
           case 'bench': lb = t('act.bench'); break; case 'ascend': lb = t('act.ascend', { n: G.cardName(g.inst[a.target].id) }); break;
           case 'attach': lb = t('act.attach', { n: G.cardName(g.inst[a.target].id), p: pos(a.target) }); break; case 'relic': lb = t('act.relic', { n: G.cardName(g.inst[a.target].id), p: pos(a.target) }); break;
+          case 'trap': lb = t('act.trap'); break;
           default: lb = t('act.play');
         }
         box.appendChild(el('button.btn.primary', { onclick: () => { sh.close(); this.doAct(a); } }, lb));
@@ -895,7 +914,7 @@
       const g = this.g; const p = req.p; const pl = g.P[p];
       let pool = req.options.slice();
       if (req.showAll) { const src = req.from === 'deck' ? pl.deck : req.from === 'discard' ? pl.discard : req.from === 'opphand' ? (req.all || g.P[1 - p].hand) : req.from === 'hand' ? pl.hand : req.options; pool = G.uniq(src.concat(req.options)); }
-      const ord = ['creature', 'effect', 'relic', 'action', 'god', 'marker', 'charge'];
+      const ord = ['creature', 'effect', 'trap', 'relic', 'action', 'god', 'marker', 'charge'];
       pool.sort((a, b) => (ord.indexOf(g.c(a).kind) - ord.indexOf(g.c(b).kind)) || (G.CARD_ORDER.indexOf(g.inst[a].id) - G.CARD_ORDER.indexOf(g.inst[b].id)));
       const max = req.max == null ? 1 : req.max, min = req.min == null ? 1 : req.min; const sel = new Set();
       const ok = el('button.btn.primary', {}, max === 0 ? t('ok') : t('confirm')); const cnt = el('small.muted');
@@ -963,6 +982,7 @@
         case 'effect': txt = t('m.effect', { c: n(a.u), d: G.effectText(g.c(a.u), G.lang) }); break;
         case 'action': txt = t('m.action', { c: n(a.u), d: G.actionText(g.c(a.u), G.lang) }); break;
         case 'god': txt = t('m.god', { c: n(a.u), a: G.L(G.AFF[g.c(a.u).aff]) }); break;
+        case 'trap': txt = t('m.trap', { c: n(a.u) }); break;
         case 'ability': txt = t('m.ability', { c: n(a.u) }); break;
         case 'retreat': txt = t('m.retreat', { c: n(g.P[p].active), b: n(a.target) }); break;
         case 'attack': {
@@ -1205,10 +1225,35 @@
         case 'ascend': { G.audio.play('rare'); this.render(); await this.wait(380); const n = this.tokEl(d.u); if (n) { const [x, y] = this.center(n); const gc = G.AFF[g.c(d.u).aff].glow; this.beam(x, y, gc); G.fx.soul(x, y, [gc, '#fff']); this.groundPulse(x, y, gc, 300, 1200, 'divine'); } return this.wait(350); }
         case 'god': { G.audio.play('choir', [57, 64, 69]); const gcol = G.AFF[g.c(d.u).aff].glow || '#ffe08a'; this.groundPulse(null, null, gcol, Math.max(innerWidth, innerHeight) * 0.72, 1300, 'divine'); await this.showcase(d.u, 900); this.render(); const dz = this.godEl(d.p); if (dz) { const [x, y] = this.center(dz); this.beam(x, y, gcol); } await this.godWave(d.p, d.u); return; }
         case 'godPassive': return this.godWave(d.p, d.u, { passive: !!d.passive });
+        case 'trapSet': {
+          G.audio.play('trap_set'); this.render(); await this.wait(280);
+          const tp = this.trapEl(d.p);
+          if (tp) {
+            const [x, y] = this.center(tp);
+            G.fx.ring(x, y, ['#ff4a8d', '#9b1d52']);
+            this.groundPulse(x, y, '#a81c58', 210, 820);
+          }
+          return this.wait(180);
+        }
+        case 'trapTrigger': {
+          G.audio.play('trap_trigger');
+          this.render();
+          const cx = innerWidth / 2, cy = innerHeight * 0.45;
+          this.mcircleXY(cx, cy, '#ff3a7a');
+          this.groundPulse(cx, cy, '#d81b60', Math.min(innerWidth, innerHeight) * 0.85, 1350, 'impact');
+          G.fx.burst(cx, cy, { n: 26, color: ['#ff4a8d', '#ffd27a', '#9b1d52', '#ffffff'], spd: 5.2, grav: 0.04, size: 2.3, life: 34, streak: true });
+          this.shake(6);
+          const id = d.id || (d.u && this.g.inst[d.u] && this.g.inst[d.u].id);
+          const s = el('div.showcase.trapshow', el('div.trapban', t('d.trapActivated')), id ? G.ui.card(id, { w: Math.min(innerWidth * 0.6, 244) }) : null);
+          this.root.appendChild(s);
+          await this.wait(1150);
+          s.remove();
+          return;
+        }
         case 'reveal': {
           const card = g.c(d.u); const kk = card.kind;
           const pal = G.pal(card.id);
-          const col = kk === 'action' ? '#4a88ff' : kk === 'god' ? '#ffe08a' : kk === 'marker' ? '#d4deea' : (pal && pal[0]) || '#6fe3d6';
+          const col = kk === 'action' ? '#4a88ff' : kk === 'god' ? '#ffe08a' : kk === 'trap' ? '#e03c78' : kk === 'marker' ? '#d4deea' : (pal && pal[0]) || '#6fe3d6';
           if (kk === 'effect' || kk === 'action' || kk === 'god') this.mcircleXY(innerWidth / 2, innerHeight * 0.45, col);
           this.groundPulse(innerWidth / 2, innerHeight * 0.48, col, Math.min(innerWidth, innerHeight) * 0.82, 1250);
           return this.showcase(d.u, d.marker ? 900 : (this.humans[d.p] && d.p === this.handP() && !this.cfg.spectate ? 550 : 1000));

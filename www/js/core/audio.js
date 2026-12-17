@@ -139,6 +139,18 @@
       tone('sawtooth', 190, t, 0.24, 0.18, null, 68);
       tone('sine', 105, t + 0.03, 0.26, 0.48, null, 36);
     },
+    trap_set: (t) => {
+      tone('sine', 108, t, 0.26, 0.42, null, 42);
+      noiseBurst(t, 0.12, 'bandpass', 1400, 2.2, 0.22, null, 480);
+      [293.7, 349.2].forEach((f, i) => tone('triangle', f, t + 0.04 + i * 0.05, 0.34, 0.08));
+    },
+    trap_trigger: (t) => {
+      const out = g(0.95); send(out, 0.65);
+      tone('sine', 150, t, 0.32, 0.56, null, 38);
+      noiseBurst(t, 0.14, 'highpass', 3600, 1.1, 0.42, null, 1100);
+      [440, 554.4, 659.3, 880].forEach((f, i) => tone('sawtooth', f, t + i * 0.035, 0.52 - i * 0.05, 0.11 - i * 0.015, out, f * 1.03));
+      tone('sine', 1318.5, t + 0.11, 0.55, 0.12, out);
+    },
     slash: (t) => { noiseBurst(t, 0.17, 'highpass', 6500, 0.8, 0.45, null, 1400); [1250, 2310, 3720].forEach((f, i) => tone('sine', f, t + 0.02, 0.35 - i * 0.08, 0.05)); },
     hit: (t) => { tone('sine', 70, t, 0.3, 0.6, null, 34); noiseBurst(t, 0.12, 'lowpass', 500, 0.7, 0.4); },
     blood: (t) => { for (let i = 0; i < 3; i++) noiseBurst(t + i * 0.04, 0.06, 'bandpass', 480 + i * 160, 1.6, 0.2); tone('sine', 160, t, 0.16, 0.16, null, 55); },

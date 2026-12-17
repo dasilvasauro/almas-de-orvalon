@@ -6,6 +6,74 @@
 
   G.NEWS = [
     {
+      id: 'v1_10_0',
+      version: 'v1.10.0',
+      date: L('17 Dez 2026', 'Dec 17, 2026'),
+      tag: L('Nova Mecânica · 15 Cartas', 'New Mechanic · 15 Cards'),
+      title: L('Selos Ocultos: Chegam as Cartas de Armadilha!', 'Hidden Seals: Trap Cards Arrive!'),
+      bannerArt: 't1_05',
+      summary: L(
+        'A maior mudança tática de Orvalon chegou: você agora pode preparar 1 Carta de Armadilha virada para baixo no seu campo! O adversário sabe que existe um Selo Oculto à espreita, mas só descobre qual é quando cair na condição de ativação — interrompendo ataques, anulando feitiços, roubando Cargas ou virando o duelo no próprio turno inimigo.',
+        'Orvalon’s biggest tactical shift has arrived: you can now set 1 Trap Card face-down on your side of the board! Your opponent sees a Hidden Seal waiting, yet only discovers which one when they trigger its condition — negating attacks, canceling spells, stealing Charges or flipping the duel on the enemy’s own turn.'
+      ),
+      spotlights: [
+        {
+          cardId: 't1_05',
+          badge: L('Armadilha · Épica · Contra Ataque', 'Trap · Epic · On Attack'),
+          title: L('Força do Espelho Sombrio', 'Dark Mirror Force'),
+          desc: L(
+            'Inspirada nos grandes clássicos de cartas armadilha: quando o adversário declara um ataque contra o seu Ativo, o espelho desperta, reduz o golpe em 30 e devolve 30 de dano no atacante e 30 em cada criatura da Reserva inimiga!',
+            'Inspired by classic trap cards: when the opponent declares an attack against your Active, the mirror awakens, cuts the blow by 30 and reflects 30 damage to the attacker plus 30 to every enemy Reserve creature!'
+          ),
+          points: [
+            L('Gatilho: quando o oponente declarar um ataque.', 'Trigger: when the opponent declares an attack.'),
+            L('Reduz 30 de dano do ataque, devolve 30 ao atacante e 30 a toda a Reserva inimiga.', 'Reduces the attack’s damage by 30, deals 30 back to the attacker and 30 to all enemy Reserve creatures.'),
+            L('Punição devastadora contra decks agressivos de campo cheio.', 'Devastating punishment against full-board aggro decks.')
+          ],
+          buttons: [
+            { id: 't1_05', label: L('Ver Força do Espelho', 'View Mirror Force') },
+            { id: 't1_04', label: L('Ver Muro de Ossos', 'View Wall of Bones') },
+            { id: 't1_02', label: L('Ver Espelho da Ruptura', 'View Rupture Mirror') }
+          ]
+        },
+        {
+          cardId: 't1_10',
+          badge: L('Armadilha · Épica · Contra Feitiço', 'Trap · Epic · On Spell'),
+          title: L('Anulação Arcana & Contra-Jogadas', 'Arcane Negation & Counter-Plays'),
+          desc: L(
+            'As Armadilhas cobrem 7 gatilhos diferentes: Ataque, Carga ligada, Ascensão, Feitiço/Ação, Nocaute, Reserva e Relíquia/Deus. Com Anulação Arcana você cancela completamente o próximo Efeito ou Ação inimigo antes que ele resolva!',
+            'Traps span 7 distinct triggers: Attack, Charge attached, Ascension, Spell/Action, KO, Reserve entry and Relic/God. With Arcane Negation you completely cancel the enemy’s next Effect or Action before it resolves!'
+          ),
+          points: [
+            L('Anulação Arcana (Épica): cancela o próximo Efeito ou Ação do oponente e ainda faz você comprar 1 carta.', 'Arcane Negation (Epic): cancels the opponent’s next Effect or Action and lets you draw 1 card.'),
+            L('Sifão Oculto (Rara): quando o oponente liga uma Carga, rouba aquela Carga direto para o seu Ativo!', 'Hidden Siphon (Rare): when the opponent attaches a Charge, steals it straight onto your Active!'),
+            L('Pacto Póstumo (Rara): se o seu Ativo for nocauteado, causa 40 no atacante e compra 2 cartas para o contra-ataque.', 'Posthumous Pact (Rare): if your Active is KO’d, deals 40 to the attacker and draws 2 cards for the counter-strike.')
+          ],
+          buttons: [
+            { id: 't1_10', label: L('Ver Anulação Arcana', 'View Arcane Negation') },
+            { id: 't1_07', label: L('Ver Sifão Oculto', 'View Hidden Siphon') },
+            { id: 't1_12', label: L('Ver Pacto Póstumo', 'View Posthumous Pact') }
+          ]
+        }
+      ],
+      gallery: [
+        't1_01', 't1_02', 't1_03', 't1_04', 't1_05',
+        't1_06', 't1_07', 't1_08', 't1_09', 't1_10',
+        't1_11', 't1_12', 't1_13', 't1_14', 't1_15'
+      ],
+      whereToFind: L(
+        'Onde encontrar: Novo pacote "Câmara das Armadilhas" no Santuário (aba Por Tipo — 5 Cartas de Armadilha garantidas, com 1 Rara+!), além de Selos de Orvalon, Decretos de Orvalon, Galeria de Reflexos e Baú do Coliseu.',
+        'Where to pull: New "Chamber of Traps" booster in the Sanctum (By Type tab — 5 guaranteed Trap Cards with 1 Rare+!), plus Seals of Orvalon, Orvalon Decrees, Gallery of Reflections and Coliseum Chest.'
+      ),
+      shopPack: 'traps',
+      shopTab: 'kind',
+      highlights: [
+        L('<b>Slot exclusivo de Selo Oculto:</b> até 1 Armadilha preparada por jogador (máx. 1 preparada por turno). Toque na sua própria Armadilha para espiar qual carta preparou; o inimigo vê apenas o selo fechado.', '<b>Dedicated Hidden Seal slot:</b> up to 1 Trap set per player (max 1 set per turn). Tap your own Trap to peek at it; your opponent only sees the sealed card back.'),
+        L('<b>7 gatilhos reativos automáticos:</b> disparam no turno adversário ao declarar ataque, ligar Carga, Ascender, usar Efeito/Ação, nocautear, baixar criatura na Reserva ou equipar Relíquia/Deus.', '<b>7 automatic reactive triggers:</b> fire during the enemy turn on attack declaration, Charge attach, Ascension, Effect/Action cast, KO, Reserve summon or Relic/God equip.'),
+        L('<b>IA e Deckbuilder completos:</b> a IA agora monta decks com Armadilhas e sabe prepará-las no momento certo; filtro "Armadilha" adicionado na Coleção e no Editor de Deck.', '<b>Full AI & Deckbuilder support:</b> the AI now runs Traps and sets them strategically; new "Trap" filter added to Collection and Deck Editor.')
+      ]
+    },
+    {
       id: 'v1_9_0',
       version: 'v1.9.0',
       date: L('17 Dez 2026', 'Dec 17, 2026'),

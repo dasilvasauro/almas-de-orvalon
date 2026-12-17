@@ -42,8 +42,8 @@
     }
     makePlayer(i, p) {
       const pl = {
-        i, name: p.name, avatar: p.avatar, title: p.title || '', deck: [], hand: [], discard: [], prizes: [], active: null, bench: [], conts: [], god: null, flags: {}, mulligans: 0, pendingMk: [],
-        st: { dmg: 0, kos: 0, kosAff: {}, prizes: 0, effects: [], relics: [], creatures: [], gods: [], actions: 0, conds: {}, heals: 0, attacks: 0, ascends: 0, maxHit: 0, turns: 0, charges: 0, retreats: 0, abilities: 0, markers: 0, legendKos: 0, minDiff: 0 }
+        i, name: p.name, avatar: p.avatar, title: p.title || '', deck: [], hand: [], discard: [], prizes: [], active: null, bench: [], conts: [], god: null, trap: null, flags: {}, mulligans: 0, pendingMk: [],
+        st: { dmg: 0, kos: 0, kosAff: {}, prizes: 0, effects: [], relics: [], creatures: [], gods: [], actions: 0, traps: 0, conds: {}, heals: 0, attacks: 0, ascends: 0, maxHit: 0, turns: 0, charges: 0, retreats: 0, abilities: 0, markers: 0, legendKos: 0, minDiff: 0 }
       };
       p.deck.forEach((id) => pl.deck.push(this.newInst(id, i)));
       return pl;
@@ -161,6 +161,7 @@
         for (const z of ['deck', 'hand', 'discard', 'prizes', 'bench']) { const i = pl[z].indexOf(u); if (i >= 0) pl[z].splice(i, 1); }
         if (pl.active === u) pl.active = null;
         if (pl.god === u) pl.god = null;
+        if (pl.trap === u) pl.trap = null;
         pl.conts = pl.conts.filter((x) => x.uid !== u);
       }
       for (const k in this.inst) {
@@ -363,6 +364,10 @@
       if (!pl.hand.includes(u) || c.kind !== 'god' || pl.flags.god) return false;
       return !(pl.god && this.inst[pl.god].id === c.id);
     }
+    canTrap(p, u) {
+      const pl = this.P[p]; const c = this.c(u);
+      return pl.hand.includes(u) && c.kind === 'trap' && !pl.trap && !pl.flags.trap;
+    }
     canAction(p, u) {
       const pl = this.P[p]; const c = this.c(u);
       if (!pl.hand.includes(u) || c.kind !== 'action' || pl.flags.action) return false;
@@ -494,6 +499,7 @@
         case 'effect': return this.canEffect(p, a.u);
         case 'action': return this.canAction(p, a.u);
         case 'god': return this.canGod(p, a.u);
+        case 'trap': return this.canTrap(p, a.u);
         case 'ability': return this.canAbility(p, a.u, a.src);
         case 'retreat': return this.canRetreat(p, a.target);
         case 'attack': return this.canAttack(p, a.i);
@@ -516,6 +522,7 @@
         } else if (c.kind === 'effect') { if (!seen['e' + key] && this.canEffect(p, u)) { seen['e' + key] = 1; out.push({ type: 'effect', u }); } }
         else if (c.kind === 'action') { if (!seen['x' + key] && this.canAction(p, u)) { seen['x' + key] = 1; out.push({ type: 'action', u }); } }
         else if (c.kind === 'god') { if (!seen['g' + key] && this.canGod(p, u)) { seen['g' + key] = 1; out.push({ type: 'god', u }); } }
+        else if (c.kind === 'trap') { if (!seen['t' + key] && this.canTrap(p, u)) { seen['t' + key] = 1; out.push({ type: 'trap', u }); } }
       });
       mine.forEach((u) => this.abilitySource(u).forEach((s) => { if (this.canAbility(p, u, s.src)) out.push({ type: 'ability', u, src: s.src }); }));
       if (this.retreatBlocked(p) === null) pl.bench.forEach((t) => out.push({ type: 'retreat', target: t }));
@@ -536,6 +543,7 @@
           case 'effect': await this.doEffect(p, a.u); break;
           case 'action': await this.doAction(p, a.u); break;
           case 'god': await this.doGod(p, a.u); break;
+          case 'trap': await this.doTrap(p, a.u); break;
           case 'ability': await this.doAbility(p, a.u, a.src); break;
           case 'retreat': await this.doRetreat(p, a.target); break;
           case 'attack': await this.doAttack(p, a.i); break;
@@ -562,6 +570,7 @@
         const pick = await this.ask(p, { purpose: 'searchBasic', options: opts, min: 0, max: 1, from: 'deck', src: u, showAll: true });
         pick.forEach((x) => this.toHand(p, x)); this.shuffle(p); await this.emit('shuffle', { p });
       }
+      await this.checkTrap(1 - p, 'onBench', { target: u, actor: p });
     }
     async doAscend(p, u, target) {
       const pl = this.P[p]; const old = this.inst[target];
@@ -576,6 +585,7 @@
       pl.st.ascends++; pl.st.creatures.push(I.id);
       this.addLog('ascend', { p, from: old.id, id: I.id });
       await this.emit('ascend', { p, u, from: target }); await this.sync();
+      await this.checkTrap(1 - p, 'onAscend', { target: u, actor: p });
     }
     async doAttach(p, u, target) {
       const pl = this.P[p];
@@ -586,7 +596,8 @@
       this.addLog('attach', { p, id: ch.id, to: this.inst[target].id });
       await this.emit('attach', { p, u, target });
       if (usedNyx && pl.god) await this.emit('godPassive', { p, god: 'nyxara', u: pl.god, target });
-      if (ch.aff === 'neu' && this.c(target).aff === 'pri') this.heal(target, 10);
+      const tr = await this.checkTrap(1 - p, 'onAttach', { chargeU: u, target, actor: p });
+      if (!tr.triggered && ch.aff === 'neu' && this.c(target).aff === 'pri') this.heal(target, 10);
       const r = this.relic(target);
       if (r && r.attachDraw && this.inst[target].inkT !== this.turn) { this.inst[target].inkT = this.turn; await this.draw(p, 1); }
       await this.sync();
@@ -596,6 +607,8 @@
       pl.st.relics.push(this.inst[u].id);
       this.addLog('relic', { p, id: this.inst[u].id, to: this.inst[target].id });
       await this.emit('relic', { p, u, target }); await this.sync();
+      const tr = await this.checkTrap(1 - p, 'onEquip', { equipU: u, target, kind: 'relic', actor: p });
+      if (tr.negated) { await this.sync(); return; }
       const r = this.c(u).r;
       switch (r.onAttach) {
         case 'draw2': await this.draw(p, 2); break;
@@ -616,6 +629,98 @@
       pl.st.gods.push(this.inst[u].id);
       this.addLog('god', { p, id: this.inst[u].id });
       await this.emit('god', { p, u }); await this.sync();
+      await this.checkTrap(1 - p, 'onEquip', { equipU: u, kind: 'god', actor: p });
+    }
+    async doTrap(p, u) {
+      const pl = this.P[p]; pl.flags.trap = true;
+      this.removeFromZones(u); pl.trap = u;
+      pl.st.traps = (pl.st.traps || 0) + 1;
+      this.addLog('trapSet', { p });
+      await this.emit('trapSet', { p, u }); await this.sync();
+    }
+    async checkTrap(defP, trigger, ctx) {
+      if (this.over || this.cur === defP) return { triggered: false };
+      const pl = this.P[defP]; const op = this.P[1 - defP];
+      if (!pl || !pl.trap) return { triggered: false };
+      const tu = pl.trap; const tc = this.c(tu);
+      if (!tc || tc.kind !== 'trap' || tc.trig !== trigger) return { triggered: false };
+      const f = tc.fx || {};
+      // Pré-condições para não desperdiçar a Armadilha
+      if (trigger === 'onAttack' && f.minDmg && (ctx.dmg || 0) < f.minDmg) return { triggered: false };
+      if (trigger === 'onAttach' && f.steal && !pl.active) return { triggered: false };
+      // Dispara a Armadilha!
+      this.toDiscard(tu);
+      this.addLog('trapTrigger', { p: defP, id: tc.id });
+      await this.emit('trapTrigger', { p: defP, u: tu, id: tc.id });
+      const res = { triggered: true, negated: false, dmg: ctx.dmg };
+      if (trigger === 'onAttack') {
+        if (f.negate) res.dmg = 0;
+        if (f.red) res.dmg = Math.max(0, (res.dmg || 0) - f.red);
+        if (f.reflectHalf && ctx.att && this.isInPlay(ctx.att)) {
+          const ref = Math.max(10, Math.floor((ctx.dmg || 0) / 2 / 10) * 10);
+          this.placeDamage(ctx.att, ref); await this.emit('damage', { u: ctx.att, v: ref, placed: true });
+        }
+        if (f.back && ctx.att && this.isInPlay(ctx.att)) {
+          this.placeDamage(ctx.att, f.back); await this.emit('damage', { u: ctx.att, v: f.back, placed: true });
+        }
+        if (f.backBench && op.bench.length) {
+          for (const bx of op.bench.slice()) { this.placeDamage(bx, f.backBench); await this.emit('damage', { u: bx, v: f.backBench, placed: true }); }
+        }
+        if (f.cond && ctx.att && this.isInPlay(ctx.att) && this.applyCond(ctx.att, f.cond, defP)) {
+          await this.emit('cond', { u: ctx.att, k: f.cond });
+        }
+        if (f.seal && ctx.att && this.isInPlay(ctx.att)) {
+          this.inst[ctx.att].effs.push({ k: 'noRetreat', exp: this.turn + 2 });
+        }
+      } else if (trigger === 'onAttach') {
+        if (f.strip && ctx.chargeU && ctx.target && this.isInPlay(ctx.target)) {
+          this.toDiscard(ctx.chargeU);
+          this.addLog('strip', { id: this.inst[ctx.chargeU].id, from: this.inst[ctx.target].id });
+          await this.emit('strip', { u: ctx.target, n: 1 });
+          if (f.dmg) { this.placeDamage(ctx.target, f.dmg); await this.emit('damage', { u: ctx.target, v: f.dmg, placed: true }); }
+        } else if (f.steal && ctx.chargeU && pl.active) {
+          this.removeFromZones(ctx.chargeU); this.inst[pl.active].att.push(ctx.chargeU);
+          this.addLog('steal', { p: defP, id: this.inst[ctx.chargeU].id, from: this.inst[ctx.target].id, to: this.inst[pl.active].id });
+          await this.emit('attach', { p: defP, u: ctx.chargeU, target: pl.active, from: ctx.target, steal: true });
+        }
+      } else if (trigger === 'onAscend') {
+        if (ctx.target && this.isInPlay(ctx.target)) {
+          const isAct = this.isActive(ctx.target);
+          const dv = (!isAct && f.benchDmg) ? f.benchDmg : (f.dmg || 30);
+          this.placeDamage(ctx.target, dv); await this.emit('damage', { u: ctx.target, v: dv, placed: true });
+          if (f.stunOrPoison && isAct && this.applyCond(ctx.target, 'stun', defP)) await this.emit('cond', { u: ctx.target, k: 'stun' });
+          if (f.strip && (this.inst[ctx.target].att || []).length) await this.stripOne(defP, ctx.target);
+        }
+      } else if (trigger === 'onSpell') {
+        if (f.negate) res.negated = true;
+        if (f.oppActiveDmg && op.active) { this.placeDamage(op.active, f.oppActiveDmg); await this.emit('damage', { u: op.active, v: f.oppActiveDmg, placed: true }); }
+        if (f.draw) await this.draw(defP, f.draw);
+      } else if (trigger === 'onKO') {
+        if (f.back && ctx.attacker && this.isInPlay(ctx.attacker)) { this.placeDamage(ctx.attacker, f.back); await this.emit('damage', { u: ctx.attacker, v: f.back, placed: true }); }
+        if (f.draw) await this.draw(defP, f.draw);
+        if (f.revive) {
+          const opts = pl.discard.filter((x) => G.isBasicCreature(this.c(x)));
+          if (opts.length && pl.bench.length < CFG.BENCH) {
+            const [t] = await this.ask(defP, { purpose: 'revive', options: opts, from: 'discard' });
+            if (t) { this.removeFromZones(t); pl.bench.push(t); this.initPlay(t); await this.emit('play', { p: defP, u: t, to: 'bench', from: 'discard' }); }
+          } else if (f.fallbackDraw) {
+            await this.draw(defP, f.fallbackDraw);
+          }
+        }
+      } else if (trigger === 'onBench') {
+        if (f.dmg && ctx.target && this.isInPlay(ctx.target)) { this.placeDamage(ctx.target, f.dmg); await this.emit('damage', { u: ctx.target, v: f.dmg, placed: true }); }
+        if (f.draw) await this.draw(defP, f.draw);
+      } else if (trigger === 'onEquip') {
+        if (f.negate && ctx.equipU) {
+          res.negated = true;
+          this.toDiscard(ctx.equipU);
+          if (ctx.kind === 'relic') await this.emit('discardRelic', { u: ctx.target });
+          if (ctx.kind === 'god') await this.emit('godGone', { p: 1 - defP, u: ctx.equipU });
+        }
+        if (f.oppActiveDmg && op.active) { this.placeDamage(op.active, f.oppActiveDmg); await this.emit('damage', { u: op.active, v: f.oppActiveDmg, placed: true }); }
+      }
+      await this.sync();
+      return res;
     }
     async doRetreat(p, target) {
       const pl = this.P[p]; const a = pl.active; const cost = this.retreatCost(a); this.rs(p).retreated = 1;
@@ -702,13 +807,17 @@
       this.removeFromZones(u);
       this.addLog('effect', { p, id: c.id });
       if (c.mode === 'cont') {
-        pl.conts.push({ uid: u, exp: this.turn + 2 });
         await this.emit('reveal', { p, u, cont: true });
+        const tr = await this.checkTrap(1 - p, 'onSpell', { spellU: u, actor: p });
+        if (tr.negated) { pl.discard.push(u); await this.sync(); return; }
+        pl.conts.push({ uid: u, exp: this.turn + 2 });
         if (c.fx.some((f) => f.t === 'condWard')) this.inPlay(p).forEach((x) => { this.inst[x].conds = {}; });
         await this.sync(); return;
       }
       pl.discard.push(u);
       await this.emit('reveal', { p, u });
+      const tr = await this.checkTrap(1 - p, 'onSpell', { spellU: u, actor: p });
+      if (tr.negated) { await this.sync(); return; }
       for (const f of c.fx) { if (this.over) break; await this.resolveEffectFx(p, f, u); }
       await this.sync();
     }
@@ -860,6 +969,8 @@
       this.removeFromZones(u); pl.discard.push(u);
       this.addLog('action', { p, id: c.id });
       await this.emit('reveal', { p, u });
+      const tr = await this.checkTrap(1 - p, 'onSpell', { spellU: u, actor: p });
+      if (tr.negated) { await this.sync(); return; }
       switch (c.act) {
         case 'swapDraw': {
           const [t] = await this.ask(p, { purpose: 'switchOwn', options: pl.bench.slice(), from: 'board' });
@@ -1036,6 +1147,10 @@
           dealt = r.dmg;
           if (ctx.useForce) this.inst[att].effs = this.inst[att].effs.filter((e) => e.k !== 'force');
           if (ctx.useAegis) this.inst[target].effs = this.inst[target].effs.filter((e) => e.k !== 'aegis');
+          if (dealt > 0) {
+            const tr = await this.checkTrap(1 - p, 'onAttack', { att, def: target, dmg: dealt, actor: p });
+            if (tr.triggered && tr.dmg != null) dealt = tr.dmg;
+          }
           await this.emit('hit', { from: att, to: target, v: dealt, weak: r.weak, res: r.res, aff: this.c(att).aff, base, atkIdx: i });
           { const S = this.rs(p); S.struck = 1; if (S.veng === 1) S.veng = 2; if (this.rk(p, 'charged') && (this.inst[att].att || []).length >= 4) S.charged = 1; if (dealt > 0) this.rs(this.inst[target].owner).shielded = 1; }
           if (dealt > 0) this.placeDamage(target, dealt);
@@ -1193,6 +1308,7 @@
           if (c.ab && c.ab.k === 'koDraw') pending.push({ draw: owner, n: c.ab.n });
           this.contsOf(owner, 'koDraw').forEach((f) => pending.push({ draw: owner, n: f.n }));
           if (r && r.koHandDisrupt && byAtk) pending.push({ disrupt: other, n: r.koHandDisrupt });
+          if (byAtk) pending.push({ trapKO: owner, attacker: ctx.attacker, koU: u });
         }
         await this.sync();
         // Almas
@@ -1210,6 +1326,7 @@
           if (x.t && this.isInPlay(x.t)) { this.placeDamage(x.t, x.v); await this.emit('damage', { u: x.t, v: x.v, placed: true }); }
           if (x.draw != null) await this.draw(x.draw, x.n);
           if (x.disrupt != null) { const P = this.P[x.disrupt]; for (let k = 0; k < x.n && P.hand.length; k++) { const y = P.hand[this.rng.int(P.hand.length)]; this.toDiscard(y); } }
+          if (x.trapKO != null) await this.checkTrap(x.trapKO, 'onKO', { attacker: x.attacker, koU: x.koU });
         }
         await this.sync();
       }

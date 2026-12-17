@@ -159,6 +159,13 @@
               el('button.btn.small' + (idx === 0 ? '.primary' : ''), { onclick: () => G.ui.zoom(b.id) }, G.L(b.label))
             )) : null));
       });
+      const gallery = (item.gallery && item.gallery.length) ? el('div.news-gallery',
+        el('h3', { style: { color: 'var(--gold2)', fontSize: '1.15rem', marginBottom: '.35rem' } }, t('news.galleryT', { n: item.gallery.length })),
+        el('div.news-tgrid', item.gallery.map((cid) => {
+          const cn = G.ui.card(cid, { w: 102, grid: true });
+          const cell = el('div.news-tcell', { onclick: () => G.ui.zoom(cid), title: G.cardName(cid) }, cn);
+          return cell;
+        }))) : null;
       return el('article.news-entry',
         el('div.news-head',
           el('span.news-ver', item.version),
@@ -168,9 +175,10 @@
         item.bannerArt ? el('div.news-hero', { style: { backgroundImage: `url(${G.artUrl(item.bannerArt)})` } }) : null,
         el('p.news-sum', G.L(item.summary)),
         spots.length ? el('div.news-spots', spots) : null,
+        gallery,
         item.whereToFind ? el('div.tip.good', el('div.col', { style: { gap: '.45rem' } },
           el('span', G.L(item.whereToFind)),
-          item.shopPack ? el('div.row', el('button.btn.small.gilded', { onclick: () => App.go('shop', 'theme') }, t('news.goShop'))) : null
+          item.shopPack ? el('div.row', el('button.btn.small.gilded', { onclick: () => App.go('shop', item.shopTab || 'theme') }, t('news.goShop'))) : null
         )) : null,
         item.highlights && item.highlights.length ? el('div',
           el('h3', { style: { color: 'var(--gold2)', fontSize: '1.15rem', marginBottom: '.25rem' } }, t('news.highlights')),
@@ -541,6 +549,7 @@
     cs.forEach((c) => {
       if (c.kind === 'effect') { ax.mag += 2; c.fx.forEach((f) => { if (['heal', 'healAll', 'healEnd', 'dmgDown', 'activeDmgDown', 'tempShield', 'benchGuard', 'condWard'].includes(f.t)) ax.def += 2; if (['condOpp', 'stripOpp', 'revealHand', 'gustOpp', 'forceSwitchOpp', 'shuffleHands', 'oppPing', 'spread'].includes(f.t)) ax.ctl += 2; if (['atkUp', 'affAtkUp', 'tempAtk'].includes(f.t)) ax.agg += 2; }); }
       if (c.kind === 'relic') { const r = c.r; if (r.atkUp || r.vsRace || r.vsAff || r.vsLegend) ax.agg += 2; if (r.dr || r.hp || r.regen || r.thorns) ax.def += 2; if (r.poisonOnAttack || r.tranceOnAttack || r.lockOppRetreat) ax.ctl += 2; }
+      if (c.kind === 'trap') { ax.def += 2; ax.ctl += 2.2; ax.mag += 1.2; }
       if (c.kind === 'action') ax.mag += 1;
     });
     ax.spd += draws * 1.2;
@@ -561,7 +570,7 @@
     const main = Object.keys(aff).sort((a, b) => aff[b] - aff[a])[0];
     if (main) tp('tip.weakTo', { a: G.L(G.AFF[G.WEAK[main]]), m: G.L(G.AFF[main]) }, 'info');
     if (!tips.some((x) => x.kind === 'bad') && n === 40) tp('tip.solid', {}, 'good');
-    return { n, kinds: { creature: cr.length, effect: by('effect'), relic: by('relic'), action: by('action'), god: by('god'), marker: by('marker'), charge: charges }, basics, legends, aff, ch, curve, ax, style, tips, draws };
+    return { n, kinds: { creature: cr.length, effect: by('effect'), trap: by('trap'), relic: by('relic'), action: by('action'), god: by('god'), marker: by('marker'), charge: charges }, basics, legends, aff, ch, curve, ax, style, tips, draws };
   };
 
   // renderização progressiva em lotes (elimina engasgos em decks/coleção no Android e PC)
@@ -644,7 +653,7 @@
       }, 28);
     };
     const drawDeck = () => {
-      const groups = [['creature', G.KIND.creature], ['effect', G.KIND.effect], ['relic', G.KIND.relic], ['action', G.KIND.action], ['god', G.KIND.god], ['marker', G.KIND.marker], ['charge', G.KIND.charge]];
+      const groups = [['creature', G.KIND.creature], ['effect', G.KIND.effect], ['trap', G.KIND.trap], ['relic', G.KIND.relic], ['action', G.KIND.action], ['god', G.KIND.god], ['marker', G.KIND.marker], ['charge', G.KIND.charge]];
       G.fill(deckList);
       groups.forEach(([k, lb]) => {
         const ids = G.uniq(cards.filter((x) => G.CARDS[x].kind === k)).sort((a, b) => G.CARD_ORDER.indexOf(a) - G.CARD_ORDER.indexOf(b)); if (!ids.length) return;
@@ -745,7 +754,7 @@
     }, el('span.muted', label), co[2] || null, el('span.v', co[1]), el('span', '▾'));
     wrap.appendChild(btn); return wrap;
   };
-  const KOPTS = () => ['all', 'creature', 'effect', 'relic', 'action', 'god', 'marker', 'charge'].map((k) => [k, k === 'all' ? t('all') : G.L(G.KIND[k])]);
+  const KOPTS = () => ['all', 'creature', 'effect', 'trap', 'relic', 'action', 'god', 'marker', 'charge'].map((k) => [k, k === 'all' ? t('all') : G.L(G.KIND[k])]);
   const AOPTS = (neu) => [['all', t('allAff')]].concat(G.AFF_LIST.map((a) => [a, G.L(G.AFF[a]), G.orb(a)]), [['neu', t('neutral'), G.orb('neu')]]);
   const ROPTS = () => [['all', t('all')]].concat('CUREL'.split('').map((r) => [r, G.L(G.RARITY[r]), el('i.rar.' + r)]));
   App.filterBar = (f, st, redraw, o) => el('div.fbar2',
