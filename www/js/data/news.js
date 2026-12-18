@@ -6,6 +6,87 @@
 
   G.NEWS = [
     {
+      id: 'v_xmas_timmy',
+      get version() { return 'v' + (G.VERSION || '1.15.0'); },
+      date: L('18 Dez 2026', 'Dec 18, 2026'),
+      tag: L('Especial de Natal · 10 Cartas', 'Christmas Special · 10 Cards'),
+      title: L('Solstício Sombrio: Booster de Natal & Timmy, o Robô de Lava!', 'Dark Solstice: Christmas Booster & Timmy the Lava Robot!'),
+      bannerArt: 'h5_04',
+      summary: L(
+        'O inverno caiu sobre Valcoroa trazendo 5 novas criaturas competitivas (10 cartas com suas variantes exclusivas)! Chega o Booster "Selos de Natal" com Pai Natal, Fantasma do Natal Presente, Fantasma do Natal Futuro e Krampus — além de Timmy, o primeiro autômato 100% robótico movido a lava com a nova mecânica de Superaquecimento e 3 habilidades!',
+        'Winter has fallen upon Valcrown, bringing 5 new competitive creatures (10 cards including their exclusive variants)! Introducing the "Christmas Seals" booster featuring Father Christmas, Ghost of Christmas Present, Ghost of Christmas Yet to Come and Krampus — plus Timmy, a 100% robotic lava-core automaton with the all-new Overheat mechanic and 3 abilities!'
+      ),
+      spotlights: [
+        {
+          cardId: 'h5_04',
+          badge: L('Sagrada · Épica · Booster de Natal', 'Sacred · Epic · Christmas Pack'),
+          title: L('Pai Natal & Os Espíritos do Solstício', 'Father Christmas & The Solstice Spirits'),
+          desc: L(
+            'Três reforços Sagrados que não precisam evoluir e chegam prontos para brilhar em qualquer deck competitivo: Pai Natal (160 PV, cura todo o time no Entre Turnos), Fantasma do Natal Presente (150 PV, compra 1 carta por turno e cresce com sua Reserva) e Fantasma do Natal Futuro (130 PV, ceifador letal que amaldiçoa quem o derruba com 30 de dano)!',
+            'Three Sacred powerhouses that need no evolution and enter ready to compete: Father Christmas (160 HP, heals your whole team Between Turns), Ghost of Christmas Present (150 HP, draws 1 card per turn and scales with your Reserve), and Ghost of Christmas Yet to Come (130 HP, grim reaper that curses its killer for 30 damage)!'
+          ),
+          points: [
+            L('Pai Natal (Épica · 160 PV): Dom Dádiva do Solstício cura 10 de todo o time no Entre Turnos + Martelo da Noite Feliz (80+ de dano).', 'Father Christmas (Epic · 160 HP): Solstice Gift heals 10 from all your creatures Between Turns + Silent Night Hammer (80+ dmg).'),
+            L('Fantasma do Natal Futuro (Rara · 130 PV): Dom Visão da Lápide devolve 30 de dano ao atacante ao cair + Dedo do Destino expõe (+20) para Foice do Amanhã (70+30).', 'Ghost of Christmas Yet to Come (Rare · 130 HP): Gravestone Vision curses its killer for 30 + Finger of Fate exposes (+20) for Scythe of Tomorrow (70+30).'),
+            L('Fantasma do Natal Presente (Rara · 150 PV): Dom Banquete da Abundância compra 1 carta/turno + Tocha da Fartura cura o time e Chama do Agora bate até 100.', 'Ghost of Christmas Present (Rare · 150 HP): Feast of Plenty draws 1/turn + Torch of Plenty heals the team and Flame of the Present hits up to 100.')
+          ],
+          buttons: [
+            { id: 'h5_04', label: L('Ver Pai Natal', 'View Father Christmas') },
+            { id: 'h5_06', label: L('Ver Natal Presente', 'View Ghost Present') },
+            { id: 'h5_05', label: L('Ver Natal Futuro', 'View Ghost Future') }
+          ]
+        },
+        {
+          cardId: 'h5_07',
+          badge: L('Oculta · Épica · Booster de Natal', 'Occult · Epic · Christmas Pack'),
+          title: L('Krampus — O Carrasco do Inverno', 'Krampus — Scourge of Winter'),
+          desc: L(
+            'O rival sombrio do Pai Natal chega na afinidade Oculta com 160 PV: suas Correntes do Castigo devolvem 20 de dano em qualquer atacante, Açoite de Bétula impede o recuo inimigo e Saco de Almas golpeia pesado (80) podendo arrancar cartas da mão adversária!',
+            'Father Christmas’s dark rival storms into the Occult affinity with 160 HP: Chains of Punishment reflects 20 damage to attackers, Birch Scourge seals retreat, and Sack of Souls hits for 80 with a chance to rip a card from the opponent’s hand!'
+          ),
+          points: [
+            L('Krampus (Épica · 160 PV): Dom Correntes do Castigo (20 de contra-dano ao ser atacado).', 'Krampus (Epic · 160 HP): Chains of Punishment (20 thorns damage when attacked).'),
+            L('Açoite de Bétula (ON · 40): impede o Ativo adversário de recuar no próximo turno.', 'Birch Scourge (ON · 40): prevents the opponent’s Active from retreating next turn.'),
+            L('Saco de Almas (OON · 80): na moeda Sol, o oponente descarta 1 carta aleatória da mão.', 'Sack of Souls (OON · 80): on Sun flip, opponent discards 1 random card from hand.')
+          ],
+          buttons: [
+            { id: 'h5_07', label: L('Ver Krampus', 'View Krampus') },
+            { id: 'h5_07v', label: L('Ver Krampus (Eclipse)', 'View Krampus (Eclipse)') }
+          ]
+        },
+        {
+          cardId: 'h5_08',
+          badge: L('Ígnea · Épica · Nova Mecânica', 'Ember · Epic · New Mechanic'),
+          title: L('Timmy — Robô de Lava & Superaquecimento', 'Timmy — Lava Robot & Overheat Mechanic'),
+          desc: L(
+            '100% mecânico, movido a lava pressurizada (com sangue de óleo preto!) e equipado com 3 habilidades: Timmy aquece +1 ponto no Entre Turnos após cada jogada sua enquanto Ativo (máx. 4). Seus ataques ficam devastadores conforme o núcleo ferve — mas se atingir 4/4 sem usar Esfriar (custo de 3 Cargas), Timmy EXPLODE causando dano total a si mesmo e 30 de dano a cada criatura da sua Reserva!',
+            '100% mechanical, powered by pressurized lava (with black oil blood!) and sporting 3 abilities: Timmy heats up +1 during Between Turns after each of your turns while Active (max 4). His attacks scale massively as his core boils — but if he hits 4/4 without using Cool Down (3 Charges), Timmy EXPLODES for lethal self-damage plus 30 damage to every creature on your Reserve!'
+          ),
+          points: [
+            L('Punho de Magma (I · 30+): +20 de dano por ponto de Calor (até 90 de dano por 1 Carga no Calor 3!).', 'Magma Piston (I · 30+): +20 damage per Heat counter (up to 90 damage for 1 Charge at Heat 3!).'),
+            L('Canhão Vulcânico (IIN · 60+): +30 de dano por ponto de Calor (até 150 de dano no Calor 3!).', 'Volcanic Cannon (IIN · 60+): +30 damage per Heat counter (up to 150 damage at Heat 3!).'),
+            L('Esfriar (INN · 3 Cargas): libera vapor, zera o Calor para 0/4 e evita aquecer naquele Entre Turnos.', 'Cool Down (INN · 3 Charges): vents steam, resets Heat to 0/4 and prevents overheating that turn.')
+          ],
+          buttons: [
+            { id: 'h5_08', label: L('Ver Timmy', 'View Timmy') },
+            { id: 'h5_08v', label: L('Ver Timmy (Ancestral)', 'View Timmy (Ancestral)') }
+          ]
+        }
+      ],
+      gallery: ['h5_04', 'h5_04v', 'h5_05', 'h5_05v', 'h5_06', 'h5_06v', 'h5_07', 'h5_07v', 'h5_08', 'h5_08v'],
+      whereToFind: L(
+        'Onde encontrar: Novo pacote "Selos de Natal" no Santuário (aba Temáticos — 2 cartas natalinas garantidas!) para Pai Natal, os Fantasmas do Natal e Krampus. Timmy pode ser encontrado em "Selos de Brasaforja", "Selos de Orvalon", "Hoste de Almas", "Baú do Coliseu" e "Selo Áureo"!',
+        'Where to pull: New "Christmas Seals" booster in the Sanctum (Themed tab — 2 guaranteed Christmas cards!) for Father Christmas, the Christmas Ghosts and Krampus. Find Timmy in "Seals of Emberforge", "Seals of Orvalon", "Host of Souls", "Coliseum Chest" and "Golden Seal"!'
+      ),
+      shopPack: 'natal',
+      shopTab: 'theme',
+      highlights: [
+        L('<b>Booster "Selos de Natal":</b> 2 cartas natalinas garantidas (base + variante/base) + 85% de chance de fragmentos natalinos para a Forja.', '<b>"Christmas Seals" Booster:</b> 2 guaranteed Christmas cards + 85% chance of Christmas Forge fragments.'),
+        L('<b>Contador de Calor ao vivo no tabuleiro:</b> acompanhe o calor do núcleo de Timmy em tempo real (🔥 0/4 → ⚠ 3/4), com efeitos de vapor ao Esfriar e explosão vulcânica em 4/4.', '<b>Live Heat Counter on the board:</b> track Timmy’s core heat in real time (🔥 0/4 → ⚠ 3/4), with steam-vent VFX on Cool Down and volcanic explosion at 4/4.'),
+        L('<b>IA treinada para Superaquecimento:</b> oponentes controlados pela IA sabem quando usar Esfriar para salvar a Reserva ou arriscar tudo para vencer na hora!', '<b>Overheat-aware AI:</b> AI opponents know when to Cool Down to protect their Reserve or go nuclear for a winning KO!')
+      ]
+    },
+    {
       id: 'v_ranked_comp',
       get version() { return 'v' + (G.VERSION || '1.14.0'); },
       date: L('18 Dez 2026', 'Dec 18, 2026'),

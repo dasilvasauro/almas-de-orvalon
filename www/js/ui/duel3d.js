@@ -27,6 +27,7 @@
       case 'coin': P.r = a.heads ? t('sun') : t('moon'); break;
       case 'win': return a.p == null ? t('log.draw') : t('log.win', { name: nm(a.p) });
       case 'lose': P.r = t('reason.' + a.reason); break;
+      case 'overheatTick': P.h = a.h; P.max = a.max; break;
     }
     return t('log.' + e.k, P);
   };
@@ -527,22 +528,31 @@
           cy += 34;
         }
 
-        // Lista compacta e super legível de ataques da criatura
-        (c.attacks || []).slice(0, 2).forEach((atk) => {
-          if (cy > H - 40) return;
+        // Lista compacta e super legível de ataques da criatura (suporta até 3 habilidades, ex.: Timmy!)
+        const isAtk3 = (c.attacks || []).length >= 3;
+        const rowH = isAtk3 ? 34 : 42, rowStep = isAtk3 ? 38 : 48;
+        (c.attacks || []).slice(0, 3).forEach((atk) => {
+          if (cy > H - 30) return;
           ctx.fillStyle = 'rgba(240,224,195,0.08)';
-          this.roundRect(ctx, 26, cy, W - 52, 42, 8); ctx.fill();
+          this.roundRect(ctx, 26, cy, W - 52, rowH, 8); ctx.fill();
           ctx.fillStyle = '#f7ecd6';
-          ctx.font = '700 21px "Alegreya Sans", sans-serif';
-          ctx.fillText(G.L(atk.name), 38, cy + 22);
+          ctx.font = (isAtk3 ? '700 19px' : '700 21px') + ' "Alegreya Sans", sans-serif';
+          ctx.fillText(G.L(atk.name), 38, cy + rowH * 0.54);
           if (atk.dmg) {
+            const hasPlus = atk.fx && atk.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance', 'perHeat', 'coins'].includes(f.t));
             ctx.textAlign = 'right';
             ctx.fillStyle = '#ffd978';
-            ctx.font = '700 24px "Alegreya Sans", sans-serif';
-            ctx.fillText(String(atk.dmg) + (atk.plus ? '+' : ''), W - 38, cy + 22);
+            ctx.font = (isAtk3 ? '700 21px' : '700 24px') + ' "Alegreya Sans", sans-serif';
+            ctx.fillText(String(atk.dmg) + (hasPlus ? '+' : ''), W - 38, cy + rowH * 0.54);
+            ctx.textAlign = 'left';
+          } else if (atk.fx && atk.fx.some((f) => f.t === 'coolDown')) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#9fe8ff';
+            ctx.font = '700 19px "Alegreya Sans", sans-serif';
+            ctx.fillText('❄️ 0/' + ((c.ab && c.ab.max) || 4), W - 38, cy + rowH * 0.54);
             ctx.textAlign = 'left';
           }
-          cy += 48;
+          cy += rowStep;
         });
 
         // Relíquia equipada agora aparece como medalhão 3D brilhante com arte real sobre a carta!
@@ -574,7 +584,7 @@
             ctx.fillText(G.L(atk.name), ox + 6, ty + 1);
             let dmgStr = atk.dmg ? String(atk.dmg) : '';
             if (atk.fx && atk.fx.some((f) => f.t === 'coins')) dmgStr = atk.dmg ? atk.dmg + '+' : atk.fx.find((f) => f.t === 'coins').v + '×';
-            else if (atk.fx && atk.dmg && atk.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance'].includes(f.t))) dmgStr += '+';
+            else if (atk.fx && atk.dmg && atk.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance', 'perHeat'].includes(f.t))) dmgStr += '+';
             if (dmgStr) {
               ctx.textAlign = 'right'; ctx.fillStyle = '#7d2018';
               ctx.font = '700 24px "Alegreya Sans", sans-serif';
@@ -2660,6 +2670,10 @@
       const maxHp = g.maxHP(uid);
       const leftHp = Math.max(0, maxHp - (I.dmg || 0));
       const badges = Object.keys(I.conds || {}).filter((k) => I.conds[k]).map((k) => ({ txt: t('cs.' + k), col: CC[k] }));
+      if (c.ab && c.ab.k === 'overheat') {
+        const h = I.heat || 0, mh = c.ab.max || 4;
+        badges.unshift({ txt: '🔥 ' + h + '/' + mh, col: h >= mh - 1 ? '#ff4a28' : '#ffb84d' });
+      }
       (I.effs || []).forEach((e) => {
         const k = { noRetreat: 'es.seal', noAtk: 'es.tired', guard: 'es.guard', atk: 'es.atk', force: 'es.force', aegis: 'es.aegis', ward: 'es.ward', feeble: 'es.feeble', expose: 'es.expose' }[e.k];
         if (k) badges.push({ txt: t(k), col: '#ffd978' });
@@ -2735,6 +2749,8 @@
           const I = g.inst[u]; if (!I) return [];
           const out = Object.keys(I.conds || {}).filter((k) => I.conds[k]);
           (I.effs || []).forEach((e) => { if (e && e.k) out.push(e.k); });
+          const cc = g.c(u);
+          if (cc && cc.ab && cc.ab.k === 'overheat' && (I.heat || 0) >= (cc.ab.max || 4) - 1 && !out.includes('burn')) out.push('burn');
           return out;
         };
 
@@ -3338,9 +3354,12 @@
       const maxHp = g.maxHP(u), leftHp = Math.max(0, maxHp - (I.dmg || 0));
       const box = el('div.d3d-pop-body');
 
-      // Resumo rápido de status, cargas e relíquia com arte!
+      // Resumo rápido de status, calor, cargas e relíquia com arte!
+      const isOh = c.ab && c.ab.k === 'overheat';
+      const curH = isOh ? (I.heat || 0) : 0, maxH = isOh ? (c.ab.max || 4) : 4;
       const meta = el('div.d3d-pop-meta',
         el('div.d3d-pop-stat', el('span', t('hp')), el('b', leftHp + ' / ' + maxHp)),
+        isOh ? el('div.d3d-pop-stat', el('span', t('d.heatLabel')), el('span.heat-pill' + (curH >= maxH - 1 ? '.crit' : curH > 0 ? '.hot' : ''), '🔥 ' + curH + '/' + maxH)) : null,
         (I.att || []).length ? el('div.d3d-pop-stat', el('span', t('d.charges')), el('span.row', { style: { gap: '2px' } }, (I.att || []).map((x) => G.orb(g.c(x).aff)))) : null);
       box.appendChild(meta);
 
@@ -3360,11 +3379,15 @@
           if (c.attacks && c.attacks.length) {
             box.appendChild(el('div.d3d-pop-sec', G.lang === 'en' ? 'Attacks' : 'Ataques'));
             c.attacks.forEach((atk, i) => {
-              const blk = g.attackBlocked(p, i); const pv = blk ? null : g.previewAttack(u, i);
-              box.appendChild(el('button.btn.small' + (blk ? '' : '.primary') + (focus === 'attack' && !blk ? '.d3d-focus' : ''), {
+              const blk = g.attackBlocked(p, i);
+              const isCool = atk.dmg === 0 && atk.fx.some((f) => f.t === 'coolDown');
+              const pv = (blk || isCool) ? null : g.previewAttack(u, i);
+              const btnCls = blk ? '' : (isCool ? '.gilded' : '.primary');
+              const rightTxt = isCool ? ('❄️ 0/' + ((c.ab && c.ab.max) || 4)) : (pv ? '≈ ' + pv.dmg + (pv.weak ? ' (+30)' : '') : '');
+              box.appendChild(el('button.btn.small' + btnCls + (focus === 'attack' && !blk ? '.d3d-focus' : ''), {
                 disabled: !!blk,
                 onclick: () => { this.closePopup(); this.doAct({ type: 'attack', i }); }
-              }, el('span.row', { style: { gap: '.3em' } }, G.costEl(g.attackCost(u, atk)), G.L(atk.name)), el('span', pv ? '≈ ' + pv.dmg + (pv.weak ? ' (+30)' : '') : '')));
+              }, el('span.row', { style: { gap: '.3em' } }, G.costEl(g.attackCost(u, atk)), G.L(atk.name)), el('span', rightTxt)));
               if (blk) box.appendChild(el('div.why', t('why.atk.' + blk)));
             });
           }
@@ -4012,6 +4035,47 @@
           G.audio.play(gore ? (bp.sfx || 'blood') : 'hit'); G.audio.play('groan');
           if (d.u) this.fx3.groundBlood(this.worldPosOf(d.u), 80, bk);
           return this.wait(380);
+        }
+        case 'coolDown': {
+          this.render(); G.audio.play('heal'); G.audio.play('charge');
+          if (d.u) {
+            const p3 = this.worldPosOf(d.u);
+            this.fx3.burst(p3, { n: 32, colors: ['#9fe8ff', '#e4fbff', '#ffffff'], spd: 4.5, up: 3.6, dur: 620 });
+            this.fx3.ring(p3, '#6fe3ff', 0.8, 4.4, 580);
+            this.fx3.flashLight(p3, '#9fe8ff', 4.5, 9, 540);
+            this.floatAtUid(d.u, t('d.cooled'), 'heal');
+          }
+          return this.wait(560);
+        }
+        case 'overheatTick': {
+          this.render(); G.audio.play('charge');
+          const crit = d.h >= (d.max || 4) - 1;
+          if (d.u) {
+            const p3 = this.worldPosOf(d.u);
+            this.fx3.burst(p3, { n: crit ? 28 : 14, colors: ['#ff6420', '#ffb830', '#ff2818'], spd: crit ? 4.8 : 3.0, up: 3.2, dur: 520 });
+            this.fx3.ring(p3, crit ? '#ff2a18' : '#ff7b24', 0.7, crit ? 4.6 : 3.2, 520);
+            this.fx3.flashLight(p3, crit ? '#ff3018' : '#ff8828', crit ? 5.2 : 3.2, 9, 500);
+            this.floatAtUid(d.u, crit ? t('d.heatCrit', { h: d.h, m: d.max }) : t('d.heatUp', { h: d.h, m: d.max }), 'dmg');
+          }
+          return this.wait(crit ? 620 : 420);
+        }
+        case 'overheatBoom': {
+          G.audio.play('hit'); G.audio.play('ko'); this.shake(0.55);
+          if (d.u) {
+            const p3 = this.worldPosOf(d.u);
+            this.fx3.burst(p3, { n: 64, colors: ['#ff3b14', '#ffa828', '#fff0a0', '#181a20'], spd: 8.5, up: 6.2, dur: 820 });
+            this.fx3.ring(p3, '#ff3a14', 1.0, 9.2, 760);
+            this.fx3.flashLight(p3, '#ff5a14', 8.5, 16, 780);
+            this.fx3.groundBlood(p3, 150, 'oil');
+          }
+          (d.bench || []).forEach((b) => {
+            const bp3 = this.worldPosOf(b);
+            this.fx3.burst(bp3, { n: 20, colors: ['#ff6420', '#ffb830'], spd: 4.2, up: 2.8, dur: 520 });
+            this.fx3.ring(bp3, '#ff6420', 0.6, 3.0, 440);
+            this.floatAtUid(b, '−' + (d.benchDmg || 30), 'dmg');
+          });
+          await this.banner(t('d.boomT'), t('d.boomSub', { v: d.benchDmg || 30 }), 1150);
+          return this.wait(340);
         }
       }
     }

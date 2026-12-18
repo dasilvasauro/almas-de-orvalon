@@ -108,8 +108,25 @@
         case 'forceSwitch': s += best.ko ? 0 : 10; break;
         case 'weaken': if (!best.ko && op.active) s += H.threat(g, p) > 0 ? f.v * 0.9 : f.v * 0.4; break;
         case 'expose': if (!best.ko) s += f.v * 0.8; break;
+        case 'coolDown': {
+          const ab = g.c(a).ab;
+          const maxH = (ab && ab.max) || 4;
+          const curH = g.I(a).heat || 0;
+          if (curH >= maxH - 1) s = 230 + g.P[p].bench.length * 42;
+          else if (curH === maxH - 2 && g.hpLeft(a) > 60) s = 12;
+          else s = -99;
+          break;
+        }
       }
     });
+    // Se criatura com Superaquecimento está no limite (3/4) e o ataque não vence a partida agora, penaliza a autodestruição!
+    const abO = g.c(a).ab;
+    if (abO && abO.k === 'overheat' && !atk.fx.some((f) => f.t === 'coolDown')) {
+      const maxH = abO.max || 4;
+      if ((g.I(a).heat || 0) >= maxH - 1 && !(best.ko && H.winningKO(g, p, best.target))) {
+        s -= 145 + g.P[p].bench.length * 32;
+      }
+    }
     return { i, s, target: best.target, dmg: best.dmg, ko: best.ko };
   };
   H.bestAttack = (g, p, smartOverkill) => {

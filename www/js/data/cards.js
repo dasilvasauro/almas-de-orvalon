@@ -423,6 +423,32 @@
     atk: [A('Garras do Protetor', 'Protector’s Claws', 'NN', 50, [{ t: 'vengeance', v: 40 }]), A('Fúria do Gato Abissal', 'Abyssal Cat Fury', 'NNN', 80, [{ t: 'cond', c: 'madness' }, { t: 'guard', v: 20 }])],
     fl: ['Quando Cora levanta a mão, o gato deixa de ser pequeno.', 'When Cora raises her hand, the cat stops being small.'] });
 
+  // ======================= ESPECIAL DE NATAL & TIMMY =======================
+  cr('h5_04', { aff: 'sac', race: 'hero', hp: 120, ret: 2, res: 'occ', reg: 'solen', rar: 'E', n: ['Pai Natal', 'Father Christmas'], s: ['O Paladino do Solstício', 'Paladin of the Solstice'],
+    ab: ab('Dádiva do Solstício', 'Solstice Gift', 'regenTeam', { v: 10 }),
+    atk: [A('Sino do Julgamento', 'Bell of Judgment', 'SN', 40, [{ t: 'healSelf', v: 20 }]), A('Martelo da Noite Feliz', 'Silent Night Hammer', 'SSN', 80, [{ t: 'vsDamaged', v: 20 }])],
+    fl: ['Na noite mais longa, traz presentes aos justos e aço sagrado aos profanos.', 'On the longest night, he brings gifts to the just and sacred steel to the wicked.'] });
+  cr('h5_05', { aff: 'sac', race: 'mon', hp: 95, ret: 1, res: 'occ', reg: 'solen', rar: 'R', n: ['Fantasma do Natal Futuro', 'Ghost of Christmas Yet to Come'], s: ['O Ceifador do Amanhã', 'Reaper of Tomorrow'],
+    ab: ab('Visão da Lápide', 'Gravestone Vision', 'curse', { v: 30 }),
+    atk: [A('Dedo do Destino', 'Finger of Fate', 'S', 20, [{ t: 'expose', v: 20 }]), A('Foice do Amanhã', 'Scythe of Tomorrow', 'SSN', 70, [{ t: 'vsDamaged', v: 30 }])],
+    fl: ['Não pronuncia uma palavra. Apenas aponta para o nome gravado na pedra fria.', 'He utters not a word — only points to the name carved in cold stone.'] });
+  cr('h5_06', { aff: 'sac', race: 'hero', hp: 110, ret: 2, reg: 'solen', rar: 'R', n: ['Fantasma do Natal Presente', 'Ghost of Christmas Present'], s: ['O Portador da Fartura', 'Bearer of Plenty'],
+    ab: ab('Banquete da Abundância', 'Feast of Plenty', 'drawA'),
+    atk: [A('Tocha da Fartura', 'Torch of Plenty', 'SN', 40, [{ t: 'healTeam', v: 10 }]), A('Chama do Agora', 'Flame of the Present', 'SSN', 60, [{ t: 'perBench', v: 10, who: 'self' }])],
+    fl: ['Onde sua tocha arde, até o inverno mais cruel floresce em ouro.', 'Where his torch burns, even the harshest winter blooms in gold.'] });
+  cr('h5_07', { aff: 'occ', race: 'mon', hp: 115, ret: 2, reg: 'umbra', rar: 'E', n: ['Krampus', 'Krampus'], s: ['O Carrasco do Inverno', 'Scourge of Winter'],
+    ab: ab('Correntes do Castigo', 'Chains of Punishment', 'thorns', { v: 20 }),
+    atk: [A('Açoite de Bétula', 'Birch Scourge', 'ON', 40, [{ t: 'seal' }]), A('Saco de Almas', 'Sack of Souls', 'OON', 80, [{ t: 'handDisrupt', coin: true }])],
+    fl: ['Se o Pai Natal traz sinos dourados, Krampus traz correntes enferrujadas e a nevasca.', 'Where Father Christmas brings golden bells, Krampus brings rusted chains and the blizzard.'] });
+  cr('h5_08', { aff: 'ign', race: 'mon', hp: 110, ret: 2, reg: 'brasa', rar: 'E', n: ['Timmy', 'Timmy'], s: ['Autômato de Núcleo de Lava', 'Lava-Core Automaton'],
+    ab: ab('Núcleo de Lava', 'Lava Core', 'overheat', { max: 4, benchDmg: 30 }),
+    atk: [
+      A('Punho de Magma', 'Magma Piston', 'I', 30, [{ t: 'perHeat', v: 20 }]),
+      A('Canhão Vulcânico', 'Volcanic Cannon', 'IIN', 50, [{ t: 'perHeat', v: 30 }]),
+      A('Esfriar', 'Cool Down', 'INN', 0, [{ t: 'coolDown' }])
+    ],
+    fl: ['Construído 100% em ferro vulcânico e lava pressurizada. Esfrie-o a tempo — ou ele leva todos juntos.', 'Built 100% of volcanic iron and pressurized lava. Cool him down in time — or he takes everyone with him.'] });
+
 
   // ---- nomes revisados e facções (de lore.js) ----
   Object.keys(G.RENAME || {}).forEach((id) => { const c = CARDS[id]; if (!c) return; const r = G.RENAME[id]; c.name = L(r[0][0], r[0][1]); if (r[1]) c.sub = L(r[1][0], r[1][1]); });
@@ -454,9 +480,27 @@
     else if (th === 'eclipse') { A1 = mk(nm[0], lc, Math.max(10, ld - 10), [Object.assign({}, VCOND[b.aff])]); A2 = mk(nm[1], bc, Math.max(10, bd - 10), [{ t: 'expose', v: 20 }]); }
     else if (th === 'ancestral') { A1 = mk(nm[0], lc, Math.max(10, ld - 10), [{ t: 'weaken', v: 20 }]); A2 = mk(nm[1], bc, Math.max(10, bd - 10), [{ t: 'guard', v: 20 }]); hp += 20; }
     else { A1 = mk(nm[0], lc, ld, [], lc.length <= 2 ? { snipe: true } : null); A2 = mk(nm[1], bc, bd, [{ t: 'switchSelf' }]); hp -= 10; ret = Math.max(0, ret - 1); }
+    let atks = [A1, A2];
+    // Preserva a mecânica exclusiva de Superaquecimento + 3 habilidades (2 ataques que escalam com Calor + Esfriar de 3 cargas) nas variantes do Timmy!
+    if (b.ab && b.ab.k === 'overheat') {
+      const coolAtk = b.attacks.find((a) => a.fx.some((f) => f.t === 'coolDown')) || A('Esfriar', 'Cool Down', 'INN', 0, [{ t: 'coolDown' }]);
+      if (th === 'ancestral') {
+        atks = [
+          mk(nm[0], ['ign'], 20, [{ t: 'perHeat', v: 20 }, { t: 'weaken', v: 20 }]),
+          mk(nm[1], ['ign', 'ign', 'neu'], 40, [{ t: 'perHeat', v: 30 }, { t: 'guard', v: 20 }]),
+          Object.assign({}, coolAtk, { cost: coolAtk.cost.slice(), fx: coolAtk.fx.map((x) => Object.assign({}, x)) })
+        ];
+      } else {
+        atks = [
+          mk(nm[0], ['ign'], 30, [{ t: 'perHeat', v: 20 }]),
+          mk(nm[1], ['ign', 'ign', 'neu'], 50, [{ t: 'perHeat', v: 30 }]),
+          Object.assign({}, coolAtk, { cost: coolAtk.cost.slice(), fx: coolAtk.fx.map((x) => Object.assign({}, x)) })
+        ];
+      }
+    }
     add(Object.assign({}, b, { id: id + 'v', art: id + 'v', variantOf: id, theme: th, rarity: RUP[b.rarity], hp, ret, tags: b.tags.slice(),
       name: L(b.name.pt + ' (' + VT[th].n.pt + ')', b.name.en + ' (' + VT[th].n.en + ')'), sub: L('Variante ' + VT[th].n.pt, VT[th].n.en + ' Variant'),
-      attacks: [A1, A2], flavor: VT[th].fl }));
+      attacks: atks, flavor: VT[th].fl }));
   });
   G.baseId = (id) => (CARDS[id] && CARDS[id].variantOf) || id;
 
@@ -465,9 +509,9 @@
   // Robôs/autômatos/drones/mechas: 'oil' (óleo preto viscoso); construtos/espíritos/plantas/elementais: fluidos coerentes.
   G.BLOOD_MAP = {
     // Robôs, autômatos, drones e máquinas metálicas -> óleo preto
-    h1_07: 'oil', h1_16: 'oil', h3_02: 'oil', h3_22: 'oil', h4_02: 'oil',
-    // Construtos sagrados de vitral -> icor dourado
-    h2_07: 'gold', h3_14: 'gold',
+    h1_07: 'oil', h1_16: 'oil', h3_02: 'oil', h3_22: 'oil', h4_02: 'oil', h5_08: 'oil',
+    // Construtos sagrados de vitral e espírito luminoso -> icor dourado
+    h2_07: 'gold', h3_14: 'gold', h5_06: 'gold',
     // Plantas vivas, mutante de seiva tóxica e aracnídeos peçonhentos -> seiva/peçonha verde
     h1_09: 'sap', h1_18: 'sap', h1_12: 'sap', h3_04: 'sap',
     // Demônios de lava pura -> magma incandescente
@@ -483,7 +527,7 @@
     // Espectros, liches, armadura vazia, esqueletos e mortos-vivos sem carne -> ectoplasma
     h3_24: 'ectoplasm', h2_05: 'ectoplasm', h1_03: 'ectoplasm', h2_19: 'ectoplasm',
     h2_01: 'ectoplasm', h2_17: 'ectoplasm', h1_11: 'ectoplasm', h2_16: 'ectoplasm',
-    h3_07: 'ectoplasm', h4_03: 'ectoplasm', h4_25: 'ectoplasm'
+    h3_07: 'ectoplasm', h4_03: 'ectoplasm', h4_25: 'ectoplasm', h5_05: 'ectoplasm'
   };
   G.BLOOD_PAL = {
     red:       { p: ['#9e1020', '#c8202f', '#5c0710'], s: ['#700814', '#a81422'], decal: ['rgba(138,8,18,.92)', 'rgba(84,4,10,.62)'], glow: '#a11d2c', sfx: 'blood' },
@@ -715,7 +759,9 @@
     forceSwitch: (f, l) => l === 'en' ? 'The opponent switches their Active with 1 of their Reserve creatures (their choice).' : 'O oponente troca o Ativo dele por 1 criatura da Reserva dele, à escolha dele.',
     twinShot: (f, l) => l === 'en' ? `Also deal ${f.v} to 1 enemy Reserve creature (or +${f.v} to Active if none).` : `Também causa ${f.v} a 1 criatura da Reserva inimiga (ou +${f.v} no Ativo se não houver Reserva).`,
     roulette: (f, l) => l === 'en' ? `Flip 3 coins: +${f.v} per Sun. 3 Suns: strip 1 Charge & Stun. 0 Suns: draw 2.` : `Lance 3 moedas: +${f.v} por Sol. 3 Sóis: descarte 1 Carga e Atordoe. 0 Sóis: compre 2 cartas.`,
-    vengeance: (f, l) => l === 'en' ? `If this creature already has damage, this attack does ${f.v} more damage.` : `Se esta criatura já tiver dano, este ataque causa ${f.v} a mais.`
+    vengeance: (f, l) => l === 'en' ? `If this creature already has damage, this attack does ${f.v} more damage.` : `Se esta criatura já tiver dano, este ataque causa ${f.v} a mais.`,
+    perHeat: (f, l) => l === 'en' ? `+${f.v} damage per Heat counter on this creature.` : `+${f.v} de dano por ponto de Calor.`,
+    coolDown: (f, l) => l === 'en' ? 'Resets Heat counter to 0 and prevents overheating this turn.' : 'Zera o Contador de Calor (0/4) e evita aquecer neste turno.'
   };
   const SNIPE_T = (l) => l === 'en' ? 'Choose 1 of the opponent’s creatures (Active or Reserve) and deal this damage to it. Weakness and Resistance apply only to the Active.'
     : 'Escolha 1 criatura do oponente (Ativo ou Reserva) e cause este dano a ela. Fraqueza e Resistência só valem para o Ativo.';
@@ -747,7 +793,8 @@
     enterDraw: (a, l) => l === 'en' ? `When you play this creature from your hand to your Reserve, draw ${a.n} ${plCard(a.n, l)}.` : `Quando você jogar esta criatura da mão para a Reserva, compre ${a.n} ${plCard(a.n, l)}.`,
     enterSearch: (a, l) => l === 'en' ? 'When you play this creature from your hand to your Reserve, you may search your deck for 1 Awakened creature and put it into your hand. Shuffle your deck.' : 'Quando você jogar esta criatura da mão para a Reserva, você pode procurar no seu deck 1 criatura Desperta e colocá-la na mão. Embaralhe o deck.',
     cyberSight: (a, l) => l === 'en' ? 'Ignores Resistance, damage reductions and Reserve protection.' : 'Ignora Resistência, reduções de dano e proteções da Reserva inimiga.',
-    catGuard: (a, l) => l === 'en' ? `This creature takes ${a.dr} less damage from attacks. If it is your Active and takes damage from an attack, deal ${a.thorns} damage to the attacking creature.` : `Esta criatura sofre ${a.dr} a menos de dano de ataques. Se for seu Ativo e sofrer dano de um ataque, cause ${a.thorns} de dano à criatura atacante.`
+    catGuard: (a, l) => l === 'en' ? `This creature takes ${a.dr} less damage from attacks. If it is your Active and takes damage from an attack, deal ${a.thorns} damage to the attacking creature.` : `Esta criatura sofre ${a.dr} a menos de dano de ataques. Se for seu Ativo e sofrer dano de um ataque, cause ${a.thorns} de dano à criatura atacante.`,
+    overheat: (a, l) => l === 'en' ? `After your turn while Active: +1 Heat (max ${a.max}). At ${a.max}, explodes (KO) and deals ${a.benchDmg} to your Reserve.` : `No Entre Turnos após sua jogada (Ativo): +1 Calor (máx. ${a.max}). Em ${a.max}, explode (nocaute) e causa ${a.benchDmg} à sua Reserva.`
   };
   G.abilityText = (a, lang) => ABT[a.k](a, lang);
   G.ACTIVE_ABILITIES = ['drawA', 'healA', 'accelA', 'condA', 'swapA', 'searchA', 'moveA'];
@@ -978,7 +1025,7 @@
           if (f.t === 'recoil') d -= f.v * 0.5; if (f.t === 'exhaust') d -= 25; if (f.t === 'discardSelf') d -= f.n * 12; if (f.t === 'tag') d += f.v * 0.6;
           if (f.t === 'perBench') d += f.v * 1.8; if (f.t === 'perCharge') d += f.v * 3; if (f.t === 'perDmg') d += f.pct != null ? Math.min(f.max || 60, f.pct * 0.6) : f.v * 3; if (f.t === 'seal') d += 6;
           if (f.t === 'switchSelf' || f.t === 'forceSwitch') d += 8; if (f.t === 'weaken' || f.t === 'expose') d += f.v * 0.6; if (f.t === 'guard') d += f.v * 0.4; if (f.t === 'handDisrupt') d += 8; if (f.t === 'stripOpp') d += 10; if (f.t === 'steal') d += 16;
-          if (f.t === 'twinShot') d += f.v * 0.9; if (f.t === 'roulette') d += 1.5 * f.v + 12; if (f.t === 'vengeance') d += f.v * 0.55;
+          if (f.t === 'twinShot') d += f.v * 0.9; if (f.t === 'roulette') d += 1.5 * f.v + 12; if (f.t === 'vengeance') d += f.v * 0.55; if (f.t === 'perHeat') d += f.v * 1.4;
         });
         if (a.snipe) d += 10;
         const eff = d / Math.max(1, a.cost.length);

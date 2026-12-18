@@ -47,7 +47,7 @@
   G.ui = {};
   G.ui.card = function (id, o) {
     o = o || {}; const c = G.CARDS[id]; const w = o.w || 200; const t = G.t;
-    const node = el('div.card.k-' + c.kind + (c.legend ? '.legend' : '') + (c.variantOf ? '.variant' : '') + (c.aff ? '.a-' + c.aff : '') + '.r-' + c.rarity + (o.mini ? '.mini' : '') + (o.grid ? '.static' : ''), { style: o.noW ? null : { '--cw': w + 'px' }, dataset: { id } });
+    const node = el('div.card.k-' + c.kind + (c.legend ? '.legend' : '') + (c.variantOf ? '.variant' : '') + (c.aff ? '.a-' + c.aff : '') + '.r-' + c.rarity + (c.attacks && c.attacks.length >= 3 ? '.atk3' : '') + (o.mini ? '.mini' : '') + (o.grid ? '.static' : ''), { style: o.noW ? null : { '--cw': w + 'px' }, dataset: { id } });
     const head = el('div.chead', el('span.cname', G.L(c.name)));
     if (c.kind === 'creature') head.appendChild(el('span.chp', el('small', t('hp')), String(c.hp + (o.hpBonus || 0))));
     if (c.kind === 'creature' || c.kind === 'charge' || c.kind === 'god') head.appendChild(G.orb(c.aff));
@@ -65,7 +65,7 @@
       if (c.kind === 'creature') {
         if (c.ab) body.appendChild(el('div.cab', el('b', t('gift') + ': ' + G.L(c.ab.name) + ' '), G.abilityText(c.ab, G.lang)));
         c.attacks.forEach((a) => {
-          let d = a.dmg ? String(a.dmg) : ''; if (a.fx.some((f) => f.t === 'coins')) d = a.dmg ? a.dmg + '+' : a.fx.find((f) => f.t === 'coins').v + '×'; if (a.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance'].includes(f.t)) && a.dmg) d += '+';
+          let d = a.dmg ? String(a.dmg) : ''; if (a.fx.some((f) => f.t === 'coins')) d = a.dmg ? a.dmg + '+' : a.fx.find((f) => f.t === 'coins').v + '×'; if (a.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance', 'perHeat'].includes(f.t)) && a.dmg) d += '+';
           const tx = G.attackText(a, G.lang);
           body.appendChild(el('div.catk', G.costEl(a.cost), el('span.an', G.L(a.name)), el('span.ad', d), tx ? el('div.at', tx) : null));
         });

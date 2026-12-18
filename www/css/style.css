@@ -1583,3 +1583,16 @@ body.induel .bgglow{display:none}
 .bo3-sc{font-family:var(--disp);font-size:2.2rem;color:var(--gold2);text-shadow:0 0 18px rgba(242,214,141,.4);line-height:1}
 .bo3-order{width:100%;padding:.7rem .85rem;border-radius:.55rem;background:rgba(242,214,141,.07);border:1px solid rgba(242,214,141,.28);display:flex;flex-direction:column;gap:.55rem;align-items:center}
 .bo3-order p{margin:0;font-size:.9rem;line-height:1.4}
+
+/* 3 Habilidades na carta (Timmy) & Contador de Calor (Superaquecimento) */
+.card.atk3 .cart{aspect-ratio:16/8.2}
+.card.atk3 .cbody{font-size:.49em;gap:.16em;justify-content:space-between}
+.card.atk3 .cab{padding:.12em .26em;line-height:1.12}
+.card.atk3 .catk{gap:.04em .3em}
+.card.atk3 .catk .an{font-size:1.14em}
+.card.atk3 .catk .ad{font-size:1.42em}
+.card.atk3 .catk .at{line-height:1.08}
+.card.atk3 .cflav{display:none}
+.heat-pill{display:inline-flex;align-items:center;gap:2px;padding:1px 6px;border-radius:99px;font-family:var(--sc);font-weight:700;font-size:.66rem;background:rgba(46,18,12,.9);border:1px solid rgba(255,148,58,.65);color:#ffd8a6;box-shadow:0 2px 6px rgba(0,0,0,.65);white-space:nowrap}
+.heat-pill.hot{background:linear-gradient(90deg,rgba(148,38,10,.95),rgba(196,76,16,.95));border-color:#ffb84d;color:#fff4d4;box-shadow:0 0 10px rgba(255,104,28,.65)}
+.heat-pill.crit{background:linear-gradient(90deg,#c81414,#ff5a14);border-color:#fff0a0;color:#fff;box-shadow:0 0 14px rgba(255,48,20,.95);animation:pulse .75s ease-in-out infinite}

@@ -378,7 +378,7 @@
       this.clearPlay(u); this.P[o].discard.push(u);
     }
     clearPlay(u) { const I = this.inst[u]; delete I.dmg; delete I.att; delete I.relic; delete I.under; delete I.conds; delete I.effs; delete I.played; delete I.ascT; delete I.abT; delete I.rabT; delete I.inkT; }
-    initPlay(u) { const I = this.inst[u]; I.dmg = 0; I.att = []; I.relic = null; I.under = []; I.conds = {}; I.effs = []; I.played = this.turn; I.ascT = -1; I.abT = -1; I.rabT = -1; I.inkT = -1; }
+    initPlay(u) { const I = this.inst[u]; I.dmg = 0; I.att = []; I.relic = null; I.under = []; I.conds = {}; I.effs = []; I.played = this.turn; I.ascT = -1; I.abT = -1; I.rabT = -1; I.inkT = -1; I.heat = 0; I.cooledTurn = -1; I.actedTurn = -1; }
     toHand(p, u, src) {
       this.removeFromZones(u); this.clearPlay(u); this.P[p].hand.push(u);
       if (this.c(u).kind === 'marker' && !this._setup) this.P[p].pendingMk.push(u);
@@ -1239,6 +1239,7 @@
           case 'twinShot': if (!this.P[op].bench.length) d += f.v; break;
           case 'roulette': d += (ctx.rouletteHeads != null ? ctx.rouletteHeads : 1.5) * f.v; break;
           case 'vengeance': if ((this.inst[att].dmg || 0) > 0) d += f.v; break;
+          case 'perHeat': d += f.v * (this.inst[att].heat || 0); break;
         }
       }
       return d;
@@ -1312,8 +1313,18 @@
       const pl = this.P[p]; const op = this.P[1 - p];
       const att = pl.active; const atk = this.c(att).attacks[i];
       pl.st.attacks++;
+      this.inst[att].actedTurn = this.turn;
       this.addLog('attack', { p, id: this.inst[att].id, i });
       await this.emit('attackStart', { p, u: att, i });
+      // Habilidade de Esfriamento (ex.: Timmy — Esfriar: zera o contador de calor sem atacar o oponente!)
+      if (atk.dmg === 0 && atk.fx.some((f) => f.t === 'coolDown')) {
+        this.inst[att].heat = 0;
+        this.inst[att].cooledTurn = this.turn;
+        this.addLog('coolDown', { p, id: this.inst[att].id });
+        await this.emit('coolDown', { p, u: att });
+        await this.sync();
+        return;
+      }
       const ctx = { attacker: att };
       // Loucura
       if (this.hasCond(att, 'madness')) {
@@ -1637,6 +1648,26 @@
         this.passivesOf(q, 'regenTeam').forEach(({ a }) => { mine.forEach((u) => this.heal(u, a.v)); });
         if (q === ended) this.contsOf(q, 'healEnd').forEach((f) => mine.forEach((u) => this.heal(u, f.v)));
         if (q !== ended) this.contsOf(q, 'oppPing').forEach((f) => { const oa = this.P[ended].active; if (oa) this.placeDamage(oa, f.v); });
+      }
+      // Superaquecimento (Timmy): contador sobe SOMENTE no Entre Turnos após a jogada do seu dono!
+      for (const u of this.inPlay(ended)) {
+        const c = this.c(u); const I = this.inst[u];
+        if (!c.ab || c.ab.k !== 'overheat' || this.hpLeft(u) <= 0) continue;
+        if (I.cooledTurn === this.turn) continue;
+        if (u !== this.P[ended].active && I.actedTurn !== this.turn) continue;
+        const maxH = c.ab.max || 4;
+        const bDmg = c.ab.benchDmg || 30;
+        I.heat = (I.heat || 0) + 1;
+        if (I.heat >= maxH) {
+          const bench = this.P[ended].bench.filter((x) => x !== u);
+          this.addLog('overheatBoom', { p: ended, id: I.id, v: bDmg });
+          await this.emit('overheatBoom', { p: ended, u, bench, benchDmg: bDmg });
+          this.placeDamage(u, this.maxHP(u));
+          bench.forEach((b) => this.placeDamage(b, bDmg));
+        } else {
+          this.addLog('overheatTick', { p: ended, id: I.id, h: I.heat, max: maxH });
+          await this.emit('overheatTick', { p: ended, u, h: I.heat, max: maxH });
+        }
       }
       // expirações
       for (const q of [0, 1]) {
