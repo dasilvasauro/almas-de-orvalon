@@ -27,6 +27,7 @@
     moon: '<svg viewBox="0 0 24 24" width="1em" height="1em"><path d="M20 15A8 8 0 019 4a8 8 0 1011 11z" fill="currentColor"/></svg>',
     fs: sv('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 1),
     fsExit: sv('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 1),
+    power: sv('M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10', 1),
     news: sv('M4 5h13v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm13 4h3v10a2 2 0 01-2 2h-1M8 9h5M8 13h5M8 17h3', 1)
   };
   G.orb = (aff) => el('span.orb.' + aff, { html: I[aff], title: G.L(G.AFF[aff]) });

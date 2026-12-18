@@ -15,5 +15,6 @@ contextBridge.exposeInMainWorld('orvalonDesktop', {
     ipcRenderer.on('upd:progress', fn);
     return () => ipcRenderer.removeListener('upd:progress', fn);
   },
-  openExternal: (url) => ipcRenderer.invoke('app:openExternal', url)
+  openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
+  quit: () => ipcRenderer.invoke('app:quit')
 });

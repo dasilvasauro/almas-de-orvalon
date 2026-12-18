@@ -43,6 +43,7 @@ ipcMain.handle('app:openExternal', (_, url) => {
   if (typeof url === 'string' && /^https:\/\//i.test(url)) return shell.openExternal(url);
   return false;
 });
+ipcMain.handle('app:quit', () => { app.quit(); });
 ipcMain.handle('upd:env', () => ({
   isAppImage: !!process.env.APPIMAGE,
   platform: process.platform,

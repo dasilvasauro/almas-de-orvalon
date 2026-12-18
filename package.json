@@ -1,6 +1,6 @@
 {
   "name": "almas-de-orvalon",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Almas de Orvalon (Desktop 3D) é um jogo de cartas colecionáveis de fantasia sombria com tabuleiro 3D WebGL, totalmente offline para Windows e Linux.",
   "main": "electron/main.js",
   "private": true,

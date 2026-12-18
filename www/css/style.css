@@ -1441,10 +1441,12 @@ body.induel .bgglow{display:none}
 /* =====================================================================
    2.0 — Tabuleiro 3D Desktop (WebGL Three.js + HUD Translúcido + Vinheta)
    ===================================================================== */
-.duel.duel3d{position:fixed;inset:0;display:block;overflow:hidden;background:#09050e}
-.d3d-stage{position:absolute;inset:0 264px 0 0;z-index:1;overflow:hidden}
+.duel.duel3d{position:fixed;inset:0;display:block;overflow:hidden;background:#000}
+.d3d-stage{position:absolute;inset:0 264px 0 0;z-index:1;overflow:hidden;background:#000}
 .d3d-canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
-.d3d-vignette{position:absolute;inset:0 264px 0 0;z-index:2;pointer-events:none;background:radial-gradient(ellipse 84% 82% at 50% 48%,transparent 74%,rgba(6,3,10,.36) 90%,rgba(4,2,8,.82) 100%)}
+.d3d-vignette{position:absolute;inset:0 264px 0 0;z-index:2;pointer-events:none;background:radial-gradient(ellipse 84% 82% at 50% 48%,transparent 72%,rgba(0,0,0,.42) 89%,rgba(0,0,0,.92) 100%)}
+.quit-btn{color:#ff8a8a!important;border-color:rgba(255,110,110,.35)!important}
+.quit-btn:hover{background:rgba(190,32,48,.28)!important;border-color:#ff6b78!important;color:#fff!important}
 .d3d-floats{position:absolute;inset:0;z-index:45;pointer-events:none;overflow:hidden}
 
 .d3d-hud-top{position:absolute;top:12px;left:14px;right:278px;z-index:20;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}

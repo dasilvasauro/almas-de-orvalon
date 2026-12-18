@@ -1619,52 +1619,130 @@
         dispose: () => { this.scene.remove(m); geo.dispose(); mat.dispose(); }
       });
     }
-    // MOEDA METÁLICA 3D GIRANDO (Sol / Lua em cilindro extrudado texturizado!)
+    // MOEDA METÁLICA 3D BRILHANTE (Sol / Lua grande, clara, com glow 3D, arremessada no centro da arena e tocando o chão!)
     coinFlip(heads, dur) {
       return new Promise((resolve) => {
         const sunTex = this.texFac.getUiTex('coin_sun');
         const moonTex = this.texFac.getUiTex('coin_moon');
-        const rimMat = new THREE.MeshStandardMaterial({ color: 0xe6be63, metalness: 0.92, roughness: 0.22 });
-        const topMat = new THREE.MeshStandardMaterial({ map: sunTex, metalness: 0.68, roughness: 0.28 });
-        const botMat = new THREE.MeshStandardMaterial({ map: moonTex, metalness: 0.68, roughness: 0.28 });
-        const geo = new THREE.CylinderGeometry(1.18, 1.18, 0.18, 48);
+        const glowCol = heads ? 0xffd86a : 0xbad6ff;
+        const glowHex = heads ? '#ffd86a' : '#bad6ff';
+
+        const rimMat = new THREE.MeshStandardMaterial({
+          color: 0xf2ca6b, metalness: 0.88, roughness: 0.22,
+          emissive: 0x6b4a10, emissiveIntensity: 0.35, fog: false
+        });
+        const topMat = new THREE.MeshStandardMaterial({
+          map: sunTex, emissive: 0xffffff, emissiveMap: sunTex, emissiveIntensity: 0.16,
+          metalness: 0.28, roughness: 0.46, fog: false
+        });
+        const botMat = new THREE.MeshStandardMaterial({
+          map: moonTex, emissive: 0xffffff, emissiveMap: moonTex, emissiveIntensity: 0.16,
+          metalness: 0.28, roughness: 0.46, fog: false
+        });
+        const thick = 0.22;
+        const geo = new THREE.CylinderGeometry(1.52, 1.52, thick, 56);
         const coin = new THREE.Mesh(geo, [rimMat, topMat, botMat]);
         coin.castShadow = true;
-        coin.position.set(0, 0.8, 0.5);
-        this.scene.add(coin);
+        coin.receiveShadow = true;
+
+        // Halo de glow brilhante acoplado à moeda
+        const haloMat = new THREE.SpriteMaterial({
+          map: this.texFac.getGlowTex(), color: glowCol,
+          transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        });
+        const halo = new THREE.Sprite(haloMat);
+        halo.scale.set(4.6, 4.6, 1);
+
+        // Disco de brilho/contato no chão da arena (mostra a distância real da moeda até o solo!)
+        const floorGeo = new THREE.PlaneGeometry(3.8, 3.8); floorGeo.rotateX(-Math.PI / 2);
+        const floorMat = new THREE.MeshBasicMaterial({
+          map: this.texFac.getRingTex(), color: glowCol,
+          transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        });
+        const floorGlow = new THREE.Mesh(floorGeo, floorMat);
+        floorGlow.position.set(0, 0.025, 0.05);
+
+        // Luz 3D quente iluminando o centro da arena conforme a moeda cai e toca a pedra
+        const light = new THREE.PointLight(glowCol, 4.5, 11, 1.5);
+
+        const group = new THREE.Group();
+        group.add(coin, halo, floorGlow, light);
+        this.scene.add(group);
+
+        const disposeAll = () => {
+          this.scene.remove(group);
+          geo.dispose(); rimMat.dispose(); topMat.dispose(); botMat.dispose();
+          haloMat.dispose(); floorGeo.dispose(); floorMat.dispose();
+        };
 
         const t0 = performance.now();
-        const total = dur || 1250;
-        const landAt = 0.78;
+        const total = dur || 1350;
+        const land1 = 0.68;       // 1º toque real no chão da arena
+        const land2 = 0.86;       // 2º mini-quique elástico no chão
+        const floorY = thick * 0.5 + 0.015; // Exatamente tocando o chão da arena!
         const targetRotX = heads ? Math.PI * 10 : Math.PI * 11;
-        let landed = false;
+        let hit1 = false, hit2 = false;
+
         this.add({
           update: (now) => {
             const k = clamp((now - t0) / total, 0, 1);
-            if (k < landAt) {
-              const p = k / landAt;
-              const y = 0.6 + Math.sin(p * Math.PI) * 6.4;
-              coin.position.set(0, y, 0.5);
+            let y = floorY, z = 0.05;
+            if (k < land1) {
+              const p = k / land1;
+              // Lançada do lado do jogador em direção ao centro da arena!
+              z = lerp(2.6, 0.05, easeOutCubic(p));
+              y = floorY + Math.sin(p * Math.PI) * 6.5;
               coin.rotation.x = targetRotX * easeOutCubic(p);
-              coin.rotation.z = Math.sin(p * Math.PI * 3) * 0.18 * (1 - p);
-            } else {
-              if (!landed) {
-                landed = true;
-                this.ring(new THREE.Vector3(0, 0.1, 0.5), heads ? '#ffd978' : '#b8ceff', 1.1, 4.6, 560);
-                this.burst(new THREE.Vector3(0, 0.4, 0.5), { n: 24, colors: heads ? ['#ffd978', '#fff'] : ['#cfd8ff', '#fff'], spd: 4.5, up: 3.2, dur: 520 });
-                this.flashLight(new THREE.Vector3(0, 1.2, 0.5), heads ? '#ffd978' : '#b8ceff', 5.5, 11, 560);
+              coin.rotation.z = Math.sin(p * Math.PI * 3) * 0.14 * (1 - p);
+              coin.rotation.y = Math.PI;
+            } else if (k < land2) {
+              if (!hit1) {
+                hit1 = true;
+                this.ring(new THREE.Vector3(0, 0.04, 0.05), glowHex, 1.4, 5.8, 600);
+                this.burst(new THREE.Vector3(0, 0.2, 0.05), { n: 28, colors: [glowHex, '#ffffff'], spd: 4.8, up: 3.0, dur: 540 });
+                this.flashLight(new THREE.Vector3(0, 1.2, 0.05), glowHex, 6.2, 12, 600);
                 G.audio.play('hit');
               }
-              const b = (k - landAt) / (1 - landAt);
-              // Pequeno quique elástico e inclinação sutil para a câmera ler Sol/Lua perfeitamente
-              coin.position.y = 0.45 + Math.abs(Math.sin(b * Math.PI)) * 0.55 * (1 - b);
-              coin.rotation.x = targetRotX + (heads ? 0.34 : -0.34);
+              const b = (k - land1) / (land2 - land1);
+              y = floorY + Math.sin(b * Math.PI) * 0.92;
+              coin.rotation.x = targetRotX + Math.sin(b * Math.PI) * 0.24;
+              coin.rotation.z = Math.sin(b * Math.PI) * 0.08;
+              coin.rotation.y = Math.PI;
+            } else {
+              if (!hit2) {
+                hit2 = true;
+                G.audio.play('coin');
+                this.ring(new THREE.Vector3(0, 0.04, 0.05), glowHex, 1.5, 4.2, 460);
+              }
+              const b2 = (k - land2) / (1 - land2);
+              y = floorY + Math.sin(b2 * Math.PI) * 0.24 * (1 - b2);
+              // Assenta perfeitamente plana tocando o chão da arena, voltada de frente para o jogador!
+              coin.rotation.x = targetRotX;
               coin.rotation.z = 0;
+              coin.rotation.y = Math.PI;
             }
-            if (k >= 1) { resolve({ coin, geo, mats: [rimMat, topMat, botMat] }); return false; }
+            coin.position.set(0, y, z);
+            // Halo atrás/em volta da moeda (sem lavar o relevo da face!)
+            halo.position.set(0, Math.max(0.03, y - 0.14), z - 0.12);
+            const hNorm = clamp(1 - (y - floorY) / 6.5, 0, 1);
+            const pulse = 0.5 + 0.5 * Math.sin(now * 0.01);
+            halo.scale.setScalar(4.0 + hNorm * 1.15 + pulse * 0.35);
+            haloMat.opacity = 0.48 + hNorm * 0.28 + pulse * 0.1;
+            floorGlow.position.set(0, 0.025, z);
+            floorGlow.scale.setScalar(0.55 + hNorm * 0.65);
+            floorGlow.rotation.y = now * 0.002;
+            floorMat.opacity = 0.18 + hNorm * 0.68;
+            light.position.set(0, y + 1.35, z);
+            light.intensity = 1.5 + hNorm * 1.5;
+
+            if (k >= 1) {
+              // Mantém um pulsar suave de glow enquanto a moeda repousa no chão para leitura
+              resolve({ coin, group, dispose: disposeAll });
+              return false;
+            }
             return true;
           },
-          dispose: () => { /* moeda fica visível por 650ms após pouso; View faz dispose */ }
+          dispose: () => { /* View faz dispose após pausa de leitura */ }
         });
       });
     }
@@ -2225,8 +2303,7 @@
     initThree() {
       const w = Math.max(640, innerWidth - 260), h = Math.max(480, innerHeight);
       this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(0x09050e);
-      // Sem FogExp2 sobre as cartas — preserva 100% da nitidez das letras e artes!
+      this.scene.background = new THREE.Color(0x000000); // Preto absoluto infinito ao redor da arena!
 
       this.camera = new THREE.PerspectiveCamera(38, w / h, 0.5, 130);
       this.camBasePos = new THREE.Vector3(0, 18.2, 16.5);
@@ -2359,31 +2436,30 @@
       arenaTex.anisotropy = this.texFac.maxAniso;
       this.arenaTex = arenaTex;
 
+      // AlphaMap radial elíptico: dissolve o terreno da arena em preto absoluto (#000) ANTES das bordas retangulares -> vinheta infinita sem quinas em qualquer zoom!
+      const alphaCanvas = document.createElement('canvas'); alphaCanvas.width = 512; alphaCanvas.height = 512;
+      const ax = alphaCanvas.getContext('2d');
+      ax.fillStyle = '#000000'; ax.fillRect(0, 0, 512, 512);
+      const ag = ax.createRadialGradient(256, 256, 118, 256, 256, 232);
+      ag.addColorStop(0, '#ffffff');
+      ag.addColorStop(0.56, '#ffffff');
+      ag.addColorStop(0.80, '#666666');
+      ag.addColorStop(0.95, '#080808');
+      ag.addColorStop(1, '#000000');
+      ax.fillStyle = ag; ax.fillRect(0, 0, 512, 512);
+      this.tableAlphaTex = this.texFac.makeTex(alphaCanvas, false);
+
       const tableGeo = new THREE.PlaneGeometry(34.0, 26.5);
       tableGeo.rotateX(-Math.PI / 2);
       const tableMat = new THREE.MeshStandardMaterial({
-        map: arenaTex, roughness: 0.86, metalness: 0.12
+        map: arenaTex, alphaMap: this.tableAlphaTex, transparent: true,
+        roughness: 0.86, metalness: 0.12
       });
       this.tableMesh = new THREE.Mesh(tableGeo, tableMat);
       this.tableMesh.position.y = TABLE_Y;
       this.tableMesh.receiveShadow = true;
       this.scene.add(this.tableMesh);
-
-      // Vinheta limpa apenas nas bordas externas do terreno da arena (sem cantos retos visíveis mesmo no zoom amplo!)
-      const vigCanvas = document.createElement('canvas'); vigCanvas.width = 512; vigCanvas.height = 512;
-      const vx = vigCanvas.getContext('2d');
-      const vg = vx.createRadialGradient(256, 256, 155, 256, 256, 256);
-      vg.addColorStop(0, 'rgba(9,5,14,0)');
-      vg.addColorStop(0.58, 'rgba(9,5,14,0.1)');
-      vg.addColorStop(0.84, 'rgba(9,5,14,0.88)');
-      vg.addColorStop(1, 'rgba(9,5,14,1)');
-      vx.fillStyle = vg; vx.fillRect(0, 0, 512, 512);
-      const vigTex = this.texFac.makeTex(vigCanvas, false);
-      const vigGeo = new THREE.PlaneGeometry(34.6, 27.0); vigGeo.rotateX(-Math.PI / 2);
-      const vigMat = new THREE.MeshBasicMaterial({ map: vigTex, transparent: true, depthWrite: false });
-      this.vigMesh = new THREE.Mesh(vigGeo, vigMat);
-      this.vigMesh.position.y = 0.008;
-      this.scene.add(this.vigMesh);
+      this.vigMesh = null;
 
       // Gravuras douradas sutis dos slots na pedra da arena
       this.buildBoardPads();
@@ -3332,7 +3408,15 @@
         this.mentorAllowed
           ? el('button.btn', { onclick: () => { this.mentorOn = !this.mentorOn; m.close(); if (!this.mentorOn && this.mentorEl) { this.mentorEl.remove(); this.mentorEl = null; } this.refreshMentor(); } }, this.mentorOn ? t('d.mentorOff') : t('d.mentorOn'))
           : el('button.btn', { disabled: true, title: t('d.mentorBlocked') }, t('d.mentorBlocked')),
-        el('button.btn.primary', { onclick: async () => { m.close(); if (await G.ui.confirm(t('d.concedeQ'), t('d.concede'))) { if (this.mp) this.mp.sendConcede(); g.concede(this.hotseat ? g.cur : this.localP); } } }, t('d.concede'))), { title: t('d.menu'), narrow: true });
+        el('button.btn.primary', { onclick: async () => { m.close(); if (await G.ui.confirm(t('d.concedeQ'), t('d.concede'))) { if (this.mp) this.mp.sendConcede(); g.concede(this.hotseat ? g.cur : this.localP); } } }, t('d.concede')),
+        (window.orvalonDesktop && window.orvalonDesktop.quit) ? el('button.btn.ghost.danger', {
+          onclick: async () => {
+            m.close();
+            if (await G.ui.confirm(G.lang === 'en' ? 'Exit Almas de Orvalon?' : 'Deseja sair de Almas de Orvalon?', G.lang === 'en' ? 'Exit' : 'Sair')) {
+              window.orvalonDesktop.quit();
+            }
+          }
+        }, G.lang === 'en' ? 'Exit game' : 'Sair do jogo') : null), { title: t('d.menu'), narrow: true });
     }
     buildSpec() {
       const sp = el('input', { type: 'range', min: 0.5, max: 4, step: 0.25, value: this.speed, 'aria-label': t('spec.speed'), oninput: (e) => { this.speed = +e.target.value; lab.textContent = this.speed + '×'; } });
@@ -3554,14 +3638,13 @@
       const lbl = el('div.d3d-coinlbl', coinLbl);
       this.root.appendChild(lbl);
       G.audio.play('whoosh'); G.audio.play('coin');
-      const res = await this.fx3.coinFlip(!!d.heads, this.dur(1250));
+      const res = await this.fx3.coinFlip(!!d.heads, this.dur(1350));
       this.shakeCam(0.32);
       lbl.textContent = coinLbl + ' — ' + (d.heads ? t('sun') : t('moon'));
       lbl.classList.add('on');
       G.audio.play(d.heads ? 'charge' : 'cond');
-      await this.wait(720);
-      this.scene.remove(res.coin);
-      res.geo.dispose(); res.mats.forEach((m) => m.dispose());
+      await this.wait(780);
+      if (res && res.dispose) res.dispose();
       lbl.remove();
     }
 
@@ -3961,6 +4044,7 @@
       if (this.fx3) this.fx3.dispose();
       if (this.texFac) this.texFac.dispose();
       if (this.tableMesh) { this.tableMesh.geometry.dispose(); this.tableMesh.material.dispose(); }
+      if (this.tableAlphaTex) this.tableAlphaTex.dispose();
       if (this.arenaTex) this.arenaTex.dispose();
       if (this.vigMesh) { this.vigMesh.geometry.dispose(); this.vigMesh.material.map.dispose(); this.vigMesh.material.dispose(); }
       if (this._divM) { this._divM.geometry.dispose(); this._divM.material.dispose(); }

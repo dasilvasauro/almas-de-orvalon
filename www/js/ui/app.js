@@ -111,7 +111,17 @@
       el('div.hub-res', resBar()),
       el('div.hub-acts',
         G.fullscreen && G.fullscreen.supported() ? el('button.btn.icon.ghost', { dataset: { fsbtn: '1' }, html: G.fullscreen.is() ? I().fsExit : I().fs, 'aria-label': t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), title: t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), onclick: () => G.fullscreen.toggle() }) : null,
-        el('button.btn.icon.ghost', { html: I().gear, 'aria-label': t('settings'), title: t('settings'), onclick: () => App.go('settings') })));
+        el('button.btn.icon.ghost', { html: I().gear, 'aria-label': t('settings'), title: t('settings'), onclick: () => App.go('settings') }),
+        (window.orvalonDesktop && window.orvalonDesktop.quit) ? el('button.btn.icon.ghost.quit-btn', {
+          html: I().power,
+          'aria-label': G.lang === 'en' ? 'Exit game' : 'Sair do jogo',
+          title: G.lang === 'en' ? 'Exit game' : 'Sair do jogo',
+          onclick: async () => {
+            if (await G.ui.confirm(G.lang === 'en' ? 'Exit Almas de Orvalon?' : 'Deseja sair de Almas de Orvalon?', G.lang === 'en' ? 'Exit' : 'Sair')) {
+              window.orvalonDesktop.quit();
+            }
+          }
+        }) : null));
     const latestNews = G.NEWS && G.NEWS[0];
     const hasUnreadNews = !!(latestNews && d.lastSeenNews !== latestNews.id);
     const mode = (k, art, desc, fn, badge) => el('button.mode', { onclick: fn }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl(art)})` } }), badge ? el('span.nbadge', badge) : null, el('div.in', el('h3', t('mode.' + k)), el('small', t(desc))));
@@ -1555,7 +1565,14 @@
           el('small.muted', t('upd.plat.' + plat))),
         el('div.row.wrap',
           btn,
-          last && last.available ? el('button.btn.primary.small', { onclick: () => App.openUpdateModal(last) }, t('upd.available', { v: last.version })) : null));
+          last && last.available ? el('button.btn.primary.small', { onclick: () => App.openUpdateModal(last) }, t('upd.available', { v: last.version })) : null,
+          (window.orvalonDesktop && window.orvalonDesktop.quit) ? el('button.btn.small.ghost.danger', {
+            onclick: async () => {
+              if (await G.ui.confirm(G.lang === 'en' ? 'Exit Almas de Orvalon?' : 'Deseja sair de Almas de Orvalon?', G.lang === 'en' ? 'Exit' : 'Sair')) {
+                window.orvalonDesktop.quit();
+              }
+            }
+          }, G.lang === 'en' ? 'Exit game' : 'Sair do jogo') : null));
     })() : null;
 
     const dataCard = card('❖', t('set.secData'),
