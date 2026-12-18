@@ -103,7 +103,7 @@
   P.newDeckId = () => 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1000);
   P.saveDeck = (deck) => { const i = P.d.decks.findIndex((d) => d.id === deck.id); if (i >= 0) P.d.decks[i] = deck; else { P.d.decks.push(deck); P.d.stats.decksBuilt++; } P.save(); };
   P.deleteDeck = (id) => { P.d.decks = P.d.decks.filter((d) => d.id !== id); if (P.d.activeDeck === id) P.d.activeDeck = P.d.decks[0] ? P.d.decks[0].id : null; P.save(); };
-  P.validDecks = () => P.d.decks.filter((d) => G.validateDeck(d.cards).length === 0 && d.cards.every((id) => P.countIn(d.cards, id) <= P.own(id)));
+  P.validDecks = (formatId) => P.d.decks.filter((d) => G.validateDeck(d.cards, formatId).length === 0 && d.cards.every((id) => P.countIn(d.cards, id) <= P.own(id)));
   P.countIn = (cards, id) => cards.filter((x) => x === id).length;
   P.grantStarter = function (s) {
     const cards = G.starterDeck(s);
@@ -123,6 +123,10 @@
     { id: 'sylv', lvl: 20, art: 'e2_10', amb: 'pri', name: L('Bosque de Sylvanor', 'Grove of Sylvanor'), desc: L('Raízes colossais e tambores ancestrais da caçada.', 'Colossal roots and ancestral war drums of the wild hunt.') }
   ];
   P.arenasUnlocked = () => P.ARENAS.filter((a) => P.d.level >= a.lvl);
+  P.pickRandomArena = () => {
+    const list = P.arenasUnlocked();
+    return list[Math.floor(Math.random() * list.length)] || P.ARENAS[0];
+  };
   P.addXP = function (n) {
     const d = P.d; d.xp += n; const ups = [];
     while (d.xp >= P.xpNeed(d.level)) { d.xp -= P.xpNeed(d.level); d.level++; const rw = { level: d.level, boosters: 1, shards: 0 }; if (d.level % 5 === 0) { rw.boosters++; rw.premium = true; rw.shards = 150; } const ar = P.ARENAS.find((a) => a.lvl === d.level); if (ar) rw.arena = ar.id; P.addPack('basic', 1); if (rw.premium) P.addPack('aureo', 1); d.shards += rw.shards; rw.frags = P.giveFrags(d.level % 5 === 0 ? 3 : 2, d.level % 5 === 0); ups.push(rw); }
@@ -378,9 +382,12 @@
       // habilidade estimada (para IA acompanhar o jogador)
       d.skill = G.clamp(d.skill + (win === true ? 0.035 : win === false ? -0.03 : 0), 0.12, 0.97);
     }
-    const mult = { ranked: 1.3, mp: 1.2, cup: 1.3, quick: 1, adv: 0.8, train: 0.4 }[info.mode] || 1;
+    const fmtObj = (info.mode === 'ranked' && info.format && G.getFormat) ? G.getFormat(info.format) : null;
+    const fmtBonus = (fmtObj && fmtObj.eloBonus) ? fmtObj.eloBonus : 1;
+    const bo3Mult = (info.mode === 'ranked' && info.bo3) ? 1.5 : 1;
+    const mult = ({ ranked: 1.3, mp: 1.2, cup: 1.3, quick: 1, adv: 0.8, train: 0.4 }[info.mode] || 1) * bo3Mult;
     // Essências Primordiais
-    if (win === true && ['ranked', 'quick', 'cup', 'mp'].includes(info.mode)) { let ch = info.mode === 'quick' ? 0.05 : 0.14; if (st.legendKos) ch += 0.06; if (Math.random() < ch) { d.essences = (d.essences || 0) + 1; res.essence = 1; } }
+    if (win === true && ['ranked', 'quick', 'cup', 'mp'].includes(info.mode)) { let ch = info.mode === 'quick' ? 0.05 : 0.14; if (info.bo3) ch += 0.1; if (st.legendKos) ch += 0.06; if (Math.random() < ch) { d.essences = (d.essences || 0) + 1; res.essence = 1; } }
     // Fragmentos de cartas após partidas (muito mais frequentes!)
     res.frags = [];
     if (info.mode !== 'train') {
@@ -388,20 +395,27 @@
         ? ({ ranked: 1.0, cup: 1.0, mp: 1.0, quick: 0.85, adv: 0.55 }[info.mode] || 0.7)
         : ({ ranked: 0.55, cup: 0.55, mp: 0.55, quick: 0.4, adv: 0.25 }[info.mode] || 0.3);
       if (Math.random() < fCh) {
-        const cnt = (win === true && ['ranked', 'cup', 'mp'].includes(info.mode) && Math.random() < 0.45) ? 2 : 1;
-        const rare = win === true && (['ranked', 'cup', 'mp'].includes(info.mode) ? Math.random() < 0.35 : Math.random() < 0.18);
+        const cnt = (win === true && info.bo3) ? 2 : ((win === true && ['ranked', 'cup', 'mp'].includes(info.mode) && Math.random() < 0.45) ? 2 : 1);
+        const rare = win === true && (info.bo3 ? Math.random() < 0.55 : (['ranked', 'cup', 'mp'].includes(info.mode) ? Math.random() < 0.35 : Math.random() < 0.18));
         res.frags = P.giveFrags(cnt, rare);
       }
     }
     res.xp = Math.round(((win === true ? 120 : 50) + 10 * (st.prizes || 0)) * mult);
-    res.shards = Math.round((win === true ? ({ ranked: 40, cup: 40, mp: 35, quick: 25, adv: 20, train: 5 }[info.mode] || 10) : (info.mode === 'train' ? 2 : 10)) * (d.rep >= 75 ? 1.1 : 1));
+    res.shards = Math.round((win === true ? ({ ranked: 40, cup: 40, mp: 35, quick: 25, adv: 20, train: 5 }[info.mode] || 10) : (info.mode === 'train' ? 2 : 10)) * (d.rep >= 75 ? 1.1 : 1) * (win === true ? fmtBonus : 1) * bo3Mult);
     if (info.mode === 'ranked') {
       const rankBefore = P.rankOf(d.mmr);
       const divOrd = (r) => r.i * 3 + ({ III: 0, II: 1, I: 2, '': 2 }[r.div] || 0);
       s.rankedMatches++; if (win) s.rankedWins++;
       const exp = 1 / (1 + Math.pow(10, ((info.oppMmr || d.mmr) - d.mmr) / 400));
       let delta = Math.round(32 * ((win === true ? 1 : win === false ? 0 : 0.5) - exp));
-      if (win === true) delta = Math.max(8, delta); if (win === false) delta = Math.min(-6, delta);
+      if (win === true) {
+        const winScale = (info.bo3 ? 1.35 : 1) * fmtBonus;
+        delta = Math.max(8, Math.round(delta * winScale));
+      }
+      if (win === false) {
+        const lossScale = info.bo3 ? 0.9 : 1;
+        delta = Math.min(-6, Math.round(delta * lossScale));
+      }
       d.mmr = Math.max(0, d.mmr + delta); d.peak = Math.max(d.peak, d.mmr); d.mmrHist.push(d.mmr); if (d.mmrHist.length > 60) d.mmrHist.shift();
       res.mmrDelta = delta;
       const rankAfter = P.rankOf(d.mmr);
@@ -411,7 +425,7 @@
     }
     res.levelBefore = d.level; res.xpBefore = d.xp;
     d.shards += res.shards; res.ups = P.addXP(res.xp);
-    d.history.unshift({ mode: info.mode, win, opp: info.oppName, oppAff: info.oppAff, turns: info.turns, mmr: res.mmrDelta, date: Date.now(), reason: info.reason });
+    d.history.unshift({ mode: info.mode, format: info.format || null, bo3: !!info.bo3, seriesScore: info.seriesScore || null, win, opp: info.oppName, oppAff: info.oppAff, turns: info.turns, mmr: res.mmrDelta, date: Date.now(), reason: info.reason });
     d.history = d.history.slice(0, 30); d.inMatch = null;
     res.ach = P.checkAch(); P.save();
     return res;

@@ -7,20 +7,222 @@
   class Abort extends Error { constructor() { super('abort'); this.abort = true; } }
   G.Abort = Abort;
 
-  // ---------- Validação de deck ----------
-  G.validateDeck = function (ids) {
+  // ---------- Formatos Competitivos (Inspirado no Pokémon TCG) & Banlists ----------
+  const L = (pt, en) => ({ pt, en });
+  G.BAN_REASONS = {
+    r2_22: L('Trava indefinidamente o recuo adversário, criando situações de stall sem contra-jogo.', 'Indefinitely locks opponent retreat, creating uninteractive stall loops.'),
+    e1_25: L('Disrupção severa de mão nos turnos iniciais (similar a Reset Stamp / Red Card).', 'Severe early-turn hand disruption (similar to Reset Stamp / Red Card).'),
+    r2_06: L('Força o descarte múltiplo da mão adversária ao nocaute (similar a Delinquent).', 'Forces heavy opponent hand discard on KO (similar to Delinquent).'),
+    e2_12: L('Remove cartas-chave da mão do oponente antes de jogá-las (similar a Ghetsis).', 'Strips key non-creature cards straight from the opponent’s hand (similar to Ghetsis).'),
+    r1_04: L('Reduz custo de ataques de forma desproporcional em Singleton (similar a Dimension Valley no GLC).', 'Accelerates attack costs disproportionately in Singleton (similar to Dimension Valley in GLC).'),
+    t1_10: L('Negação de feitiço punitiva demais em decks de cópia única.', 'Overly punishing spell negation in single-copy decks.'),
+    t1_05: L('Punição em área excessiva em formatos sem criaturas Lendárias.', 'Excessive board-wide punishment in non-Legend formats.')
+  };
+
+  // Provação do Invocador (estilo Trainer Trials do Pokémon TCG Live — rotaciona toda semana!)
+  G.TRIALS = [
+    {
+      subId: 'pauper',
+      name: L('Forja Plebeia (Pauper)', 'Commoner’s Forge (Pauper)'),
+      desc: L('Apenas cartas Comuns e Incomuns! Sem Raras, Épicas ou Lendárias.', 'Common and Uncommon cards only! No Rares, Epics or Legends.'),
+      rules: [
+        L('Apenas raridades Comum (C) e Incomum (U).', 'Common (C) and Uncommon (U) rarities only.'),
+        L('Sem criaturas Lendárias, Deuses ou cartas Raras/Épicas.', 'No Legends, Gods or Rare/Epic cards.'),
+        L('Ideal para estratégia pura com evoluções e sinergias clássicas.', 'Pure strategy focused on evolutions and classic synergies.')
+      ],
+      rarities: ['C', 'U'],
+      noLegends: true,
+      noGods: true,
+      bans: []
+    },
+    {
+      subId: 'singleton',
+      name: L('Selo Único (Singleton)', 'Single Seal (Singleton)'),
+      desc: L('Máximo de 1 cópia de cada carta (exceto Cargas básicas), com qualquer afinidade.', 'Maximum 1 copy of each card (except basic Charges), any affinity allowed.'),
+      rules: [
+        L('Máximo 1 cópia de cada carta por nome (exceto Cargas básicas).', 'Maximum 1 copy of each card by name (except basic Charges).'),
+        L('Qualquer combinação de afinidades liberada.', 'Any affinity combination allowed.'),
+        L('Banlist ativa contra travas de mão e recuo.', 'Active banlist against hand and retreat locks.')
+      ],
+      singleton: true,
+      bans: ['r2_22', 'e1_25']
+    },
+    {
+      subId: 'puresteel',
+      name: L('Aço Puro (Clássico)', 'Pure Steel (Classic)'),
+      desc: L('Combate direto sem Deuses, sem Armadilhas e sem Marcadores.', 'Direct combat with no Gods, no Traps and no Markers.'),
+      rules: [
+        L('Proibidos Deuses, Armadilhas e Marcadores.', 'Gods, Traps and Markers are forbidden.'),
+        L('Duelo clássico focado em criaturas, relíquias e efeitos.', 'Classic duel focused on creatures, relics and effects.'),
+        L('Máximo 2 Lendas por deck para partidas equilibradas.', 'Maximum 2 Legends per deck for balanced matches.')
+      ],
+      noGods: true,
+      noTraps: true,
+      noMarkers: true,
+      maxLegends: 2,
+      bans: ['r2_22']
+    },
+    {
+      subId: 'vanguard',
+      name: L('Vanguarda (Sem Lendas)', 'Vanguard (No Legends)'),
+      desc: L('Criaturas Lendárias estão fora — heróis e monstros comuns assumem o protagonismo!', 'Legendary creatures sit out — standard heroes and monsters take center stage!'),
+      rules: [
+        L('Proibidas todas as criaturas Lendárias.', 'All Legendary creatures are forbidden.'),
+        L('Máximo 1 Deus por deck (regra Suprema).', 'Maximum 1 God per deck (Supreme rule).'),
+        L('Banlist focada em evitar disrupção extrema.', 'Banlist focused on preventing extreme disruption.')
+      ],
+      noLegends: true,
+      maxGods: 1,
+      bans: ['e1_25', 't1_05']
+    }
+  ];
+
+  G.activeTrial = function (date) {
+    const d = date ? new Date(date) : new Date();
+    const weekNum = Math.floor(d.getTime() / (7 * 86400000));
+    const idx = ((weekNum % G.TRIALS.length) + G.TRIALS.length) % G.TRIALS.length;
+    return Object.assign({ weekNum }, G.TRIALS[idx]);
+  };
+
+  G.FORMAT_ORDER = ['standard', 'expanded', 'glc', 'trial'];
+  G.FORMATS = {
+    standard: {
+      id: 'standard',
+      badge: L('Oficial', 'Official'),
+      name: L('Padrão', 'Standard'),
+      short: L('Padrão', 'Standard'),
+      desc: L('Formato competitivo principal (estilo Standard Play! Pokémon): limite Supremo de 1 Deus e 2 Lendas, com banlist enxuta contra locks.', 'Premier competitive format (Play! Pokémon Standard style): Supreme cap of 1 God & 2 Legends with a lean anti-lock banlist.'),
+      eloBonus: 1.0,
+      maxGods: 1,
+      maxLegends: 2,
+      bans: ['r2_22', 'e1_25'],
+      rules: [
+        L('Regra Suprema (estilo ACE SPEC): máximo 1 carta de Deus no deck.', 'Supreme Rule (ACE SPEC style): max 1 God card per deck.'),
+        L('Limite de Lendas: máximo 2 criaturas Lendárias no total.', 'Legend Cap: max 2 Legendary creatures total.'),
+        L('Banlist Sazonal enxuta (2 cartas de lock/disrupção banidas).', 'Lean Seasonal Banlist (2 lock/disruption cards banned).')
+      ]
+    },
+    expanded: {
+      id: 'expanded',
+      badge: L('Sem Limites', 'Unrestricted'),
+      name: L('Expandido', 'Expanded'),
+      short: L('Expandido', 'Expanded'),
+      desc: L('Combos livres sem limite extra de Lendas ou Deuses, equilibrado por uma Banlist Oficial contra travas de mão e stall.', 'Free-form combos with no extra Legend/God caps, balanced by an Official Banlist against hand-locks and stall.'),
+      eloBonus: 1.05,
+      bans: ['e1_25', 'r2_06', 'e2_12', 'r2_22'],
+      rules: [
+        L('Todas as cartas e combos liberados (regras base de 40 cartas).', 'All cards and combos allowed (standard 40-card rules).'),
+        L('Banlist Oficial de Equilíbrio (4 cartas de hand-lock/stall banidas).', 'Official Balance Banlist (4 hand-lock/stall cards banned).'),
+        L('Bônus de +5% de Elo e Estilhaços nas vitórias.', '+5% Elo and Shards bonus on wins.')
+      ]
+    },
+    glc: {
+      id: 'glc',
+      badge: L('Mono · Singleton', 'Mono · Singleton'),
+      name: L('Desafio de Líder', 'Gym Leader (GLC)'),
+      short: L('GLC', 'GLC'),
+      desc: L('Inspirado no Gym Leader Challenge do Pokémon TCG: apenas 1 afinidade, máximo 1 cópia de cada carta (exceto Cargas) e sem Lendas ou Deuses!', 'Inspired by Pokémon TCG Gym Leader Challenge: single affinity only, max 1 copy per card (except Charges), no Legends or Gods!'),
+      eloBonus: 1.15,
+      singleton: true,
+      monoAff: true,
+      noLegends: true,
+      noGods: true,
+      bans: ['r1_04', 'r2_22', 't1_10'],
+      rules: [
+        L('Singleton: máximo 1 cópia de cada carta (exceto Cargas básicas).', 'Singleton: max 1 copy of each card (except basic Charges).'),
+        L('Mono-Afinidade: todas as criaturas devem ser da mesma Afinidade.', 'Mono-Affinity: all creatures must share a single Affinity.'),
+        L('Sem "Rule Box": proibidos Deuses e criaturas Lendárias.', 'No "Rule Box": Gods and Legendary creatures are banned.'),
+        L('Banlist GLC (3 cartas) · Bônus de +15% de Elo nas vitórias!', 'GLC Banlist (3 cards) · +15% Elo bonus on wins!')
+      ]
+    },
+    trial: {
+      id: 'trial',
+      badge: L('Semanal', 'Weekly'),
+      name: L('Provação Semanal', 'Trainer Trial'),
+      short: L('Provação', 'Trial'),
+      desc: L('Evento competitivo rotativo (estilo Trainer Trials): toda semana novas regras criativas colocam sua construção de decks à prova!', 'Rotating competitive event (Trainer Trials style): every week fresh deckbuilding rules test your creativity!'),
+      eloBonus: 1.15,
+      dynamic: true
+    }
+  };
+
+  G.getFormat = function (id) {
+    if (!id || id === 'free') return null;
+    const base = G.FORMATS[id];
+    if (!base) return null;
+    if (base.dynamic) {
+      const tr = G.activeTrial();
+      return Object.assign({}, base, tr, {
+        id: 'trial',
+        trialName: tr.name,
+        name: L(base.name.pt + ': ' + tr.name.pt, base.name.en + ': ' + tr.name.en),
+        desc: tr.desc,
+        rules: tr.rules.concat([L('Bônus de +15% de Elo e Estilhaços nas vitórias da Provação!', '+15% Elo and Shards bonus on Trial wins!')])
+      });
+    }
+    return base;
+  };
+
+  G.isCardBanned = function (cid, formatId) {
+    const fmt = G.getFormat(formatId);
+    if (!fmt || !fmt.bans || !fmt.bans.length) return false;
+    const b = G.baseId ? G.baseId(cid) : cid;
+    return fmt.bans.includes(b) || fmt.bans.includes(cid);
+  };
+
+  G.cardFormatIssue = function (cid, formatId) {
+    const fmt = G.getFormat(formatId);
+    if (!fmt) return null;
+    const c = G.CARDS[cid];
+    if (!c) return null;
+    if (G.isCardBanned(cid, formatId)) return { k: 'banned', id: cid };
+    if (c.kind === 'charge') return null;
+    if (fmt.noLegends && c.legend) return { k: 'noLegends', id: cid };
+    if (fmt.noGods && c.kind === 'god') return { k: 'noGods', id: cid };
+    if (fmt.noTraps && c.kind === 'trap') return { k: 'noTraps', id: cid };
+    if (fmt.noMarkers && c.kind === 'marker') return { k: 'noMarkers', id: cid };
+    if (fmt.rarities && !fmt.rarities.includes(c.rarity)) return { k: 'rarity', id: cid, rar: c.rarity };
+    return null;
+  };
+
+  G.formatCopyLimit = function (c, formatId) {
+    if (!c) return 0;
+    if (c.kind === 'charge') return 99;
+    const fmt = G.getFormat(formatId);
+    let lim = G.copyLimit(c);
+    if (fmt && fmt.singleton) lim = Math.min(lim, 1);
+    return lim;
+  };
+
+  // ---------- Validação de deck (base + formato competitivo opcional) ----------
+  G.validateDeck = function (ids, formatId) {
     const errs = [];
     if (ids.length !== CFG.DECK) errs.push({ k: 'deckSize', n: ids.length });
+    const fmt = G.getFormat(formatId);
     const cnt = {};
+    let markers = 0, gods = 0, legends = 0;
+    const crAffs = new Set();
     ids.forEach((id) => { const b = G.baseId ? G.baseId(id) : id; cnt[b] = (cnt[b] || 0) + 1; });
-    let markers = 0;
     Object.keys(cnt).forEach((id) => {
       const c = G.CARDS[id]; if (!c) { errs.push({ k: 'unknown', id }); return; }
-      if (cnt[id] > G.copyLimit(c)) errs.push({ k: 'copies', id, n: cnt[id], max: G.copyLimit(c) });
+      const lim = G.formatCopyLimit(c, formatId);
+      if (cnt[id] > lim) errs.push({ k: fmt && fmt.singleton ? 'singleton' : 'copies', id, n: cnt[id], max: lim });
       if (c.kind === 'marker') markers += cnt[id];
+      if (c.kind === 'god') gods += cnt[id];
+      if (c.legend) legends += cnt[id];
+      if (c.kind === 'creature') crAffs.add(c.aff);
+      if (fmt) {
+        const iss = G.cardFormatIssue(id, formatId);
+        if (iss) errs.push(iss);
+      }
     });
     if (markers > CFG.MAX_MARKERS) errs.push({ k: 'markers', n: markers });
     if (!ids.some((id) => G.CARDS[id] && G.isBasicCreature(G.CARDS[id]))) errs.push({ k: 'noBasic' });
+    if (fmt) {
+      if (fmt.maxGods != null && gods > fmt.maxGods) errs.push({ k: 'maxGods', n: gods, max: fmt.maxGods });
+      if (fmt.maxLegends != null && legends > fmt.maxLegends) errs.push({ k: 'maxLegends', n: legends, max: fmt.maxLegends });
+      if (fmt.monoAff && crAffs.size > 1) errs.push({ k: 'monoAff', n: crAffs.size });
+    }
     return errs;
   };
 
