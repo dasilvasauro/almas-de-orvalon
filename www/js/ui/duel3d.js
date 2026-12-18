@@ -82,6 +82,8 @@
       this.ringTex = null;
       this.auraTex = null;
       this.fieldAuraTex = null;
+      this.hexShieldTex = null;
+      this.sonarTex = null;
       this.skullTex = null;
       this.coinSunTex = null;
       this.coinMoonTex = null;
@@ -232,6 +234,77 @@
       x.beginPath(); x.arc(256, 256, 178, 0, Math.PI * 2); x.stroke();
       this.fieldAuraTex = this.makeTex(c, false);
       return this.fieldAuraTex;
+    }
+    // Textura lisa e precisa de barreira energética hexagonal (Guarda / Égide / Proteção) alinhada à carta
+    getHexShieldTex() {
+      if (this.hexShieldTex) return this.hexShieldTex;
+      const W = 512, H = 716;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d');
+      x.clearRect(0, 0, W, H);
+      // Clip arredondado alinhado perfeitamente ao formato da carta
+      x.save();
+      this.roundRect(x, 12, 12, W - 24, H - 24, 34);
+      x.clip();
+      // Gradiente Fresnel suave: luminoso nas bordas e quase transparente no centro (preserva leitura da carta!)
+      const rg = x.createRadialGradient(W / 2, H / 2, 110, W / 2, H / 2, 390);
+      rg.addColorStop(0, 'rgba(255,255,255,0.03)');
+      rg.addColorStop(0.55, 'rgba(255,255,255,0.12)');
+      rg.addColorStop(0.84, 'rgba(255,255,255,0.44)');
+      rg.addColorStop(1, 'rgba(255,255,255,0.88)');
+      x.fillStyle = rg;
+      x.fillRect(0, 0, W, H);
+      // Grade hexagonal limpa e fina (colmeia energética) mais visível perto das bordas
+      const R = 28, dx = R * 1.5, dy = R * Math.sqrt(3);
+      x.lineWidth = 2.2;
+      for (let col = -1; col * dx < W + R; col++) {
+        for (let row = -1; row * dy < H + R; row++) {
+          const cx = col * dx;
+          const cy = row * dy + (col % 2 ? dy / 2 : 0);
+          const dist = Math.hypot((cx - W / 2) / (W * 0.5), (cy - H / 2) / (H * 0.5));
+          const alpha = clamp((dist - 0.35) * 0.72, 0.05, 0.62);
+          x.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+          x.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (Math.PI / 3) * k;
+            const px = cx + Math.cos(a) * (R - 1.5), py = cy + Math.sin(a) * (R - 1.5);
+            if (k === 0) x.moveTo(px, py); else x.lineTo(px, py);
+          }
+          x.closePath(); x.stroke();
+        }
+      }
+      x.restore();
+      // Moldura dupla energética de acabamento fino nas bordas da barreira
+      x.strokeStyle = 'rgba(255,255,255,0.92)'; x.lineWidth = 6;
+      this.roundRect(x, 12, 12, W - 24, H - 24, 34); x.stroke();
+      x.strokeStyle = 'rgba(255,255,255,0.42)'; x.lineWidth = 14;
+      this.roundRect(x, 12, 12, W - 24, H - 24, 34); x.stroke();
+      // Cantoneiras luminosas de precisão nos 4 cantos
+      x.strokeStyle = '#ffffff'; x.lineWidth = 8; x.lineCap = 'round';
+      const L = 44, p = 18;
+      [[p, p, 1, 1], [W - p, p, -1, 1], [p, H - p, 1, -1], [W - p, H - p, -1, -1]].forEach(([bx, by, sx, sy]) => {
+        x.beginPath(); x.moveTo(bx + sx * L, by); x.lineTo(bx, by); x.lineTo(bx, by + sy * L); x.stroke();
+      });
+      this.hexShieldTex = this.makeTex(c, false);
+      return this.hexShieldTex;
+    }
+    // Textura limpa de pulso sonar circular (indicador contínuo de Armadilha armada!)
+    getSonarTex() {
+      if (this.sonarTex) return this.sonarTex;
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const x = c.getContext('2d');
+      x.clearRect(0, 0, 256, 256);
+      const g = x.createRadialGradient(128, 128, 84, 128, 128, 124);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.52, 'rgba(255,255,255,0.08)');
+      g.addColorStop(0.84, 'rgba(255,255,255,0.88)');
+      g.addColorStop(0.93, 'rgba(255,255,255,1)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+      x.strokeStyle = 'rgba(255,255,255,0.95)'; x.lineWidth = 3;
+      x.beginPath(); x.arc(128, 128, 114, 0, Math.PI * 2); x.stroke();
+      this.sonarTex = this.makeTex(c, false);
+      return this.sonarTex;
     }
     getRelicBadgeTex(relicCardId) {
       if (this.relicCache.has(relicCardId)) return this.relicCache.get(relicCardId);
@@ -609,7 +682,7 @@
       this.cardCache.forEach((tx) => tx.dispose());
       this.liveCache.forEach((r) => r.tex.dispose());
       this.relicCache.forEach((tx) => tx.dispose());
-      [this.backTex, this.sideStackTex, this.glowTex, this.ringTex, this.auraTex, this.fieldAuraTex, this._ui_fx_skull, this._ui_coin_sun, this._ui_coin_moon].forEach((tx) => tx && tx.dispose());
+      [this.backTex, this.sideStackTex, this.glowTex, this.ringTex, this.auraTex, this.fieldAuraTex, this.hexShieldTex, this.sonarTex, this._ui_fx_skull, this._ui_coin_sun, this._ui_coin_moon].forEach((tx) => tx && tx.dispose());
       this.cardCache.clear();
       this.liveCache.clear();
       this.relicCache.clear();
@@ -681,6 +754,8 @@
       this.mesh.add(this.statusGroup);
       this.statusSig = '';
       this.statusParts = [];
+      // Camada 2D translúcida de respingos sutis sobre a carta em golpes fortes
+      this.cardBloodMesh = null;
 
       // Transform alvo + animação suave com arco parabólico 3D
       this.targetPos = new THREE.Vector3();
@@ -839,21 +914,39 @@
         for (let i = 0; i < 6; i++) wisps.push({ ...addSprite(i % 2 ? 0xff4c24 : 0xffcf58, 0.36), ph: i * 1.04, ang: (i / 6) * Math.PI * 2 });
         this.statusParts.push({ kind: 'force', ring, wisps, w, h });
       }
-      // 7. GUARDA / ÉGIDE / PROTEÇÃO: domo cristalino translúcido sutil ciano-dourado (preserva 100% da leitura da carta!)
+      // 7. GUARDA / ÉGIDE / PROTEÇÃO: barreira energética lisa com padrão hexagonal perfeitamente alinhada às bordas da carta!
       if (has('guard') || has('aegis') || has('ward')) {
-        const domeGeo = new THREE.SphereGeometry(Math.max(w, h) * 0.52, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48);
+        const shieldCol = has('aegis') ? 0xffdc78 : 0x52dcff;
+        const sw = w + 0.24, sh = h + 0.24;
+        // Cúpula retangular suave (paraboloide gentil perfeitamente centrado sobre os 4 cantos da carta, zero wireframe!)
+        const domeGeo = new THREE.PlaneGeometry(sw, sh, 16, 20);
+        domeGeo.rotateX(-Math.PI / 2);
+        const posA = domeGeo.attributes.position;
+        for (let vi = 0; vi < posA.count; vi++) {
+          const nx = posA.getX(vi) / (sw * 0.5);
+          const nz = posA.getZ(vi) / (sh * 0.5);
+          const arch = Math.max(0, (1 - nx * nx) * (1 - nz * nz));
+          posA.setY(vi, 0.08 + arch * 0.34);
+        }
+        domeGeo.computeVertexNormals();
         const domeMat = new THREE.MeshBasicMaterial({
-          color: has('aegis') ? 0xffda78 : 0x48d8ff,
-          transparent: true, opacity: 0.12, wireframe: true,
+          map: this.texFac.getHexShieldTex(), color: shieldCol,
+          transparent: true, opacity: 0.62, side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending, depthWrite: false, fog: false
         });
         const dome = new THREE.Mesh(domeGeo, domeMat);
-        dome.scale.set(0.88, 0.62, 1.12);
-        dome.position.y = 0.05;
+        dome.position.set(0, 0, 0);
         this.statusGroup.add(dome);
-        const ring = addRing(has('aegis') ? 0xffda78 : 0x48d8ff, w + 0.72, h + 0.72, 0.04);
-        ring.mat.opacity = 0.42;
-        this.statusParts.push({ kind: 'guard', dome, domeGeo, domeMat, ring });
+        // Base luminosa retangular alinhada na pedra exatamente sob a carta
+        const baseGeo = new THREE.PlaneGeometry(sw + 0.32, sh + 0.32); baseGeo.rotateX(-Math.PI / 2);
+        const baseMat = new THREE.MeshBasicMaterial({
+          map: this.texFac.getAuraTex(), color: shieldCol,
+          transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        });
+        const baseM = new THREE.Mesh(baseGeo, baseMat);
+        baseM.position.set(0, 0.01, 0);
+        this.statusGroup.add(baseM);
+        this.statusParts.push({ kind: 'guard', dome, domeGeo, domeMat, ring: { m: baseM, geo: baseGeo, mat: baseMat } });
       }
       // 8. SELADO / SEM RECUO / EXAUSTO: anel carmesim travado no perímetro
       if (has('noRetreat') || has('noAtk')) {
@@ -929,10 +1022,10 @@
             w.mat.opacity = Math.sin(c * Math.PI) * 0.68;
           });
         } else if (p.kind === 'guard') {
-          p.dome.rotation.y = tt * 0.55;
-          p.domeMat.opacity = 0.1 + 0.06 * Math.sin(tt * 2.8);
-          p.ring.m.rotation.y = -tt * 0.8;
-          p.ring.mat.opacity = 0.3 + 0.16 * Math.sin(tt * 2.8);
+          const pulse = 0.5 + 0.5 * Math.sin(tt * 2.6);
+          p.dome.position.y = 0.02 + pulse * 0.04;
+          p.domeMat.opacity = 0.52 + pulse * 0.2;
+          p.ring.mat.opacity = 0.3 + pulse * 0.18;
         } else if (p.kind === 'seal') {
           p.ring.mat.opacity = 0.45 + 0.28 * Math.sin(tt * 4.5);
         } else if (p.kind === 'debuff') {
@@ -1062,9 +1155,56 @@
       }
       this.updateStatuses(now);
     }
+    // Marca 2D fina e translúcida de sangue/óleo sobre a face da carta (proporcional ao dano, nunca opaca!)
+    addCardBlood(dmg, kind) {
+      if ((G.goreOn && !G.goreOn()) || (dmg || 0) < 30) return;
+      kind = kind || 'red';
+      const isOil = kind === 'oil';
+      const pal = (G.BLOOD_PAL && G.BLOOD_PAL[kind]) || G.BLOOD_PAL.red;
+      const c1 = isOil ? 'rgba(10,12,18,0.68)' : (kind === 'red' ? 'rgba(118,8,18,0.66)' : (pal.decal && pal.decal[0]) || pal.p[0]);
+      const c2 = isOil ? 'rgba(22,26,38,0.52)' : (kind === 'red' ? 'rgba(72,4,10,0.5)' : (pal.decal && pal.decal[1]) || pal.p[1]);
+      if (!this.cardBloodMesh) {
+        const w = this.isActive ? AW : CW, h = this.isActive ? AH : CH, th = this.isActive ? AT : CT;
+        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 356;
+        const tx = this.texFac.makeTex(cv);
+        const geo = new THREE.PlaneGeometry(w * 0.96, h * 0.96); geo.rotateX(-Math.PI / 2);
+        const mat = new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.42, depthWrite: false, fog: false });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.y = th * 0.5 + 0.005;
+        this.mesh.add(m);
+        this.cardBloodMesh = { m, geo, mat, tx, cv, ctx: cv.getContext('2d') };
+      }
+      const x = this.cardBloodMesh.ctx;
+      const lvl = clamp(dmg / 100, 0.3, 1.3);
+      const ox = 52 + Math.random() * 152, oy = 68 + Math.random() * 185;
+      const drops = Math.round(10 + lvl * 18);
+      for (let i = 0; i < drops; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.pow(Math.random(), 0.7) * (32 + lvl * 42);
+        const cx = ox + Math.cos(ang) * dist, cy = oy + Math.sin(ang) * dist;
+        const r = 1.2 + Math.random() * (2.6 + lvl * 1.8);
+        x.save(); x.translate(cx, cy); x.rotate(ang);
+        x.fillStyle = i % 2 ? c2 : c1;
+        x.beginPath();
+        if (i % 3 === 0) x.ellipse(0, 0, r * 2.5, r * 0.48, 0, 0, Math.PI * 2);
+        else x.arc(0, 0, r, 0, Math.PI * 2);
+        x.fill(); x.restore();
+      }
+      this.cardBloodMesh.mat.opacity = clamp(0.24 + lvl * 0.18, 0.24, 0.44);
+      this.cardBloodMesh.tx.needsUpdate = true;
+    }
+    clearCardBlood() {
+      if (!this.cardBloodMesh) return;
+      this.mesh.remove(this.cardBloodMesh.m);
+      this.cardBloodMesh.geo.dispose();
+      this.cardBloodMesh.tx.dispose();
+      this.cardBloodMesh.mat.dispose();
+      this.cardBloodMesh = null;
+    }
     dispose() {
       this.clearRelic();
       this.clearStatuses();
+      this.clearCardBlood();
       this.scene.remove(this.mesh);
       this.geo.dispose();
       this.edgeMat.dispose();
@@ -1193,6 +1333,7 @@
       }
       for (let i = this.decals.length - 1; i >= 0; i--) {
         const dc = this.decals[i];
+        if (!isFinite(dc.life)) continue; // Marcas permanentes de sangue/óleo no chão permanecem até o fim da partida!
         const age = now - dc.t0;
         if (age > dc.life) {
           this.scene.remove(dc.mesh);
@@ -1286,59 +1427,61 @@
         dispose: () => { this.scene.remove(pts); geo.dispose(); mat.dispose(); }
       });
     }
-    // SPLATTER VOLUMÉTRICO 3D DE SANGUE / ÓLEO (gotas 3D brilhantes carmesim escuro ou óleo negro + poças em relevo na pedra!)
-    bloodSplash3D(pos, big, kind) {
+    // SPLATTER DE IMPACTO EM 3D FINO E REALISTA (proporcional ao dano! Apenas o respingo aéreo do impacto é 3D)
+    bloodSplash3D(pos, dmg, kind) {
       if (G.goreOn && !G.goreOn()) return;
       kind = kind || 'red';
+      const val = typeof dmg === 'boolean' ? (dmg ? 90 : 35) : Math.max(10, Number(dmg) || 30);
+      const lvl = clamp(val / 90, 0.22, 1.55);
       const isOil = kind === 'oil';
       const pal = (G.BLOOD_PAL && G.BLOOD_PAL[kind]) || G.BLOOD_PAL.red;
-      const cMain = isOil ? 0x090a0e : (kind === 'red' ? 0x6e060e : hexToInt(pal.p[0] || '#6e060e'));
-      const cDark = isOil ? 0x141720 : (kind === 'red' ? 0x3b0206 : hexToInt(pal.p[2] || pal.p[1] || '#3b0206'));
-      const n = big ? 32 : 18;
-      const geo = new THREE.SphereGeometry(0.085, 8, 6);
+      const cMain = isOil ? 0x0a0b0f : (kind === 'red' ? 0x6c060e : hexToInt(pal.p[0] || '#6c060e'));
+      const cDark = isOil ? 0x161923 : (kind === 'red' ? 0x380206 : hexToInt(pal.p[2] || pal.p[1] || '#380206'));
+      // Quantidade, velocidade e alcance proporcionais ao dano do ataque (gotículas finas e esguias!)
+      const n = Math.round(12 + lvl * 30);
+      const geo = new THREE.SphereGeometry(0.032, 6, 5);
       const mat1 = new THREE.MeshStandardMaterial({
-        color: cMain, roughness: isOil ? 0.08 : 0.14, metalness: isOil ? 0.42 : 0.08,
-        transparent: true, opacity: 0.96, fog: false
+        color: cMain, roughness: isOil ? 0.08 : 0.16, metalness: isOil ? 0.45 : 0.08,
+        transparent: true, opacity: 0.94, fog: false
       });
       const mat2 = new THREE.MeshStandardMaterial({
-        color: cDark, roughness: isOil ? 0.1 : 0.18, metalness: isOil ? 0.35 : 0.06,
-        transparent: true, opacity: 0.96, fog: false
+        color: cDark, roughness: isOil ? 0.1 : 0.2, metalness: isOil ? 0.36 : 0.06,
+        transparent: true, opacity: 0.92, fog: false
       });
       const grp = new THREE.Group();
       this.scene.add(grp);
       const drops = [];
       for (let i = 0; i < n; i++) {
         const m = new THREE.Mesh(geo, i % 3 === 0 ? mat2 : mat1);
-        const rad = 0.45 + Math.random() * (big ? 1.15 : 0.8);
-        m.scale.set(rad * 0.65, rad * 0.65, rad * 1.65);
-        m.position.set(pos.x + (Math.random() - 0.5) * 0.55, 0.45 + Math.random() * 0.55, pos.z + (Math.random() - 0.5) * 0.55);
+        const fine = 0.45 + Math.random() * (0.52 + lvl * 0.26);
+        const streak = 1.6 + Math.random() * 1.9;
+        m.scale.set(fine * 0.62, fine * 0.62, fine * streak);
+        m.position.set(pos.x + (Math.random() - 0.5) * 0.42, 0.36 + Math.random() * 0.42, pos.z + (Math.random() - 0.5) * 0.42);
         const ang = Math.random() * Math.PI * 2;
-        const sp = (big ? 2.6 : 1.8) + Math.random() * (big ? 3.4 : 2.4);
-        const vel = new THREE.Vector3(Math.cos(ang) * sp, 1.9 + Math.random() * (big ? 3.5 : 2.3), Math.sin(ang) * sp);
+        const sp = (1.35 + lvl * 1.8) + Math.random() * (1.8 + lvl * 2.1);
+        const vel = new THREE.Vector3(Math.cos(ang) * sp, 1.55 + Math.random() * (1.8 + lvl * 2.1), Math.sin(ang) * sp);
         grp.add(m);
-        drops.push({ m, vel, landed: false, rad });
+        drops.push({ m, vel, landed: false });
       }
-      const t0 = performance.now(), dur = big ? 960 : 720;
+      const t0 = performance.now(), dur = Math.round(460 + lvl * 260);
       this.add({
         update: (now, dt) => {
           const k = clamp((now - t0) / dur, 0, 1);
           for (let i = 0; i < drops.length; i++) {
             const d = drops[i];
             if (!d.landed) {
-              d.vel.y -= 13.5 * dt;
+              d.vel.y -= 14.5 * dt;
               d.m.position.addScaledVector(d.vel, dt);
               const dir = d.m.position.clone().add(d.vel);
               d.m.lookAt(dir);
-              if (d.m.position.y <= 0.042) {
+              if (d.m.position.y <= 0.025) {
                 d.landed = true;
-                d.m.position.y = 0.028;
-                d.m.rotation.set(0, Math.atan2(d.vel.x, d.vel.z), 0);
-                d.m.scale.set(d.rad * 1.25, d.rad * 0.24, d.rad * 1.85);
+                d.m.visible = false; // Ao tocar a pedra, a marca 2D permanente no chão assume!
               }
             }
           }
-          if (k > 0.68) {
-            const op = clamp((1 - k) / 0.32, 0, 1) * 0.96;
+          if (k > 0.62) {
+            const op = clamp((1 - k) / 0.38, 0, 1) * 0.94;
             mat1.opacity = op; mat2.opacity = op;
           }
           return k < 1;
@@ -1346,54 +1489,65 @@
         dispose: () => { this.scene.remove(grp); geo.dispose(); mat1.dispose(); mat2.dispose(); }
       });
     }
-    groundBlood(pos, big, kind) {
+    // MARCA 2D PERMANENTE DE SANGUE / ÓLEO NO CHÃO (SEMPRE EMBAIXO DA CARTA, PROPORCIONAL AO DANO, PERMANECE NA ARENA!)
+    groundBlood(pos, dmg, kind) {
       if (G.goreOn && !G.goreOn()) return;
       kind = kind || 'red';
-      this.bloodSplash3D(pos, big, kind);
+      const val = typeof dmg === 'boolean' ? (dmg ? 90 : 35) : Math.max(10, Number(dmg) || 30);
+      const lvl = clamp(val / 90, 0.22, 1.55);
+      // 1) Dispara o spray fino 3D do impacto no ar
+      this.bloodSplash3D(pos, val, kind);
+
+      // 2) Pinta a marca 2D detalhada e fina no chão da arena (SEMPRE abaixo das cartas: y = 0.010!)
       const isOil = kind === 'oil';
       const pal = (G.BLOOD_PAL && G.BLOOD_PAL[kind]) || G.BLOOD_PAL.red;
-      const c1 = isOil ? 0x08090c : (kind === 'red' ? 0x62050c : hexToInt(pal.p[0] || '#62050c'));
-      const c2 = isOil ? 0x13161e : (kind === 'red' ? 0x350206 : hexToInt(pal.p[2] || pal.p[1] || '#350206'));
-      // Cluster 3D volumétrico de gotas e filetes úmidos em alto relevo na pedra da arena
-      const grp = new THREE.Group();
-      grp.position.set(pos.x + (Math.random() - 0.5) * 0.35, 0.014 + this.decals.length * 0.002, pos.z + (Math.random() - 0.5) * 0.35);
-      const hemiGeo = new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52);
-      const mat1 = new THREE.MeshStandardMaterial({
-        color: c1, roughness: isOil ? 0.07 : 0.14, metalness: isOil ? 0.45 : 0.08,
-        transparent: true, opacity: 0.94, fog: false
-      });
-      const mat2 = new THREE.MeshStandardMaterial({
-        color: c2, roughness: isOil ? 0.1 : 0.18, metalness: isOil ? 0.35 : 0.06,
-        transparent: true, opacity: 0.92, fog: false
-      });
-      // Núcleo fragmentado em 4-6 gotas volumétricas sobrepostas
-      const coreN = big ? 6 : 4;
+      const c1 = isOil ? 'rgba(9,11,16,0.90)' : (kind === 'red' ? 'rgba(94,7,15,0.86)' : ((pal.decal && pal.decal[0]) || pal.p[0]));
+      const c2 = isOil ? 'rgba(18,22,32,0.78)' : (kind === 'red' ? 'rgba(54,3,8,0.82)' : ((pal.decal && pal.decal[1]) || pal.p[1]));
+      const c3 = isOil ? 'rgba(34,40,56,0.55)' : (kind === 'red' ? 'rgba(136,12,22,0.72)' : (pal.p[2] || pal.p[0]));
+
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+      const x = cv.getContext('2d');
+      // Pequenas manchas irregulares centrais (orgânicas e finas, sem bolotas redondas artificiais!)
+      const coreN = Math.round(3 + lvl * 5);
       for (let i = 0; i < coreN; i++) {
-        const m = new THREE.Mesh(hemiGeo, i % 2 ? mat2 : mat1);
-        const rx = (big ? 0.72 : 0.5) + Math.random() * 0.65;
-        const rz = rx * (0.65 + Math.random() * 0.6);
-        m.scale.set(rx, 0.22 + Math.random() * 0.16, rz);
-        m.position.set((Math.random() - 0.5) * 0.75, 0, (Math.random() - 0.5) * 0.75);
-        m.rotation.y = Math.random() * Math.PI * 2;
-        grp.add(m);
+        const cx = 256 + (Math.random() - 0.5) * (36 + lvl * 54);
+        const cy = 256 + (Math.random() - 0.5) * (36 + lvl * 54);
+        const rx = (8 + Math.random() * 14) * (0.65 + lvl * 0.45);
+        const ry = rx * (0.45 + Math.random() * 0.55);
+        x.save(); x.translate(cx, cy); x.rotate(Math.random() * Math.PI);
+        x.fillStyle = i % 2 ? c2 : c1;
+        x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.fill();
+        x.restore();
       }
-      // 14-22 gotículas e filetes radiais 3D com relevo refletindo a luz
-      const satN = big ? 22 : 14;
-      for (let i = 0; i < satN; i++) {
-        const m = new THREE.Mesh(hemiGeo, i % 3 === 0 ? mat2 : mat1);
+      // Filetes finos radiais + dezenas de micro-gotículas realistas proporcionais ao dano
+      const dropN = Math.round(22 + lvl * 44);
+      for (let i = 0; i < dropN; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const dist = 0.55 + Math.pow(Math.random(), 0.75) * (big ? 1.75 : 1.25);
-        const r = (i < 6 ? 0.26 : 0.12) + Math.random() * 0.22;
-        const streak = i % 3 === 0 ? 2.4 : 1.0;
-        m.scale.set(r, 0.18 + Math.random() * 0.16, r * streak);
-        m.position.set(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
-        m.rotation.y = -ang + Math.PI / 2;
-        grp.add(m);
+        const dist = 24 + Math.pow(Math.random(), 0.72) * (95 + lvl * 115);
+        const cx = 256 + Math.cos(ang) * dist;
+        const cy = 256 + Math.sin(ang) * dist;
+        const isStreak = i % 3 === 0;
+        const r = (i < 10 ? 3.2 : 1.1) + Math.random() * (i < 10 ? 4.4 : 2.6);
+        x.save(); x.translate(cx, cy); x.rotate(ang);
+        x.fillStyle = i % 4 === 0 ? c3 : i % 2 === 0 ? c1 : c2;
+        x.beginPath();
+        if (isStreak) x.ellipse(0, 0, r * (2.6 + Math.random() * 1.8), r * 0.36, 0, 0, Math.PI * 2);
+        else x.arc(0, 0, r, 0, Math.PI * 2);
+        x.fill();
+        x.restore();
       }
-      this.scene.add(grp);
-      const disp = () => { hemiGeo.dispose(); mat1.dispose(); mat2.dispose(); };
-      this.decals.push({ mesh: grp, mats: [mat1, mat2], dispose: disp, t0: performance.now(), life: 22000, baseOp: 0.94 });
-      if (this.decals.length > 10) {
+      const tx = this.texFac.makeTex(cv);
+      const sz = clamp(1.45 + lvl * 2.15 + Math.random() * 0.45, 1.4, 4.6);
+      const geo = new THREE.PlaneGeometry(sz, sz); geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: isOil ? 0.92 : 0.88, depthWrite: false, fog: false });
+      const m = new THREE.Mesh(geo, mat);
+      // y = 0.010..0.022 -> SEMPRE abaixo da base das cartas (y = 0.05..0.06)!
+      m.position.set(pos.x + (Math.random() - 0.5) * 0.35, 0.010 + (this.decals.length % 30) * 0.0004, pos.z + (Math.random() - 0.5) * 0.35);
+      m.rotation.y = Math.random() * Math.PI * 2;
+      this.scene.add(m);
+      const disp = () => { geo.dispose(); tx.dispose(); mat.dispose(); };
+      this.decals.push({ mesh: m, mats: [mat], dispose: disp, t0: performance.now(), life: Infinity, baseOp: mat.opacity });
+      if (this.decals.length > 48) {
         const old = this.decals.shift();
         this.scene.remove(old.mesh);
         old.dispose();
@@ -2164,6 +2318,31 @@
         this.scene.add(mesh);
         return { mesh, mat: m, geo: g, active: false };
       });
+      // Pulso Sonar contínuo nos slots de Armadilha (2 ondas concêntricas carmesim + brilho no selo indicando gatilho armado!)
+      const sonarTex = this.texFac.getSonarTex();
+      this.trapSonars = [0, 1].map((sl) => {
+        const tp = SLOTS.trap(sl);
+        const rings = [0, 0.5].map((phase) => {
+          const g = new THREE.PlaneGeometry(2.4, 2.4); g.rotateX(-Math.PI / 2);
+          const m = new THREE.MeshBasicMaterial({
+            map: sonarTex, color: 0xff3b82, transparent: true, opacity: 0,
+            blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+          });
+          const mesh = new THREE.Mesh(g, m);
+          mesh.position.set(tp.x, 0.024, tp.z);
+          this.scene.add(mesh);
+          return { mesh, mat: m, geo: g, phase };
+        });
+        const coreGeo = new THREE.PlaneGeometry(1.15, 1.15); coreGeo.rotateX(-Math.PI / 2);
+        const coreMat = new THREE.MeshBasicMaterial({
+          map: this.texFac.getGlowTex(), color: 0xff4c96, transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        });
+        const core = new THREE.Mesh(coreGeo, coreMat);
+        core.position.set(tp.x, 0.13, tp.z);
+        this.scene.add(core);
+        return { rings, core, coreGeo, coreMat, active: false };
+      });
 
       // Linha de mira luminosa 3D ao clicar-e-arrastar uma criatura do tabuleiro
       const aimGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
@@ -2242,6 +2421,25 @@
           const ch = this.contHalos[sl];
           ch.mat.opacity = lerp(ch.mat.opacity, ch.active ? (0.52 + breath * 0.28) : 0, 0.1);
           if (ch.active) ch.mesh.rotation.y = -now * 0.0011;
+          // Pulso Sonar contínuo das Armadilhas armadas (ondas concêntricas expansivas!)
+          const ts = this.trapSonars[sl];
+          if (ts) {
+            if (ts.active) {
+              const cycle = (now * 0.00048) % 1; // ~2.1s por pulso completo
+              ts.rings.forEach((r) => {
+                const p = (cycle + r.phase) % 1;
+                const sc = 0.62 + easeOutCubic(p) * 1.95;
+                r.mesh.scale.set(sc, 1, sc);
+                r.mat.opacity = p < 0.12 ? (p / 0.12) * 0.88 : Math.pow(1 - p, 1.45) * 0.88;
+              });
+              const throb = Math.pow(Math.max(0, Math.sin(cycle * Math.PI * 2)), 2);
+              ts.coreMat.opacity = 0.24 + throb * 0.56;
+              ts.core.scale.setScalar(0.88 + throb * 0.36);
+            } else {
+              ts.rings.forEach((r) => { r.mat.opacity = lerp(r.mat.opacity, 0, 0.18); });
+              ts.coreMat.opacity = lerp(ts.coreMat.opacity, 0, 0.18);
+            }
+          }
         }
 
         // Câmera inclinada com Zoom suave por scroll + tremor de impacto
@@ -2437,6 +2635,9 @@
         const CH = this.contHalos[sl];
         CH.active = !!contCol;
         if (contCol) CH.mat.color.setHex(hexToInt(contCol));
+        if (this.trapSonars && this.trapSonars[sl]) {
+          this.trapSonars[sl].active = !!pl.trap;
+        }
       }
 
       // Atualiza pilhas físicas 3D (Deck, Descarte, Almas)
@@ -3597,8 +3798,9 @@
             G.audio.play('hit'); if (gore && d.v >= 30) G.audio.play(bp.sfx || 'blood');
             this.shakeCard(d.to, d.v >= 70 ? 0.62 : 0.36);
             if (gore) {
-              this.fx3.burst(toPos, { n: d.v >= 50 ? 28 : 16, colors: bp.p, spd: 4.4, up: 3.2, bounce: true, additive: false, size: 0.34, dur: 640 });
-              this.fx3.groundBlood(toPos, d.v >= 60, bk);
+              this.fx3.groundBlood(toPos, d.v, bk);
+              const tc3 = this.cards3d.get(d.to);
+              if (tc3 && d.v >= 30) tc3.addCardBlood(d.v, bk);
             }
             if (d.v >= 60) this.shakeCam(d.v >= 100 ? 0.58 : 0.36);
             this.floatAtUid(d.to, '−' + d.v, 'dmg');
@@ -3613,7 +3815,11 @@
           this.render();
           const pos = this.worldPosOf(d.u);
           const bk = this.bloodKind(d.u);
-          if (!d.cond && d.v >= 20) this.fx3.groundBlood(pos, false, bk);
+          if (!d.cond && d.v >= 20) {
+            this.fx3.groundBlood(pos, d.v, bk);
+            const tc3 = this.cards3d.get(d.u);
+            if (tc3 && d.v >= 40) tc3.addCardBlood(d.v, bk);
+          }
           this.shakeCard(d.u, 0.34);
           this.floatAtUid(d.u, '−' + d.v, 'placed');
           G.audio.play(d.cond ? 'cond' : 'hit');
@@ -3648,8 +3854,7 @@
             const affC = G.AFF[g.c(d.u).aff].glow;
             this.fx3.shatterCard(c3, pal, affC);
             if (gore) {
-              this.fx3.burst(pos, { n: 32, colors: bp.p, spd: 5.2, up: 3.8, bounce: true, additive: false, size: 0.38, dur: 760 });
-              this.fx3.groundBlood(pos, true, bk);
+              this.fx3.groundBlood(pos, 130, bk);
             }
             this.shakeCam(0.56);
           }
@@ -3715,7 +3920,7 @@
           const bk = d.u ? this.bloodKind(d.u) : 'red';
           const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red;
           G.audio.play(gore ? (bp.sfx || 'blood') : 'hit'); G.audio.play('groan');
-          if (d.u) this.fx3.groundBlood(this.worldPosOf(d.u), true, bk);
+          if (d.u) this.fx3.groundBlood(this.worldPosOf(d.u), 80, bk);
           return this.wait(380);
         }
       }
@@ -3748,6 +3953,10 @@
       (this.sideAuras || []).forEach((a) => { this.scene.remove(a.mesh); a.geo.dispose(); a.mat.dispose(); });
       (this.godHalos || []).forEach((a) => { this.scene.remove(a.mesh); a.geo.dispose(); a.mat.dispose(); });
       (this.contHalos || []).forEach((a) => { this.scene.remove(a.mesh); a.geo.dispose(); a.mat.dispose(); });
+      (this.trapSonars || []).forEach((ts) => {
+        ts.rings.forEach((r) => { this.scene.remove(r.mesh); r.geo.dispose(); r.mat.dispose(); });
+        this.scene.remove(ts.core); ts.coreGeo.dispose(); ts.coreMat.dispose();
+      });
       if (this.aimLine) { this.scene.remove(this.aimLine); this.aimLine.geometry.dispose(); this.aimLine.material.dispose(); }
       if (this.fx3) this.fx3.dispose();
       if (this.texFac) this.texFac.dispose();
