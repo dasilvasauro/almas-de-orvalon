@@ -2926,11 +2926,18 @@
         btns.push(el('button.btn.primary.endbtn', { disabled: !this.canAct(), onclick: () => this.endTurn() }, t('d.end')));
       }
       if (this.cfg.spectate && this.specbar) G.fill(this.z.specSlot, this.specbar);
-      else G.fill(this.z.specSlot);
+      else if (this.cfg.bo3 || this.cfg.format) {
+        const fmt = this.cfg.format && G.getFormat ? G.getFormat(this.cfg.format) : null;
+        const sb = this.cfg.bo3;
+        G.fill(this.z.specSlot, el('div.series-hud',
+          fmt ? el('span.sh-fmt', G.L(fmt.short || fmt.name)) : null,
+          sb ? el('span.sh-game', t('bo3.tag', { g: sb.game })) : null,
+          sb ? el('b.sh-score', `${sb.score[0]} × ${sb.score[1]}`) : null));
+      } else G.fill(this.z.specSlot);
       tools.push(el('button.btn.small.ghost', {
-        title: 'Alternar inclinação da câmera 3D',
+        title: 'Alternar inclinação da câmera',
         onclick: () => { this.camPreset = this.camPreset ? 0 : 1; G.click(); this.renderHUD(); }
-      }, this.camPreset ? '🎥 3D Alto' : '🎥 3D Mesa'));
+      }, this.camPreset ? '🎥 Câmera Alta' : '🎥 Câmera Mesa'));
       tools.push(el('button.btn.small.ghost.d3d-zoombtn', {
         title: 'Use o scroll do mouse para ajustar o zoom (clique para resetar)',
         onclick: () => { this.camZoomTarget = 0; G.click(); this.updateZoomBtn(); }
@@ -4058,7 +4065,10 @@
       G.fx.ambient(null); G.audio.arenaMood = 'arena_' + arena.id; G.audio.music(G.audio.arenaMood);
       this.onResize();
       this.root.classList.add('intro'); this.render();
-      const ib = el('div.introban', el('small', G.L(arena.name)), el('h2', this.g.P[this.localP].name, el('em', ' ' + t('vs') + ' '), this.g.P[1 - this.localP].name));
+      const ib = el('div.introban',
+        el('small', G.L(arena.name) + (this.cfg.bo3 ? ' · ' + t('bo3.tag', { g: this.cfg.bo3.game }) : '')),
+        el('h2', this.g.P[this.localP].name, el('em', ' ' + t('vs') + ' '), this.g.P[1 - this.localP].name),
+        this.cfg.first != null ? el('small.gold', this.cfg.first === this.localP ? t('bo3.firstMe') : t('bo3.firstOpp', { opp: this.g.P[1 - this.localP].name })) : null);
       this.root.appendChild(ib); G.audio.play('horn'); G.audio.play('drum');
       await G.sleep(1350); this.root.classList.remove('intro'); ib.classList.add('out'); await G.sleep(600); ib.remove();
       const r = await this.g.run();
@@ -4074,13 +4084,23 @@
       if (cfg.spectate) { G.Prog.recordMatch({ mode: 'spectate' }); if (this.exitSpec) { G.App.go('hub'); return; } G.App.go('results', { mode: 'spectate', win: null, reason: r.reason, turns: r.turns, winnerName: r.winner != null ? g.P[r.winner].name : null }); return; }
       const me = this.localP, op = 1 - this.localP;
       const win = r.winner === me ? true : r.winner === op ? false : null;
-      const info = { mode: cfg.mode, win, oppMmr: cfg.players[op].mmr, oppName: cfg.players[op].name, oppAff: cfg.players[op].aff, turns: r.turns, st: g.P[me].st, reason: r.reason, conceded: r.reason === 'concede' && r.winner === op, lostPrizes: g.P[op].st.prizes, deckAff: cfg.deckAff };
+      if (typeof cfg.onFinish === 'function') {
+        cfg.onFinish({
+          win, reason: r.reason, turns: r.turns,
+          st: g.P[me].st,
+          conceded: r.reason === 'concede' && r.winner === op,
+          lostPrizes: g.P[op].st.prizes,
+          souls: [g.P[me].st.prizes, g.P[op].st.prizes]
+        });
+        return;
+      }
+      const info = { mode: cfg.mode, format: cfg.format || null, win, oppMmr: cfg.players[op].mmr, oppName: cfg.players[op].name, oppAff: cfg.players[op].aff, turns: r.turns, st: g.P[me].st, reason: r.reason, conceded: r.reason === 'concede' && r.winner === op, lostPrizes: g.P[op].st.prizes, deckAff: cfg.deckAff };
       const rewards = G.Prog.recordMatch(info);
       if (rewards.essence) setTimeout(() => G.ui.toast('✦ ' + t('ess.drop')), 1200);
       (rewards.mastery || []).forEach((x, i) => setTimeout(() => G.ui.toast(t('mas.up', { c: G.cardName(x.id), l: t('mas.lv' + x.to) })), 2000 + i * 1500));
       if (this.mp) { this.mp.state = 'postmatch'; this.mp.game = null; this.mp.view = null; }
       if (cfg.mode === 'cup') { const st = G.Prog.cupGame(win === true, cfg.players[0].deck); G.App.go('cup', { last: { win: win === true, st } }); return; }
-      G.App.go('results', { mode: cfg.mode, win, reason: r.reason, turns: r.turns, rewards, souls: [g.P[me].st.prizes, g.P[op].st.prizes], mp: this.mp || null });
+      G.App.go('results', { mode: cfg.mode, format: cfg.format || null, win, reason: r.reason, turns: r.turns, rewards, souls: [g.P[me].st.prizes, g.P[op].st.prizes], mp: this.mp || null });
     }
   }
 

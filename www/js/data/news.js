@@ -6,6 +6,66 @@
 
   G.NEWS = [
     {
+      id: 'v_ranked_comp',
+      get version() { return 'v' + (G.VERSION || '1.14.0'); },
+      date: L('18 Dez 2026', 'Dec 18, 2026'),
+      tag: L('Ranqueadas · Md3 · Banlists', 'Ranked · Bo3 · Banlists'),
+      title: L('Nova Era do Coliseu: Formatos Competitivos, Melhor de 3 & Banlists!', 'New Coliseum Era: Competitive Formats, Best of 3 & Banlists!'),
+      bannerArt: 'e1_25',
+      summary: L(
+        'As partidas ranqueadas do Coliseu das Almas foram completamente reinventadas seguindo a filosofia competitiva oficial do Pokémon TCG! Agora você pode disputar 4 formatos equilibrados (Padrão, Expandido, Desafio de Líder / GLC e Provação Semanal rotativa), escolher entre Partida Única (Md1) ou Melhor de 3 (Md3), consultar a Lista de Banimentos oficial de cada formato e até sortear uma Arena Aleatória antes de duelar.',
+        'Ranked play in the Coliseum of Souls has been completely reinvented following official Pokémon TCG competitive philosophy! You can now compete across 4 balanced formats (Standard, Expanded, Gym Leader Challenge / GLC and rotating Weekly Trainer Trials), choose Best of 1 (Bo1) or Best of 3 (Bo3), inspect each format’s Official Banlist, and roll a Random Arena before battle.'
+      ),
+      spotlights: [
+        {
+          cardId: 'r2_22',
+          badge: L('Lista de Banimentos · Equilíbrio', 'Official Banlist · Balance'),
+          title: L('Banlists Equilibradas por Formato', 'Balanced Per-Format Banlists'),
+          desc: L(
+            'Assim como nos torneios oficiais de Pokémon TCG, cada formato possui sua própria Lista de Banimentos para eliminar travas infinitas de recuo e disrupção excessiva de mão — preservando a criatividade sem punir decks justos. Toque em "Regras & Banlist" no Setup da Ranqueada ou valide seu deck em tempo real no Editor!',
+            'Just like official Pokémon TCG tournaments, each format enforces its own curated Banlist to eliminate infinite retreat locks and oppressive hand disruption — keeping deckbuilding creative and fair. Open "Rules & Banlist" in Ranked Setup or validate live in the Deck Editor!'
+          ),
+          points: [
+            L('Padrão (Standard): limite Supremo (estilo ACE SPEC) de 1 Deus e 2 Lendas por deck + banlist enxuta (Sino Acorrentado e A Coroa Partida).', 'Standard: Supreme cap (ACE SPEC style) of 1 God & 2 Legends per deck + lean banlist (Chained Bell & The Shattered Crown).'),
+            L('Expandido (Expanded): combos sem limite extra de Lendas/Deuses, com banlist oficial de 4 cartas anti-lock (+5% Elo e Estilhaços).', 'Expanded: unrestricted Legend/God combos balanced by a 4-card anti-lock banlist (+5% Elo & Shards).'),
+            L('Desafio de Líder (GLC): Mono-Afinidade, Singleton (máx. 1 cópia por carta, exceto Cargas), sem Lendas e sem Deuses — com banlist GLC própria (+15% Elo!).', 'Gym Leader Challenge (GLC): Mono-Affinity, Singleton (max 1 copy per card except Charges), no Legends or Gods — with its own GLC banlist (+15% Elo!).'),
+            L('Provação Semanal (Trainer Trials): regras especiais que rotacionam toda semana — Forja Plebeia (Pauper C/U), Selo Único, Aço Puro e Vanguarda (+15% Elo!).', 'Weekly Trainer Trial: special rules rotating every week — Commoner’s Forge (Pauper C/U), Single Seal, Pure Steel and Vanguard (+15% Elo!).')
+          ],
+          buttons: [
+            { id: 'r2_22', label: L('Ver Sino Acorrentado', 'View Chained Bell') },
+            { id: 'e1_25', label: L('Ver A Coroa Partida', 'View Shattered Crown') },
+            { id: 'r1_04', label: L('Ver Cetro das Contas', 'View Beaded Scepter') }
+          ]
+        },
+        {
+          cardId: 'e2_12',
+          badge: L('Torneio · Melhor de 3 (Md3)', 'Tournament · Best of 3 (Bo3)'),
+          title: L('Séries Melhor de 3 (Padrão Torneio)', 'Best of 3 Series (Tournament Standard)'),
+          desc: L(
+            'Prefere duelos rápidos ou séries táticas de campeonato? Agora você escolhe no Setup da Ranqueada entre Partida Única (Md1) e Melhor de 3 (Md3), com placar ao vivo no topo da tela e a regra oficial de escolha de ordem de turno entre os jogos!',
+            'Prefer fast games or championship-style tactical series? Now you can pick Best of 1 (Bo1) or Best of 3 (Bo3) right in Ranked Setup, complete with a live series scoreboard and the official tournament turn-order rule between games!'
+          ),
+          points: [
+            L('Quem vencer 2 jogos primeiro conquista a série (2×0 ou 2×1) contra o mesmo oponente.', 'First to 2 wins takes the series (2–0 or 2–1) against the same opponent.'),
+            L('Regra oficial Play! Pokémon: nos Jogos 2 e 3, quem perdeu o jogo anterior decide se quer começar (1º) ou jogar em segundo (2º)!', 'Official Play! Pokémon rule: in Games 2 and 3, the loser of the previous game chooses whether to go 1st or 2nd!'),
+            L('Recompensas justas: Elo calculado uma única vez no fim da série com +35% de bônus na vitória, +50% XP/Estilhaços, 2 Fragmentos garantidos e maior chance de Essência Primordial.', 'Balanced rewards: Elo settles once at series end with +35% win bonus, +50% XP/Shards, 2 guaranteed Fragments and boosted Primordial Essence drop rate.')
+          ],
+          buttons: [
+            { id: 'e2_12', label: L('Ver Olho do Céu', 'View Eye of the Sky') },
+            { id: 'r2_06', label: L('Ver Baú Mímico', 'View Mimic Chest') },
+            { id: 't1_10', label: L('Ver Anulação Arcana', 'View Arcane Negation') }
+          ]
+        }
+      ],
+      gallery: ['r2_22', 'e1_25', 'r2_06', 'e2_12', 'r1_04', 't1_10', 't1_05'],
+      highlights: [
+        L('<b>Arena Aleatória:</b> nova opção "🎲 Arena Aleatória" disponível na preparação de batalha (todos os modos e Multiplayer), sorteando entre todas as arenas já desbloqueadas — inclusive trocando a arena entre jogos na Md3!', '<b>Random Arena:</b> new "🎲 Random Arena" option available in Battle Setup (all modes & Multiplayer), rolling among all your unlocked arenas — even refreshing between Bo3 games!'),
+        L('<b>Gerador Automático de Deck por Formato:</b> ainda não tem um deck pronto para GLC ou Provação Semanal? Use o botão "Gerar Deck" direto no Setup Ranqueado para montar automaticamente um baralho 100% legal com a sua coleção.', '<b>One-Click Format Deck Builder:</b> don’t have a GLC or Weekly Trial deck yet? Tap "Auto-Build Deck" right in Ranked Setup to generate a 100% legal deck from your collection.'),
+        L('<b>Validador no Editor de Decks:</b> escolha o formato no topo do Construtor para visualizar selos de BANIDA/RESTRITA em tempo real e usar o Auto-completar respeitando as regras do formato.', '<b>Live Format Validator in Deck Editor:</b> select any format at the top of the Deck Editor to see BANNED/RESTRICTED badges live and keep Auto-Fill 100% format-legal.'),
+        L('<b>IA 100% justa:</b> seus adversários nas Ranqueadas também respeitam integralmente as regras e a Lista de Banimentos do formato escolhido.', '<b>100% fair AI opponents:</b> ranked opponents strictly follow the exact same rules and Banlist of your chosen format.')
+      ]
+    },
+    {
       id: 'v1_10_0',
       version: 'v1.10.0',
       date: L('17 Dez 2026', 'Dec 17, 2026'),

@@ -1,4 +1,4 @@
-name: Desktop 3D (Windows + Linux)
+name: Desktop (Windows + Linux)
 on:
   push:
     branches: [desktop-3d]
@@ -21,7 +21,7 @@ jobs:
       - run: npx electron-builder --win nsis portable --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: almas-de-orvalon-3d-windows
+          name: almas-de-orvalon-windows
           path: |
             dist/*.exe
       - name: Publicar Windows na Release (tags v*)
@@ -44,7 +44,7 @@ jobs:
       - run: npx electron-builder --linux AppImage deb --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: almas-de-orvalon-3d-linux
+          name: almas-de-orvalon-linux
           path: |
             dist/*.AppImage
             dist/*.deb

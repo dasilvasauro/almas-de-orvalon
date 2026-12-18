@@ -553,22 +553,46 @@
   const GOD = { ign: 'm_15', sac: 'm_12', occ: 'm_11', ene: 'm_14', pri: 'm_13' };
   G.buildDeck = function (opt) {
     const rng = G.rng(opt.seed || 1); const q = opt.q == null ? 0.7 : opt.q;
-    const affs = [opt.aff].concat(opt.aff2 ? [opt.aff2] : []);
+    const fmt = opt.format && G.getFormat ? G.getFormat(opt.format) : null;
+    const affs = fmt && fmt.monoAff ? [opt.aff] : [opt.aff].concat(opt.aff2 ? [opt.aff2] : []);
     const deck = []; const cnt = {};
-    const allowed = (c) => !(opt.noRare && (c.rarity === 'E' || c.rarity === 'L'));
+    const allowed = (c) => {
+      if (opt.noRare && (c.rarity === 'E' || c.rarity === 'L')) return false;
+      if (fmt) {
+        if (G.cardFormatIssue && G.cardFormatIssue(c.id, opt.format)) return false;
+        if (fmt.monoAff && c.kind === 'creature' && !affs.includes(c.aff)) return false;
+      }
+      return true;
+    };
     const have = (id) => (G.CARDS[id].kind === 'charge' ? 99 : opt.pool ? (opt.pool[id] || 0) : 99);
-    const capOk = (c) => !(opt.cap && opt.cap[c.rarity] != null && deck.filter((x) => G.CARDS[x].rarity === c.rarity).length >= opt.cap[c.rarity]);
-    const addC = (id, n) => { const c = G.CARDS[id]; if (!c || !allowed(c)) return 0; if (c.kind !== 'charge' && !capOk(c)) return 0; const bid = G.baseId(id); const usedB = () => deck.filter((x) => G.baseId(x) === bid).length; let k = 0; while (k < n && usedB() < G.copyLimit(c) && (cnt[id] || 0) < have(id) && deck.length < 40 && (c.kind === 'charge' || capOk(c))) { deck.push(id); cnt[id] = (cnt[id] || 0) + 1; k++; } return k; };
+    const capOk = (c) => {
+      if (opt.cap && opt.cap[c.rarity] != null && deck.filter((x) => G.CARDS[x].rarity === c.rarity).length >= opt.cap[c.rarity]) return false;
+      if (fmt && fmt.maxGods != null && c.kind === 'god' && deck.filter((x) => G.CARDS[x].kind === 'god').length >= fmt.maxGods) return false;
+      if (fmt && fmt.maxLegends != null && c.legend && deck.filter((x) => G.CARDS[x].legend).length >= fmt.maxLegends) return false;
+      return true;
+    };
+    const addC = (id, n) => {
+      const c = G.CARDS[id]; if (!c || !allowed(c)) return 0;
+      if (c.kind !== 'charge' && !capOk(c)) return 0;
+      const bid = G.baseId(id);
+      const lim = G.formatCopyLimit ? G.formatCopyLimit(c, opt.format) : G.copyLimit(c);
+      const usedB = () => deck.filter((x) => G.baseId(x) === bid).length;
+      let k = 0;
+      while (k < n && usedB() < lim && (cnt[id] || 0) < have(id) && deck.length < 40 && (c.kind === 'charge' || capOk(c))) {
+        deck.push(id); cnt[id] = (cnt[id] || 0) + 1; k++;
+      }
+      return k;
+    };
     const nonCharge = () => deck.filter((id) => G.CARDS[id].kind !== 'charge').length;
     const crCount = () => deck.filter((id) => G.CARDS[id].kind === 'creature').length;
     (opt.base || []).forEach((id) => addC(id, 1));
     const noisy = (c) => G.cardPower(c) * (0.6 + 0.4 * q) + rng() * 45 * (1 - q);
     const basics = G.CARD_ORDER.map((id) => G.CARDS[id]).filter((c) => c.kind === 'creature' && c.stage === 0 && affs.includes(c.aff) && allowed(c) && have(c.id) > 0).sort((a, b) => noisy(b) - noisy(a));
-    const crTarget = 13 + rng.int(4); let legends = 0;
+    const crTarget = fmt && fmt.singleton ? 12 + rng.int(4) : 13 + rng.int(4); let legends = 0;
     for (const b of basics) {
       if (crCount() >= crTarget) break;
       if (b.legend) { if (legends >= (q > 0.6 ? 1 : 2)) continue; legends++; }
-      const n = q > 0.5 ? (b.legend ? 1 + (rng() < q ? 1 : 0) : 2 + (rng() < 0.45 ? 1 : 0)) : 1 + rng.int(2);
+      const n = (fmt && fmt.singleton) ? 1 : (q > 0.5 ? (b.legend ? 1 + (rng() < q ? 1 : 0) : 2 + (rng() < 0.45 ? 1 : 0)) : 1 + rng.int(2));
       const got = addC(b.id, n);
       if (got) G.ascensionsOf(b.id).forEach((a) => { if (rng() < 0.45 + 0.5 * q) addC(a, Math.max(1, got - (rng() < 0.5 ? 1 : 0))); });
     }
@@ -590,7 +614,7 @@
     const trapsIn = () => deck.filter((id) => G.CARDS[id].kind === 'trap').length;
     const ncTarget = 25 + rng.int(3);
     let guard = 0;
-    while (nonCharge() < ncTarget && guard++ < 400) {
+    while (nonCharge() < ncTarget && trainers.length && guard++ < 500) {
       const c = trainers[rng.int(trainers.length)];
       if (c.kind === 'god' && c.aff && !affs.includes(c.aff)) continue;
       if (c.kind === 'effect' && c.fx.some((f) => f.t === 'affAtkUp' && !affs.includes(f.aff))) continue;
@@ -600,7 +624,7 @@
       if (q > 0.6 && rng() > 0.5 + G.cardPower(c) / 80) continue;
       addC(c.id, 1);
     }
-    // se faltar criatura (coleção pequena), completa com qualquer básico disponível
+    // se faltar criatura (coleção pequena ou singleton), completa com básicos permitidos
     if (crCount() < 8) G.CARD_ORDER.forEach((id) => { const c = G.CARDS[id]; if (crCount() < 10 && G.isBasicCreature(c) && allowed(c) && have(id) > 0) addC(id, 1); });
     // cargas proporcionais às exigências
     const need = {}; deck.forEach((id) => { const c = G.CARDS[id]; if (c.kind === 'creature') c.attacks.forEach((a) => a.cost.forEach((k) => { if (k !== 'neu') need[k] = (need[k] || 0) + 1; })); });
@@ -631,7 +655,7 @@
     for (let k = 0; k < 8; k++) {
       const q = G.clamp((opt.q || 0.7) - 0.25 + k * 0.05, 0.15, 0.95);
       const d = G.buildDeck(Object.assign({}, opt, { q, seed: (opt.seed || 1) + k * 101 }));
-      if (G.validateDeck(d).length) continue;
+      if (G.validateDeck(d, opt.format).length) continue;
       const diff = Math.abs(G.deckScore(d) - target); if (!best || diff < best.diff) best = { d, diff };
     }
     return best ? best.d : G.buildDeck(opt);

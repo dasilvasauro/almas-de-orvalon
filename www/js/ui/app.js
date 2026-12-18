@@ -234,6 +234,67 @@
     return G.buildDeck({ aff: starter.aff, aff2: starter.aff2, q: 0.85, seed: 202612 + (seedOff || 0) + G.STARTERS.indexOf(starter) * 97, cap: G.Prog.aiCap(), minTraps: 2 });
   }
 
+  function formatErrText(e) {
+    if (!e) return '';
+    const c = e.id && G.CARDS[e.id] ? G.cardName(e.id) : '';
+    const key = 'fmt.err.' + e.k;
+    if (G.STR[G.lang] && G.STR[G.lang][key]) return t(key, { c, n: e.n, max: e.max });
+    if (e.k === 'deckSize') return (e.n || 0) + '/40';
+    if (e.k === 'copies') return `${c} (${e.n}/${e.max})`;
+    if (e.k === 'markers') return t('deck.markers');
+    return e.k;
+  }
+
+  App.openFormatRules = function (formatId) {
+    const fmt = G.getFormat(formatId);
+    if (!fmt) return;
+    const bans = fmt.bans || [];
+    const banList = bans.length
+      ? el('div.fmt-bans', bans.map((cid) => {
+        const c = G.CARDS[cid];
+        if (!c) return null;
+        const why = G.BAN_REASONS && G.BAN_REASONS[cid] ? G.L(G.BAN_REASONS[cid]) : '';
+        return el('button.fmt-banitem', { type: 'button', onclick: () => G.ui.zoom(cid) },
+          el('div.fmt-banth', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }),
+          el('div.col.grow', { style: { textAlign: 'left', gap: '.15rem' } },
+            el('div.row', el('b', G.cardName(cid)), el('span.fmt-banpill', t('deck.bannedTag'))),
+            why ? el('small.muted', why) : null));
+      }))
+      : el('p.muted', t('rk.noBans'));
+    const body = el('div.col.fmt-modal',
+      el('div.row.wrap', el('span.sdeck-tag', G.L(fmt.badge)), fmt.eloBonus > 1 ? el('span.fmt-ebonus', t('rk.eloBonus', { n: Math.round((fmt.eloBonus - 1) * 100) })) : null),
+      el('p', G.L(fmt.desc)),
+      el('h3', t('rk.rulesHead')),
+      el('ul.fmt-rlist', (fmt.rules || []).map((r) => el('li', G.L(r)))),
+      el('h3', t('rk.bansHead', { n: bans.length })),
+      banList);
+    G.ui.modal(body, { title: G.L(fmt.name) });
+  };
+
+  App.autoBuildFormatDeck = function (formatId) {
+    const fmt = G.getFormat(formatId);
+    if (!fmt) return null;
+    const pool = Object.assign({}, P().collection);
+    // Tenta cada afinidade da coleção e escolhe a mais forte válida para o formato
+    let best = null;
+    G.AFF_LIST.forEach((aff, idx) => {
+      const cards = G.buildDeck({ aff, aff2: null, q: 0.8, seed: (Date.now() % 99991) + idx * 31, pool, format: formatId });
+      if (G.validateDeck(cards, formatId).length === 0) {
+        const sc = G.deckScore(cards);
+        if (!best || sc > best.sc) best = { aff, cards, sc };
+      }
+    });
+    if (!best) return null;
+    const dk = {
+      id: G.Prog.newDeckId(),
+      name: (G.L(fmt.short || fmt.name) + ' · ' + G.L(G.AFF[best.aff])).slice(0, 24),
+      cards: best.cards,
+      cover: best.cards.find((id) => G.CARDS[id] && G.CARDS[id].kind === 'creature') || 'm_06'
+    };
+    G.Prog.saveDeck(dk);
+    return dk;
+  };
+
   App.setup = function (mode) {
     const decks = G.Prog.validDecks();
     if (!decks.length && mode !== 'spectate') { G.ui.toast(t('setup.noDeck')); App.go('decks'); return; }
@@ -243,11 +304,20 @@
   S.setup = function (mode) {
     mode = mode || 'quick';
     const d = P();
-    const decks = G.Prog.validDecks();
+    let decks = G.Prog.validDecks();
     if (!decks.length && mode !== 'spectate') { G.ui.toast(t('setup.noDeck')); setTimeout(() => App.go('decks'), 0); return el('div.scr'); }
     const unlockedArenas = G.Prog.arenasUnlocked();
-    let arena = unlockedArenas[0] || G.Prog.ARENAS[0];
+    const RANDOM_ARENA = { id: 'random', random: true, name: { pt: G.STR.pt['setup.arenaRandom'], en: G.STR.en['setup.arenaRandom'] }, desc: { pt: G.STR.pt['setup.arenaRandomDesc'], en: G.STR.en['setup.arenaRandomDesc'] } };
+    let arena = (d.settings && d.settings.lastArena === 'random')
+      ? RANDOM_ARENA
+      : (unlockedArenas.find((a) => a.id === (d.settings && d.settings.lastArena)) || unlockedArenas[0] || G.Prog.ARENAS[0]);
+    let rkFmt = mode === 'ranked' ? ((d.settings && d.settings.rkFmt && G.FORMATS[d.settings.rkFmt]) ? d.settings.rkFmt : 'standard') : null;
+    let rkBo3 = mode === 'ranked' ? !!(d.settings && d.settings.rkBo3) : false;
     let deck = decks.find((x) => x.id === d.activeDeck) || decks[0] || null;
+    if (mode === 'ranked' && rkFmt) {
+      const legalFirst = decks.find((x) => G.validateDeck(x.cards, rkFmt).length === 0);
+      if (deck && G.validateDeck(deck.cards, rkFmt).length && legalFirst) deck = legalFirst;
+    }
     let deck2 = decks[1] || decks[0] || null;
     let trainTab = 0;
     let showList = true;
@@ -264,55 +334,129 @@
     let specSrcA = 'std', specSrcB = 'std';
     let specTab = 0;
 
-    const bgEl = el('div.setup-bg', { style: { backgroundImage: `url(${G.arenaUrl(arena.id)})` } });
+    const previewArenaId = () => (arena && arena.random ? (unlockedArenas[0] || G.Prog.ARENAS[0]).id : arena.id);
+    const bgEl = el('div.setup-bg', { style: { backgroundImage: `url(${G.arenaUrl(previewArenaId())})` } });
     const body = el('div.setup-body');
     const footBtn = el('button.btn.primary.setup-go', {
       onclick: () => {
+        if (d.settings) {
+          d.settings.lastArena = arena.id;
+          if (mode === 'ranked') { d.settings.rkFmt = rkFmt; d.settings.rkBo3 = rkBo3; }
+        }
         if (mode === 'spectate') {
+          G.Prog.save();
           App.launch('spectate', { arena, specA, specB });
         } else {
-          if (deck) { d.activeDeck = deck.id; G.Prog.save(); }
-          App.launch(mode, { deck, deck2, arena });
+          if (mode === 'ranked' && rkFmt) {
+            const errs = deck ? G.validateDeck(deck.cards, rkFmt) : [{ k: 'deckSize', n: 0 }];
+            if (errs.length) { G.ui.toast(t('rk.pickLegal')); G.audio.play('error'); return; }
+          }
+          if (deck) d.activeDeck = deck.id;
+          G.Prog.save();
+          App.launch(mode, { deck, deck2, arena, format: rkFmt, bo3: rkBo3 });
         }
       }
     }, t(mode === 'ranked' ? 'setup.find' : 'setup.start'));
     const footMeta = el('div.setup-fmeta');
 
-    const renderDeckCard = (opt, active, onPick, badgeTxt) => {
+    const renderDeckCard = (opt, active, onPick, badgeTxt, fmtErrs) => {
       const info = deckSummaryInfo(opt.cards, opt.deckId);
       const cov = opt.cover || opt.cards.find((cid) => G.CARDS[cid] && G.CARDS[cid].kind === 'creature') || 'm_06';
-      return el('button.sdeck' + (active ? '.on' : ''), { type: 'button', onclick: () => { G.click(); onPick(); render(); } },
+      const hasErr = fmtErrs && fmtErrs.length > 0;
+      return el('button.sdeck' + (active ? '.on' : '') + (hasErr ? '.illegal' : ''), { type: 'button', onclick: () => { G.click(); onPick(); render(); } },
         el('div.sdeck-cov', { style: { backgroundImage: `url(${G.artUrl(cov)})` } }),
         el('div.sdeck-info',
           el('div.sdeck-top',
             el('b.sdeck-nm', opt.name, opt.deckId && d.activeDeck === opt.deckId ? ' ★' : ''),
+            fmtErrs ? el('span.sdeck-leg' + (hasErr ? '.bad' : '.ok'), hasErr ? '✗' : '✓') : null,
             badgeTxt ? el('span.sdeck-tag', badgeTxt) : null),
           el('div.sdeck-meta',
             el('span.sdeck-orbs', info.topAffs.map((a) => G.orb(a))),
             el('small.muted', `${info.crN} ${G.L(G.KIND.creature)} · ${info.trN} ${G.L(G.KIND.trap)} · ${info.chN} ${G.L(G.KIND.charge)}`)),
-          el('div.sdeck-runes',
-            info.runes.length
-              ? el('span.sdeck-rbadge.on', '✦ ' + t('setup.runesPage', { p: info.pg ? info.pg.name : 'I', n: info.runes.length }))
-              : el('span.sdeck-rbadge', t('setup.noRunes')))));
+          hasErr
+            ? el('div.sdeck-runes', el('span.sdeck-err', formatErrText(fmtErrs[0])))
+            : el('div.sdeck-runes',
+              info.runes.length
+                ? el('span.sdeck-rbadge.on', '✦ ' + t('setup.runesPage', { p: info.pg ? info.pg.name : 'I', n: info.runes.length }))
+                : el('span.sdeck-rbadge', t('setup.noRunes')))));
     };
 
     const render = () => {
-      bgEl.style.backgroundImage = `url(${G.arenaUrl(arena.id)})`;
+      decks = G.Prog.validDecks();
+      bgEl.style.backgroundImage = `url(${G.arenaUrl(previewArenaId())})`;
       const kids = [];
+
+      // ---- SEÇÃO COMPETITIVA RANQUEADA (Formatos Pokémon TCG + Banlist + Md1/Md3) ----
+      if (mode === 'ranked') {
+        const curFmt = G.getFormat(rkFmt);
+        const fmtGrid = el('div.fmt-grid', G.FORMAT_ORDER.map((fid) => {
+          const f = G.getFormat(fid);
+          const on = fid === rkFmt;
+          const banN = (f.bans || []).length;
+          return el('button.fmt-card' + (on ? '.on' : ''), {
+            type: 'button',
+            onclick: () => {
+              rkFmt = fid;
+              const leg = decks.find((x) => G.validateDeck(x.cards, rkFmt).length === 0);
+              if (deck && G.validateDeck(deck.cards, rkFmt).length && leg) deck = leg;
+              G.click(); render();
+            }
+          },
+            el('div.fmt-ctop',
+              el('span.sdeck-tag', G.L(f.badge)),
+              f.eloBonus > 1 ? el('span.fmt-ebonus', '+' + Math.round((f.eloBonus - 1) * 100) + '% Elo') : null),
+            el('h4', G.L(f.trialName ? f.trialName : f.name)),
+            el('p', G.L(f.desc)),
+            el('div.fmt-cfoot',
+              el('small.muted', banN ? t('rk.banCount', { n: banN }) : t('rk.noBans').split('—')[0].trim()),
+              on ? el('span.fmt-ck', '✦') : null));
+        }));
+        kids.push(el('section.setup-sec',
+          el('div.setup-sh',
+            el('div', el('h3', t('rk.fmtTitle')), el('small.muted', t('rk.fmtSub'))),
+            el('button.btn.small.gilded', { type: 'button', onclick: () => App.openFormatRules(rkFmt) }, '⚖ ' + t('rk.rulesBtn'))),
+          fmtGrid));
+
+        const structGrid = el('div.bo-grid',
+          el('button.bo-card' + (!rkBo3 ? '.on' : ''), { type: 'button', onclick: () => { rkBo3 = false; G.click(); render(); } },
+            el('div.row', el('b', t('rk.bo1')), !rkBo3 ? el('span.fmt-ck', '✦') : null),
+            el('small.muted', t('rk.bo1Desc'))),
+          el('button.bo-card' + (rkBo3 ? '.on' : ''), { type: 'button', onclick: () => { rkBo3 = true; G.click(); render(); } },
+            el('div.row', el('b', t('rk.bo3')), el('span.fmt-ebonus', '+35% Elo'), rkBo3 ? el('span.fmt-ck', '✦') : null),
+            el('small.muted', t('rk.bo3Desc'))));
+        kids.push(el('section.setup-sec',
+          el('div.setup-sh', el('div', el('h3', t('rk.structTitle')))),
+          structGrid));
+      }
 
       // ---- SEÇÃO DE DECKS ----
       if (mode !== 'spectate') {
         const curDeck = (mode === 'train' && trainTab === 1) ? deck2 : deck;
+        const curFmt = mode === 'ranked' ? G.getFormat(rkFmt) : null;
         const deckHead = el('div.setup-sh',
           el('div', el('h3', mode === 'train' ? t(trainTab === 0 ? 'setup.deckP1' : 'setup.deckP2') : t('setup.deck')), el('small.muted', t('setup.pickDeckSub'))),
           mode === 'train' ? el('div.row',
             el('button.chip' + (trainTab === 0 ? '.on' : ''), { onclick: () => { trainTab = 0; render(); } }, t('setup.deckP1')),
-            el('button.chip' + (trainTab === 1 ? '.on' : ''), { onclick: () => { trainTab = 1; render(); } }, t('setup.deckP2'))) : null);
+            el('button.chip' + (trainTab === 1 ? '.on' : ''), { onclick: () => { trainTab = 1; render(); } }, t('setup.deckP2')))
+            : (curFmt ? el('button.btn.small.ghost', {
+              type: 'button',
+              onclick: () => {
+                const built = App.autoBuildFormatDeck(rkFmt);
+                if (!built) { G.ui.toast(t('rk.autoFail')); G.audio.play('error'); return; }
+                deck = built;
+                G.audio.play('charge');
+                G.ui.toast(t('rk.autoBuilt', { f: G.L(curFmt.short || curFmt.name) }));
+                render();
+              }
+            }, '✦ ' + t('rk.autoBuild', { f: G.L(curFmt.short || curFmt.name) })) : null));
         const listEl = el('div.sdeck-grid', decks.map((dk) => renderDeckCard(
           { name: dk.name, cover: dk.cover, cards: dk.cards, deckId: dk.id },
           dk === curDeck,
-          () => { if (mode === 'train' && trainTab === 1) deck2 = dk; else deck = dk; }
+          () => { if (mode === 'train' && trainTab === 1) deck2 = dk; else deck = dk; },
+          null,
+          curFmt ? G.validateDeck(dk.cards, rkFmt) : null
         )));
+        const curErrs = (curFmt && curDeck) ? G.validateDeck(curDeck.cards, rkFmt) : [];
         const info = deckSummaryInfo(curDeck.cards, curDeck.id);
         const detailBox = el('div.sdeck-det',
           el('div.sdeck-det-h',
@@ -321,7 +465,13 @@
               info.runes.length
                 ? el('div.row.wrap', { style: { gap: '.25rem' } }, info.runes.map((rid) => el('span.sdeck-rchip', '✦ ' + G.L(G.RUNES[rid].name))))
                 : el('small.muted', t('setup.cardsByType'))),
-            el('button.btn.small.ghost', { onclick: () => { showList = !showList; render(); } }, t(showList ? 'setup.hideList' : 'setup.viewList'))),
+            el('div.row.wrap',
+              curErrs.length ? el('button.btn.small.gilded', { type: 'button', onclick: () => App.go('deckEdit', { id: curDeck.id, format: rkFmt }) }, t('rk.editFmt')) : null,
+              el('button.btn.small.ghost', { onclick: () => { showList = !showList; render(); } }, t(showList ? 'setup.hideList' : 'setup.viewList')))),
+          curErrs.length
+            ? el('div.tip.bad', { style: { marginTop: '.45rem' } },
+              el('b', t('rk.illegal', { r: curErrs.slice(0, 3).map(formatErrText).join(' · ') + (curErrs.length > 3 ? ` (+${curErrs.length - 3})` : '') })))
+            : null,
           showList ? buildDeckTypeList(curDeck.cards) : null);
         kids.push(el('section.setup-sec', deckHead, listEl, detailBox));
       } else {
@@ -373,8 +523,20 @@
         kids.push(el('section.setup-sec', vsStrip, srcTabs, poolEl, detailBox));
       }
 
-      // ---- SEÇÃO DE ARENAS (com arte de cada arena!) ----
-      const arenaGrid = el('div.sarenas', G.Prog.ARENAS.map((a) => {
+      // ---- SEÇÃO DE ARENAS (com modo Aleatória + arte de cada arena!) ----
+      const randOn = arena.id === 'random';
+      const randCard = el('button.sarena.sarena-rand' + (randOn ? '.on' : ''), {
+        type: 'button',
+        onclick: () => { arena = RANDOM_ARENA; G.click(); render(); }
+      },
+        el('div.sarena-rbg'),
+        el('div.sarena-shade'),
+        randOn ? el('span.sarena-chk', '✦') : null,
+        el('div.sarena-in',
+          el('h4', '🎲 ' + G.L(RANDOM_ARENA.name)),
+          el('small', G.L(RANDOM_ARENA.desc))));
+
+      const arenaGrid = el('div.sarenas', [randCard].concat(G.Prog.ARENAS.map((a) => {
         const locked = d.level < a.lvl;
         const on = a.id === arena.id;
         return el('button.sarena' + (on ? '.on' : '') + (locked ? '.locked' : ''), {
@@ -391,15 +553,20 @@
           el('div.sarena-in',
             el('h4', G.L(a.name)),
             a.desc ? el('small', G.L(a.desc)) : null));
-      }));
+      })));
       kids.push(el('section.setup-sec',
         el('div.setup-sh', el('div', el('h3', t('setup.pickArena')), el('small.muted', t('setup.pickArenaSub')))),
         arenaGrid));
 
       G.fill(body, ...kids);
+      const rkMeta = mode === 'ranked' && rkFmt
+        ? ` · ${G.L(G.getFormat(rkFmt).short || G.getFormat(rkFmt).name)} · ${rkBo3 ? 'Md3' : 'Md1'}`
+        : '';
+      const deckLegalOk = !(mode === 'ranked' && rkFmt && deck && G.validateDeck(deck.cards, rkFmt).length);
+      footBtn.disabled = !deckLegalOk;
       G.fill(footMeta,
         el('b', mode === 'spectate' ? (specA.name + ' vs ' + specB.name) : (deck ? deck.name : '')),
-        el('small.muted', G.L(arena.name)));
+        el('small.muted', (arena.random ? '🎲 ' + t('setup.arenaRandomShort') : G.L(arena.name)) + rkMeta));
     };
 
     render();
@@ -411,11 +578,159 @@
     return el('div.scr.setup-scr', bgEl, el('div.setup-scrim'), head, el('div.scroll.setup-scroll', body), foot);
   };
 
+  function resolveArena(ar) {
+    return (ar && ar.random) ? G.Prog.pickRandomArena() : (ar || G.Prog.ARENAS[0]);
+  }
+  function mergeStats(acc, st) {
+    if (!st) return acc;
+    if (!acc) return JSON.parse(JSON.stringify(st));
+    ['dmg', 'kos', 'prizes', 'actions', 'traps', 'heals', 'attacks', 'ascends', 'turns', 'charges', 'retreats', 'abilities', 'markers', 'legendKos'].forEach((k) => {
+      acc[k] = (acc[k] || 0) + (st[k] || 0);
+    });
+    acc.maxHit = Math.max(acc.maxHit || 0, st.maxHit || 0);
+    acc.maxBehind = Math.max(acc.maxBehind || 0, st.maxBehind || 0);
+    ['effects', 'relics', 'creatures', 'gods'].forEach((k) => { acc[k] = (acc[k] || []).concat(st[k] || []); });
+    ['kosAff', 'conds'].forEach((k) => {
+      acc[k] = acc[k] || {};
+      Object.keys(st[k] || {}).forEach((sub) => { acc[k][sub] = (acc[k][sub] || 0) + st[k][sub]; });
+    });
+    return acc;
+  }
+
   function deckAffOf(cards) { const cnt = {}; cards.forEach((id) => { const c = G.CARDS[id]; if (c.kind === 'creature') cnt[c.aff] = (cnt[c.aff] || 0) + 1; }); return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || 'pri'; }
   App.deckAffOf = deckAffOf;
+
+  App.startBo3Game = function (series) {
+    const arena = resolveArena(series.arenaOpt);
+    const first = series.nextFirst;
+    G.Duel.start({
+      mode: 'ranked',
+      format: series.format,
+      bo3: { game: series.game, score: series.score.slice() },
+      arena,
+      first,
+      mentor: false,
+      deckAff: deckAffOf(series.me.deck),
+      players: [series.me, series.oppPlayer],
+      humans: [true, false],
+      onFinish: (gr) => {
+        series.turns += gr.turns || 0;
+        series.aggSt = mergeStats(series.aggSt, gr.st);
+        series.aggLostPrizes += gr.lostPrizes || 0;
+        series.lastWin = gr.win;
+        series.lastReason = gr.reason;
+        series.lastSouls = gr.souls;
+        if (gr.win === true) series.score[0]++;
+        else if (gr.win === false) series.score[1]++;
+        const over = series.score[0] >= 2 || series.score[1] >= 2 || series.game >= 3;
+        if (over) {
+          App.finishBo3Series(series, gr.reason, gr.conceded);
+        } else {
+          series.game++;
+          // Regra Play! Pokémon: quem perdeu o jogo anterior escolhe quem começa!
+          series.nextFirst = gr.win === false ? 0 : gr.win === true ? 1 : null;
+          App.go('bo3Inter', series);
+        }
+      }
+    });
+  };
+
+  App.finishBo3Series = function (series, reason, conceded) {
+    const win = series.score[0] > series.score[1] ? true : series.score[1] > series.score[0] ? false : null;
+    const info = {
+      mode: 'ranked',
+      format: series.format,
+      bo3: true,
+      seriesScore: series.score.slice(),
+      win,
+      oppMmr: series.opp.mmr,
+      oppName: series.opp.name,
+      oppAff: series.opp.aff,
+      turns: series.turns,
+      st: series.aggSt || {},
+      reason: reason || series.lastReason || 'prizes',
+      conceded: !!conceded,
+      lostPrizes: series.aggLostPrizes,
+      deckAff: deckAffOf(series.me.deck)
+    };
+    const rewards = G.Prog.recordMatch(info);
+    if (rewards.essence) setTimeout(() => G.ui.toast('✦ ' + t('ess.drop')), 1200);
+    (rewards.mastery || []).forEach((x, i) => setTimeout(() => G.ui.toast(t('mas.up', { c: G.cardName(x.id), l: t('mas.lv' + x.to) })), 2000 + i * 1500));
+    App.go('results', {
+      mode: 'ranked',
+      format: series.format,
+      bo3: true,
+      seriesScore: series.score.slice(),
+      win,
+      reason: info.reason,
+      turns: series.turns,
+      rewards,
+      souls: series.lastSouls || null
+    });
+  };
+
+  S.bo3Inter = function (series) {
+    const fmt = G.getFormat(series.format);
+    const prevGame = series.game - 1;
+    const prevTxt = series.lastWin === true
+      ? t('bo3.gameWon', { g: prevGame })
+      : series.lastWin === false
+        ? t('bo3.gameLost', { opp: series.opp.name, g: prevGame })
+        : t('bo3.gameDraw', { g: prevGame });
+
+    const orderBox = el('div.bo3-order');
+    const drawOrder = () => {
+      if (series.lastWin === false) {
+        G.fill(orderBox,
+          el('p', t('bo3.chooseOrder', { g: series.game })),
+          el('div.row.wrap', { style: { justifyContent: 'center', gap: '.6rem' } },
+            el('button.chip' + (series.nextFirst === 0 ? '.on' : ''), { type: 'button', onclick: () => { series.nextFirst = 0; G.click(); drawOrder(); } }, '☀ ' + t('bo3.goFirst')),
+            el('button.chip' + (series.nextFirst === 1 ? '.on' : ''), { type: 'button', onclick: () => { series.nextFirst = 1; G.click(); drawOrder(); } }, '☾ ' + t('bo3.goSecond'))));
+      } else if (series.lastWin === true) {
+        G.fill(orderBox, el('p.muted', t('bo3.oppChoseFirst', { opp: series.opp.name, g: series.game })));
+      } else {
+        G.fill(orderBox, el('p.muted', t('bo3.coinNext', { g: series.game })));
+      }
+    };
+    drawOrder();
+
+    const board = el('div.bo3-board',
+      el('div.bo3-side',
+        el('div.avatar', { style: { width: '58px', height: '58px', backgroundImage: `url(${G.artUrl(series.me.avatar)})` } }),
+        el('b', series.me.name)),
+      el('div.bo3-mid',
+        el('span.bo3-sc', `${series.score[0]} × ${series.score[1]}`),
+        el('small.muted', t('bo3.tag', { g: series.game }))),
+      el('div.bo3-side',
+        el('div.avatar', { style: { width: '58px', height: '58px', backgroundImage: `url(${G.artUrl(series.opp.avatar)})` } }),
+        el('b', series.opp.name)));
+
+    const card = el('div.bo3-card',
+      fmt ? el('span.sdeck-tag', G.L(fmt.name)) : null,
+      el('h2', t('bo3.interTitle')),
+      el('p.' + (series.lastWin === true ? 'gold' : 'muted'), { style: { fontSize: '1.05rem', fontWeight: 700 } }, prevTxt),
+      board,
+      orderBox,
+      el('div.row.wrap', { style: { justifyContent: 'center', gap: '.7rem', marginTop: '.5rem' } },
+        el('button.btn.primary', { type: 'button', onclick: () => App.startBo3Game(series) }, t('bo3.nextGame', { g: series.game })),
+        el('button.btn.ghost', {
+          type: 'button',
+          onclick: async () => {
+            if (await G.ui.confirm(t('bo3.forfeitQ'))) {
+              series.score[1] = 2;
+              App.finishBo3Series(series, 'concede', true);
+            }
+          }
+        }, t('bo3.forfeit'))));
+
+    return el('div.scr', el('div.scroll', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.2rem' } }, card));
+  };
+
   App.launch = async function (mode, o) {
-    const d = P(); const me = { name: d.name, avatar: d.avatar, deck: o.deck ? o.deck.cards.slice() : null, mmr: d.mmr, level: d.level, runes: o.deck ? G.Prog.runesForDeck(o.deck.id) : [] };
-    if (mode === 'train') return G.Duel.start({ mode, arena: o.arena, players: [Object.assign({}, me, { name: d.name + ' I' }), { name: d.name + ' II', avatar: G.CARDS[o.deck2.cover || o.deck2.cards[0]] ? (o.deck2.cover || 'h3_03') : 'h3_03', deck: o.deck2.cards.slice(), runes: G.Prog.runesForDeck(o.deck2.id) }], humans: [true, true] });
+    const d = P();
+    const actualArena = resolveArena(o.arena);
+    const me = { name: d.name, avatar: d.avatar, deck: o.deck ? o.deck.cards.slice() : null, mmr: d.mmr, level: d.level, runes: o.deck ? G.Prog.runesForDeck(o.deck.id) : [] };
+    if (mode === 'train') return G.Duel.start({ mode, arena: actualArena, players: [Object.assign({}, me, { name: d.name + ' I' }), { name: d.name + ' II', avatar: G.CARDS[o.deck2.cover || o.deck2.cards[0]] ? (o.deck2.cover || 'h3_03') : 'h3_03', deck: o.deck2.cards.slice(), runes: G.Prog.runesForDeck(o.deck2.id) }], humans: [true, true] });
     if (mode === 'spectate') {
       const f1 = G.Prog.findOpponent('quick'), f2 = G.Prog.findOpponent('quick', f1.id);
       const sA = o.specA, sB = o.specB;
@@ -426,15 +741,33 @@
         const st = (sp && sp.starter) || G.STARTERS[0];
         return { name: f.name, avatar: st.cover, deck: G.buildDeck({ aff: st.aff, aff2: st.aff2, q: 0.85, seed: f.seed, cap: G.Prog.aiCap(), minTraps: 2 }), skill: 0.85 };
       };
-      return G.Duel.start({ mode, arena: o.arena, spectate: true, players: [buildFighter(f1, sA), buildFighter(f2, sB)], humans: [false, false] });
+      return G.Duel.start({ mode, arena: actualArena, spectate: true, players: [buildFighter(f1, sA), buildFighter(f2, sB)], humans: [false, false] });
     }
     const opp = G.Prog.findOpponent(mode);
     if (mode === 'adv') { opp.skill = G.clamp(d.skill - 0.15, 0.1, 0.8); opp.q = G.clamp(opp.skill + 0.05, 0.2, 0.8); }
+    const fmtId = mode === 'ranked' ? (o.format || 'standard') : null;
+    const fmt = fmtId ? G.getFormat(fmtId) : null;
     const target = G.deckScore(me.deck) * (1 + (opp.skill - d.skill) * 0.25);
-    const oppDeck = G.fairDeck({ aff: opp.aff, aff2: opp.aff2, q: opp.q, seed: opp.seed, cap: G.Prog.aiCap() }, target);
-    if (mode === 'ranked') { await App.matchmaking(opp); d.inMatch = { mode, oppMmr: opp.mmr }; G.Prog.save(); }
+    const oppDeck = G.fairDeck({ aff: opp.aff, aff2: (fmt && fmt.monoAff) ? null : opp.aff2, q: opp.q, seed: opp.seed, cap: G.Prog.aiCap(), format: fmtId }, target);
+    const oppPlayer = { name: opp.name, avatar: opp.avatar, deck: oppDeck, skill: opp.skill, mmr: opp.mmr, aff: opp.aff, level: opp.level, runes: me.runes.length ? G.AI_RUNES[opp.aff] : [] };
+    if (mode === 'ranked') { await App.matchmaking(opp); d.inMatch = { mode, oppMmr: opp.mmr, format: fmtId, bo3: !!o.bo3 }; G.Prog.save(); }
     await App.versus(me, opp, mode);
-    G.Duel.start({ mode, arena: o.arena, mentor: mode === 'adv', deckAff: deckAffOf(me.deck), players: [me, { name: opp.name, avatar: opp.avatar, deck: oppDeck, skill: opp.skill, mmr: opp.mmr, aff: opp.aff, level: opp.level, runes: me.runes.length ? G.AI_RUNES[opp.aff] : [] }], humans: [true, false] });
+    if (mode === 'ranked' && o.bo3) {
+      App.startBo3Game({
+        format: fmtId,
+        me, opp, oppPlayer,
+        arenaOpt: o.arena,
+        game: 1,
+        score: [0, 0],
+        turns: 0,
+        lastWin: null,
+        nextFirst: null,
+        aggSt: null,
+        aggLostPrizes: 0
+      });
+      return;
+    }
+    G.Duel.start({ mode, format: fmtId, arena: actualArena, mentor: mode === 'adv', deckAff: deckAffOf(me.deck), players: [me, oppPlayer], humans: [true, false] });
   };
   App.matchmaking = (opp) => new Promise((res) => {
     const s = scr(); const box = el('div.vs', el('div.col', { style: { alignItems: 'center', textAlign: 'center' } }, App.logo(), el('h2', t('mm.searching')), el('p.muted', t('online', { n: G.fmtN(G.Prog.onlineCount()) })), el('small.muted', t('mm.ping', { n: 28 + Math.floor(Math.random() * 40) }))));
@@ -526,7 +859,14 @@
   S.results = function (r) {
     const win = r.win; const d = P();
     const box = el('div.result');
-    box.append(el('h1.' + (win === true || r.winnerName ? 'win' : 'lose'), r.winnerName ? t('log.win', { name: r.winnerName }) : win === true ? t('res.win') : win === false ? t('res.lose') : t('res.draw')), el('p.muted', t((win === true ? 'reasonW.' : win === false ? 'reasonL.' : 'reason.') + (r.reason || 'prizes'))), r.souls ? el('p', t('res.souls', { a: r.souls[0], b: r.souls[1] })) : null);
+    const fmtObj = r.format && G.getFormat ? G.getFormat(r.format) : null;
+    box.append(
+      el('h1.' + (win === true || r.winnerName ? 'win' : 'lose'), r.winnerName ? t('log.win', { name: r.winnerName }) : win === true ? t('res.win') : win === false ? t('res.lose') : t('res.draw')),
+      (fmtObj || r.bo3) ? el('div.row.wrap', { style: { justifyContent: 'center', gap: '.45rem' } },
+        fmtObj ? el('span.sdeck-tag', G.L(fmtObj.name)) : null,
+        (r.bo3 && r.seriesScore) ? el('span.fmt-ebonus', t('bo3.seriesBadge', { a: r.seriesScore[0], b: r.seriesScore[1] })) : null) : null,
+      el('p.muted', t((win === true ? 'reasonW.' : win === false ? 'reasonL.' : 'reason.') + (r.reason || 'prizes'))),
+      r.souls ? el('p', t('res.souls', { a: r.souls[0], b: r.souls[1] })) : null);
     if (r.mode !== 'spectate') {
       const rw = r.rewards;
       box.append(el('div.stats', { style: { width: 'min(560px,100%)' } }, el('div.stat', el('b', '+' + rw.xp), el('span', t('xp'))), el('div.stat', el('b', '+' + rw.shards), el('span', t('shards'))), r.mode === 'ranked' ? el('div.stat', el('b', (rw.mmrDelta >= 0 ? '+' : '') + rw.mmrDelta), el('span', t('mmr'))) : null, el('div.stat', el('b', r.turns), el('span', t('turns')))));
@@ -713,7 +1053,8 @@
       const deckPick = el('div.col', el('h3', t('setup.deck')), chips(decks, (x) => x.name, (x) => x === deck, (x) => { deck = x; }));
 
       if (tab === 'host') {
-        const arenaPick = el('div.col', el('h3', t('setup.arena')), chips(G.Prog.arenasUnlocked(), (x) => G.L(x.name), (x) => x === arena, (x) => { arena = x; }));
+        const mpRand = { id: 'random', random: true, name: { pt: '🎲 ' + G.STR.pt['setup.arenaRandom'], en: '🎲 ' + G.STR.en['setup.arenaRandom'] } };
+        const arenaPick = el('div.col', el('h3', t('setup.arena')), chips([mpRand].concat(G.Prog.arenasUnlocked()), (x) => G.L(x.name), (x) => x.id === arena.id, (x) => { arena = x; }));
         const btn = el('button.btn.primary', {
           onclick: async () => {
             btn.disabled = true; btn.textContent = t('mp.connecting');
@@ -723,7 +1064,8 @@
               session.on('peerLeft', () => { G.ui.toast(t('mp.oppLeft')); session.peer = null; session.peerId = null; session.state = 'waiting'; renderLobby(); });
               session.on('start', (msg) => App.launchMPDuel(session, msg));
               session.on('error', (e) => { G.ui.toast(t('mp.err.' + (e.code || 'conn'))); session && session.close(false); session = null; renderLobby(); });
-              await session.createRoom(myPayload(), arena.id);
+              const pickedArenaId = arena.random ? G.Prog.pickRandomArena().id : arena.id;
+              await session.createRoom(myPayload(), pickedArenaId);
               G.audio.play('charge');
               renderLobby();
             } catch (e) {
@@ -874,7 +1216,9 @@
     }
   };
 
-  S.deckEdit = function (id) {
+  S.deckEdit = function (arg) {
+    const id = (arg && typeof arg === 'object') ? arg.id : arg;
+    let activeFmt = (arg && typeof arg === 'object' && arg.format) ? arg.format : 'free';
     const dk = P().decks.find((x) => x.id === id); if (!dk) return S.decks();
     const cards = dk.cards.slice(); let filter = { kind: 'all', aff: 'all', q: '', owned: true, rar: 'all' };
     const dst = P().settings.deckColl = P().settings.deckColl || { sort: 'num', dir: 1, view: 'm' };
@@ -892,9 +1236,35 @@
         else if (b) b.remove();
       });
     };
-    const addCard = (cid) => { const c = G.CARDS[cid]; if (cnt(cid) >= G.Prog.own(cid) || cards.filter((x) => G.baseId(x) === G.baseId(cid)).length >= G.copyLimit(c)) { G.ui.toast(t(c.variantOf || G.CARD_ORDER.some((k) => G.CARDS[k].variantOf === cid) ? 'deck.limitName' : 'deck.limit')); G.audio.play('error'); return; } if (cards.length >= 40) { G.ui.toast(t('deck.full')); return; } if (c.kind === 'marker' && cards.filter((x) => G.CARDS[x].kind === 'marker').length >= G.CFG.MAX_MARKERS) { G.ui.toast(t('deck.markers')); return; } cards.push(cid); G.audio.play('card'); refreshDeckOnly(cid); };
+    const addCard = (cid) => {
+      const c = G.CARDS[cid];
+      const fmtId = activeFmt !== 'free' ? activeFmt : null;
+      if (fmtId) {
+        const iss = G.cardFormatIssue(cid, fmtId);
+        if (iss) { G.ui.toast(formatErrText(iss)); G.audio.play('error'); return; }
+      }
+      const lim = G.formatCopyLimit ? G.formatCopyLimit(c, fmtId) : G.copyLimit(c);
+      if (cnt(cid) >= G.Prog.own(cid) || cards.filter((x) => G.baseId(x) === G.baseId(cid)).length >= lim) {
+        G.ui.toast(fmtId && G.getFormat(fmtId).singleton ? t('fmt.err.singleton', { c: G.cardName(cid) }) : t(c.variantOf || G.CARD_ORDER.some((k) => G.CARDS[k].variantOf === cid) ? 'deck.limitName' : 'deck.limit'));
+        G.audio.play('error'); return;
+      }
+      if (cards.length >= 40) { G.ui.toast(t('deck.full')); return; }
+      if (c.kind === 'marker' && cards.filter((x) => G.CARDS[x].kind === 'marker').length >= G.CFG.MAX_MARKERS) { G.ui.toast(t('deck.markers')); return; }
+      cards.push(cid); G.audio.play('card'); refreshDeckOnly(cid);
+    };
     const remCard = (cid) => { const i = cards.lastIndexOf(cid); if (i >= 0) { cards.splice(i, 1); G.audio.play('card'); refreshDeckOnly(cid); } };
     const fbar = el('div.col', { style: { padding: '.5rem 0' } });
+    const fmtBar = el('div.deck-fmtbar');
+    const drawFmtBar = () => {
+      const opts = [['free', t('deck.fmtFree')]].concat(G.FORMAT_ORDER.map((fid) => [fid, G.L(G.getFormat(fid).short || G.getFormat(fid).name)]));
+      G.fill(fmtBar,
+        el('small.muted', t('deck.fmtLabel')),
+        ...opts.map(([fid, lb]) => el('button.chip' + (activeFmt === fid ? '.on' : ''), {
+          type: 'button',
+          onclick: () => { activeFmt = fid; G.click(); drawFmtBar(); refresh(); }
+        }, lb)),
+        activeFmt !== 'free' ? el('button.btn.small.ghost', { type: 'button', onclick: () => App.openFormatRules(activeFmt) }, '⚖ ' + t('rk.rulesBtn')) : null);
+    };
     let searchTm = null;
     const drawFilters = () => {
       const search = el('input', { value: filter.q, placeholder: t('search'), style: { flex: 1, minWidth: '120px' }, oninput: (e) => { filter.q = e.target.value; clearTimeout(searchTm); searchTm = setTimeout(drawGrid, 130); } });
@@ -902,11 +1272,14 @@
     };
     const drawGrid = () => {
       const q = filter.q.toLowerCase();
+      const fmtId = activeFmt !== 'free' ? activeFmt : null;
       const ids = App.sortIds(G.CARD_ORDER.filter((cid) => { const c = G.CARDS[cid]; if (filter.kind !== 'all' && c.kind !== filter.kind) return false; if (filter.aff !== 'all' && c.aff !== filter.aff && !(c.kind === 'effect' && c.fx.some((f) => f.aff === filter.aff))) return false; if (filter.owned && !G.Prog.own(cid)) return false; if (filter.rar !== 'all' && c.rarity !== filter.rar) return false; if (q && !(G.L(c.name).toLowerCase().includes(q) || (c.kind === 'creature' ? G.attackText(c.attacks[0], G.lang) : G.cardText(c, G.lang)).toLowerCase().includes(q))) return false; return true; }), dst.sort, dst.dir);
       const cw = { s: 88, m: 110, l: 140 }[dst.view] || 110; collGrid.style.setProperty('--gw', (cw + 2) + 'px');
       App.renderGridBatched(collGrid, ids, (cid) => {
         const own = G.Prog.own(cid); const n = cnt(cid);
-        const cell = el('div.cell' + (own ? '' : '.locked'), { dataset: { cid } }, G.ui.card(cid, { w: cw, grid: true }), el('span.cnt', G.CARDS[cid].kind === 'charge' ? '∞' : t('owned', { n: own })), n ? el('span.indeck', String(n)) : null);
+        const iss = fmtId ? G.cardFormatIssue(cid, fmtId) : null;
+        const banBadge = iss ? el('span.cell-ban' + (iss.k === 'banned' ? '' : '.restr'), t(iss.k === 'banned' ? 'deck.bannedTag' : 'deck.restrTag')) : null;
+        const cell = el('div.cell' + (own ? '' : '.locked') + (iss ? '.fmt-out' : ''), { dataset: { cid } }, G.ui.card(cid, { w: cw, grid: true }), el('span.cnt', G.CARDS[cid].kind === 'charge' ? '∞' : t('owned', { n: own })), n ? el('span.indeck', String(n)) : null, banBadge);
         let tm = null, held = false, sx = 0, sy = 0;
         const clr = () => { if (tm) { clearTimeout(tm); tm = null; } };
         cell.addEventListener('pointerdown', (ev) => { held = false; sx = ev.clientX; sy = ev.clientY; clr(); tm = setTimeout(() => { tm = null; held = true; G.ui.zoom(cid); }, 450); });
@@ -919,12 +1292,29 @@
       }, 28);
     };
     const drawDeck = () => {
+      const fmtId = activeFmt !== 'free' ? activeFmt : null;
       const groups = [['creature', G.KIND.creature], ['effect', G.KIND.effect], ['trap', G.KIND.trap], ['relic', G.KIND.relic], ['action', G.KIND.action], ['god', G.KIND.god], ['marker', G.KIND.marker], ['charge', G.KIND.charge]];
       G.fill(deckList);
+      if (fmtId) {
+        const errs = G.validateDeck(cards, fmtId).filter((e) => e.k !== 'deckSize');
+        if (errs.length) {
+          deckList.appendChild(el('div.tip.bad', { style: { marginBottom: '.5rem' } }, errs.slice(0, 4).map(formatErrText).join(' · ') + (errs.length > 4 ? ` (+${errs.length - 4})` : '')));
+        }
+      }
       groups.forEach(([k, lb]) => {
         const ids = G.uniq(cards.filter((x) => G.CARDS[x].kind === k)).sort((a, b) => G.CARD_ORDER.indexOf(a) - G.CARD_ORDER.indexOf(b)); if (!ids.length) return;
         deckList.appendChild(el('div.grp', G.L(lb) + ' (' + cards.filter((x) => G.CARDS[x].kind === k).length + ')'));
-        ids.forEach((cid) => { const c = G.CARDS[cid]; deckList.appendChild(el('div.dl', el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})`, width: '34px', height: '34px' }, onclick: () => G.ui.zoom(cid) }), c.aff ? el('span.pip', { style: { background: G.AFF[c.aff].color } }) : null, el('span.nm', G.L(c.name), c.legend ? ' ✦' : ''), el('button.btn.small.icon.ghost', { onclick: () => remCard(cid), 'aria-label': '−' }, '−'), el('span.n', String(cnt(cid))), el('button.btn.small.icon.ghost', { onclick: () => addCard(cid), 'aria-label': '+' }, '+'))); });
+        ids.forEach((cid) => {
+          const c = G.CARDS[cid];
+          const iss = fmtId ? G.cardFormatIssue(cid, fmtId) : null;
+          deckList.appendChild(el('div.dl' + (iss ? '.bad' : ''),
+            el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})`, width: '34px', height: '34px' }, onclick: () => G.ui.zoom(cid) }),
+            c.aff ? el('span.pip', { style: { background: G.AFF[c.aff].color } }) : null,
+            el('span.nm', G.L(c.name), c.legend ? ' ✦' : '', iss ? el('span.fmt-banpill', { style: { marginLeft: '.35rem' } }, t(iss.k === 'banned' ? 'deck.bannedTag' : 'deck.restrTag')) : null),
+            el('button.btn.small.icon.ghost', { onclick: () => remCard(cid), 'aria-label': '−' }, '−'),
+            el('span.n', String(cnt(cid))),
+            el('button.btn.small.icon.ghost', { onclick: () => addCard(cid), 'aria-label': '+' }, '+')));
+        });
       });
       if (!cards.length) deckList.appendChild(el('p.muted', t('deck.emptyHint')));
     };
@@ -942,8 +1332,9 @@
         el('h3', t('ana.tips')), a.tips.map((x) => el('div.tip.' + x.kind, t(x.k, x.p))));
     };
     const refreshDeckOnly = (cid) => {
+      const fmtId = activeFmt !== 'free' ? activeFmt : null;
       countEl.textContent = cards.length + '/40';
-      countEl.style.color = cards.length === 40 && !G.validateDeck(cards).length ? '#58e07a' : 'var(--gold2)';
+      countEl.style.color = cards.length === 40 && !G.validateDeck(cards, fmtId).length ? '#58e07a' : 'var(--gold2)';
       syncBadges(cid);
       drawDeck();
       drawAna();
@@ -952,11 +1343,11 @@
     const panes = { coll: el('div.pane.on', el('div.scroll', fbar, collGrid)), deck: el('div.pane.deck', el('div.scroll', deckList)), ana: el('div.pane.ana', el('div.scroll', ana)) };
     const tabs = el('div.tabs.dtabs', [['coll', 'deck.tabColl'], ['deck', 'deck.tabDeck'], ['ana', 'deck.tabAna']].map(([k, l]) => el('button.chip' + (k === 'coll' ? '.on' : ''), { onclick: (e) => { G.$$('.dtabs .chip').forEach((b) => b.classList.remove('on')); e.currentTarget.classList.add('on'); Object.keys(panes).forEach((p) => panes[p].classList.toggle('on', p === k)); } }, t(l))));
     const bar = el('div.topbar', el('button.btn.icon.ghost', { html: I().back, 'aria-label': t('back'), onclick: async () => { save(); App.go('decks'); } }), el('div.grow', name), countEl,
-      el('button.btn.small', { onclick: () => { if (cards.length >= 40) { G.ui.toast(t('deck.alreadyFull')); return; } const pool = Object.assign({}, P().collection); const main = deckAffOf(cards.length ? cards : Object.keys(pool).filter((x) => pool[x] > 0)); const fill = G.buildDeck({ aff: main, aff2: null, q: 0.75, seed: Date.now() % 9999, pool, base: cards.slice() }); if (fill.length < 40) G.ui.toast(t('deck.cantFill')); cards.length = 0; fill.forEach((x) => cards.push(x)); refreshDeckOnly(); } }, t('deck.fill')),
+      el('button.btn.small', { onclick: () => { if (cards.length >= 40) { G.ui.toast(t('deck.alreadyFull')); return; } const fmtId = activeFmt !== 'free' ? activeFmt : null; const pool = Object.assign({}, P().collection); const cleanBase = fmtId ? cards.filter((cid) => !G.cardFormatIssue(cid, fmtId)) : cards.slice(); const main = deckAffOf(cleanBase.length ? cleanBase : Object.keys(pool).filter((x) => pool[x] > 0)); const fill = G.buildDeck({ aff: main, aff2: null, q: 0.75, seed: Date.now() % 9999, pool, base: cleanBase, format: fmtId }); if (fill.length < 40) G.ui.toast(t('deck.cantFill')); cards.length = 0; fill.forEach((x) => cards.push(x)); refreshDeckOnly(); } }, t('deck.fill')),
       el('button.btn.small.ghost', { onclick: () => { cards.length = 0; refreshDeckOnly(); } }, t('deck.clear')),
       el('button.btn.small.primary', { onclick: () => { save(); G.ui.toast(t('saved')); } }, t('save')));
-    drawFilters(); refresh();
-    return el('div.scr', bar, tabs, el('div.deckwrap', panes.coll, panes.deck, panes.ana));
+    drawFmtBar(); drawFilters(); refresh();
+    return el('div.scr', bar, fmtBar, tabs, el('div.deckwrap', panes.coll, panes.deck, panes.ana));
   };
 
   // ---------- ordenação / visualização ----------
