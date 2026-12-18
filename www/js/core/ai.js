@@ -579,10 +579,10 @@
       if (rng() < q) addC(CONT[opt.aff], 1);
       if (rng() < q * 0.8) addC(GOD[opt.aff], 1);
     }
-    // inclui 1-2 Armadilhas em decks da IA quando disponíveis
+    // inclui 1-2 Armadilhas em decks da IA quando disponíveis (ou opt.minTraps garantidas no Espectador)
     const trapPool = G.CARD_ORDER.map((id) => G.CARDS[id]).filter((c) => c.kind === 'trap' && allowed(c) && have(c.id) > 0);
-    if (trapPool.length && rng() < 0.72) {
-      const nTraps = 1 + (q > 0.55 && rng() < 0.6 ? 1 : 0);
+    if (trapPool.length && (opt.minTraps || rng() < 0.72)) {
+      const nTraps = opt.minTraps || (1 + (q > 0.55 && rng() < 0.6 ? 1 : 0));
       for (let k = 0; k < nTraps; k++) addC(trapPool[rng.int(trapPool.length)].id, 1);
     }
     const trainers = G.CARD_ORDER.map((id) => G.CARDS[id]).filter((c) => ['effect', 'trap', 'relic', 'action', 'god', 'marker'].includes(c.kind) && allowed(c) && have(c.id) > 0);

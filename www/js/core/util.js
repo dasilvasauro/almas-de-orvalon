@@ -73,7 +73,14 @@
 
   G.fmt = (n) => Number(n).toLocaleString(G.lang === 'en' ? 'en-US' : 'pt-BR');
 
-  // Tela cheia (funciona em navegador, PWA e desktop Electron)
+  // Detecção de Android (Capacitor / WebView) e preferência de sangue (gore)
+  G.isAndroid = () => typeof window !== 'undefined' && (
+    (window.Capacitor && (typeof window.Capacitor.getPlatform === 'function' ? window.Capacitor.getPlatform() === 'android' : !!window.Capacitor)) ||
+    (/Android/i.test(navigator.userAgent || '') && !window.orvalonDesktop)
+  );
+  G.goreOn = () => !(G.Prog && G.Prog.d && G.Prog.d.settings && G.Prog.d.settings.gore === false);
+
+  // Tela cheia (funciona em navegador, PWA e desktop Electron — oculto no Android)
   G.fullscreen = (function () {
     let deskState = false;
     const listeners = [];
@@ -104,6 +111,7 @@
     return {
       is,
       supported() {
+        if (G.isAndroid()) return false;
         if (desk()) return true;
         return typeof document !== 'undefined' && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || document.documentElement.requestFullscreen);
       },

@@ -8,7 +8,7 @@
     v: 1, created: Date.now(), name: '', lang: null, avatar: 'h3_11', level: 1, xp: 0, shards: 300, boosters: 0, pity: 0, packs: {}, frags: {},
     collection: {}, decks: [], mastery: {}, calendar: { day: 0, last: null, cycle: 1 }, essences: 0, runesOwned: {}, runePages: [], runeIntro: false, cup: null, cupHistory: [], trophies: [], activeDeck: null, mmr: 900, peak: 900, skill: 0.42, rep: 60, streak: 0, mmrHist: [900],
     stats: { matches: 0, wins: 0, losses: 0, draws: 0, rankedWins: 0, rankedMatches: 0, quickWins: 0, advWins: 0, trainMatches: 0, spectated: 0, kos: 0, kosAff: {}, dmg: 0, maxHit: 0, prizes: 0, perfect: 0, comebacks: 0, winReasons: {}, ascends: 0, conds: {}, heals: 0, effects: 0, relics: 0, actions: 0, gods: {}, played: {}, boosters: 0, legendsPulled: 0, decksBuilt: 0, bestStreak: 0, fastWin: 999, legendKos: 0, winsAff: {}, abilities: 0, retreats: 0, markers: 0, turns: 0, concedes: 0, attacks: 0 },
-    ach: {}, history: [], daily: null, lastSeenNews: null, settings: { music: 0.55, sfx: 0.85, speed: 1, particles: 'high', privacy: true, confirmEnd: true, fullscreen: false }, tutorialDone: false, starter: null, inMatch: null, onboarded: false
+    ach: {}, history: [], daily: null, lastSeenNews: null, settings: { music: 0.55, sfx: 0.85, speed: 1, particles: 'high', gore: true, privacy: true, confirmEnd: true, fullscreen: false }, tutorialDone: false, starter: null, inMatch: null, onboarded: false
   });
   function merge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) merge(a[k], b[k]); else a[k] = b[k]; } return a; }
   P.load = () => { const d = G.store.get(KEY, null); P.d = d ? merge(P.defaults(), d) : P.defaults(); if (P.d.boosters > 0) { P.d.packs.basic = (P.d.packs.basic || 0) + P.d.boosters; P.d.boosters = 0; } return P.d; };
@@ -115,12 +115,12 @@
   // ---------- nível ----------
   P.xpNeed = (L) => 150 + 60 * L;
   P.ARENAS = [
-    { id: 'coliseum', lvl: 1, art: 'e1_25', amb: 'coliseum', name: L('Coliseu das Almas', 'Coliseum of Souls') },
-    { id: 'solen', lvl: 3, art: 'e2_02', amb: 'sac', name: L('Catedral de Solênia', 'Cathedral of Solenne') },
-    { id: 'brasa', lvl: 6, art: 'e1_18', amb: 'ign', name: L('Forja de Brasaforja', 'Forge of Emberforge') },
-    { id: 'umbra', lvl: 10, art: 'e1_05', amb: 'occ', name: L('Necrópole de Umbravel', 'Necropolis of Umbravel') },
-    { id: 'vort', lvl: 15, art: 'e2_05', amb: 'ene', name: L('Picos de Vórtica', 'Peaks of Vortica') },
-    { id: 'sylv', lvl: 20, art: 'e2_10', amb: 'pri', name: L('Bosque de Sylvanor', 'Grove of Sylvanor') }
+    { id: 'coliseum', lvl: 1, art: 'e1_25', amb: 'coliseum', name: L('Coliseu das Almas', 'Coliseum of Souls'), desc: L('Pedra antiga marcada por séculos de duelos em Valcoroa.', 'Ancient stone scarred by centuries of Valcrown duels.') },
+    { id: 'solen', lvl: 3, art: 'e2_02', amb: 'sac', name: L('Catedral de Solênia', 'Cathedral of Solenne'), desc: L('Vitrais dourados e cânticos solenes sob o olhar da Luz.', 'Gilded stained glass and solemn hymns beneath the Light.') },
+    { id: 'brasa', lvl: 6, art: 'e1_18', amb: 'ign', name: L('Forja de Brasaforja', 'Forge of Emberforge'), desc: L('Bigornas incandescentes e magma pulsando sob os pés.', 'Glowing anvils and molten veins pulsing beneath your feet.') },
+    { id: 'umbra', lvl: 10, art: 'e1_05', amb: 'occ', name: L('Necrópole de Umbravel', 'Necropolis of Umbravel'), desc: L('Criptas enevoadas onde ecos proibidos respondem ao sangue.', 'Shrouded crypts where forbidden echoes answer blood.') },
+    { id: 'vort', lvl: 15, art: 'e2_05', amb: 'ene', name: L('Picos de Vórtica', 'Peaks of Vortica'), desc: L('Tempestades perpétuas e bobinas arcanas nas alturas.', 'Perpetual lightning storms and arcane coils in the heights.') },
+    { id: 'sylv', lvl: 20, art: 'e2_10', amb: 'pri', name: L('Bosque de Sylvanor', 'Grove of Sylvanor'), desc: L('Raízes colossais e tambores ancestrais da caçada.', 'Colossal roots and ancestral war drums of the wild hunt.') }
   ];
   P.arenasUnlocked = () => P.ARENAS.filter((a) => P.d.level >= a.lvl);
   P.addXP = function (n) {
@@ -213,7 +213,8 @@
   P.runeOwned = (id) => !!(P.d.runesOwned || {})[id];
   P.unlockRune = (id) => { const r = G.RUNES[id]; if (!r) return 'bad'; if (P.runeOwned(id)) return 'owned'; if ((P.d.essences || 0) < r.cost) return 'poor'; P.d.essences -= r.cost; P.d.runesOwned[id] = 1; P.save(); return 'ok'; };
   P.toggleRune = (pi, id) => { const pg = P.pages()[pi]; const r = G.RUNES[id]; const i = pg.runes.indexOf(id); if (i >= 0) { pg.runes.splice(i, 1); P.save(); return 'off'; } if (!P.runeOwned(id)) return 'locked'; if (r.tier === 3 && pg.runes.some((x) => G.RUNES[x] && G.RUNES[x].tier === 3)) return 'quint'; if (P.pageCost(pg) + r.cost > G.RUNE_BUDGET) return 'budget'; pg.runes.push(id); P.save(); return 'on'; };
-  P.runesForDeck = (deckId) => { const pg = P.pages().find((x) => x.deckId && x.deckId === deckId); return pg ? pg.runes.filter((id) => G.RUNES[id] && P.runeOwned(id)) : []; };
+  P.runePageForDeck = (deckId) => P.pages().find((x) => x.deckId && x.deckId === deckId) || null;
+  P.runesForDeck = (deckId) => { const pg = P.runePageForDeck(deckId); return pg ? pg.runes.filter((id) => G.RUNES[id] && P.runeOwned(id)) : []; };
   // ===================== PERÍCIA =====================
   P.MASTERY = [40, 150, 400, 1000];
   P.masteryStats = (id) => (P.d.mastery || {})[G.baseId(id)] || { plays: 0, wins: 0, kos: 0, falls: 0 };

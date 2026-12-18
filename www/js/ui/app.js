@@ -187,35 +187,236 @@
     return el('div.scr', top(t('news.title')), el('div.scroll', el('div.news-wrap', entries)));
   };
 
-  // ---------- preparação de partida ----------
+  // ---------- preparação de partida (tela cheia imersiva) ----------
+  const DECK_KIND_ORDER = ['creature', 'effect', 'trap', 'relic', 'action', 'god', 'marker', 'charge'];
+  function buildDeckTypeList(cards) {
+    const wrap = el('div.sdeck-types');
+    DECK_KIND_ORDER.forEach((k) => {
+      const ofKind = cards.filter((id) => G.CARDS[id] && G.CARDS[id].kind === k);
+      if (!ofKind.length) return;
+      const uniqIds = G.uniq(ofKind).sort((a, b) => G.CARD_ORDER.indexOf(a) - G.CARD_ORDER.indexOf(b));
+      wrap.appendChild(el('div.sdeck-grp',
+        el('div.sdeck-gh', el('span.sdeck-dot.k-' + k), el('b', G.L(G.KIND[k])), el('small', '(' + ofKind.length + ')')),
+        el('div.sdeck-items', uniqIds.map((cid) => {
+          const c = G.CARDS[cid];
+          const n = ofKind.filter((x) => x === cid).length;
+          return el('button.sdeck-item', { type: 'button', onclick: () => G.ui.zoom(cid), title: G.cardName(cid) },
+            el('span.sdeck-ith', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }),
+            c.aff ? el('span.pip', { style: { background: G.AFF[c.aff].color } }) : null,
+            el('span.sdeck-inm', G.cardName(cid)),
+            el('b.sdeck-icnt', '×' + n));
+        }))));
+    });
+    return wrap;
+  }
+  function deckSummaryInfo(cards, deckId) {
+    const affs = {};
+    cards.forEach((id) => { const c = G.CARDS[id]; if (c && c.kind === 'creature') affs[c.aff] = (affs[c.aff] || 0) + 1; });
+    const topAffs = Object.keys(affs).sort((a, b) => affs[b] - affs[a]).slice(0, 2);
+    const crN = cards.filter((id) => G.CARDS[id] && G.CARDS[id].kind === 'creature').length;
+    const trN = cards.filter((id) => G.CARDS[id] && G.CARDS[id].kind === 'trap').length;
+    const chN = cards.filter((id) => G.CARDS[id] && G.CARDS[id].kind === 'charge').length;
+    const pg = deckId ? G.Prog.runePageForDeck(deckId) : null;
+    const runes = deckId ? G.Prog.runesForDeck(deckId) : [];
+    return { topAffs, crN, trN, chN, pg, runes };
+  }
+  function specStarterDeck(starter, seedOff) {
+    return G.buildDeck({ aff: starter.aff, aff2: starter.aff2, q: 0.85, seed: 202612 + (seedOff || 0) + G.STARTERS.indexOf(starter) * 97, cap: G.Prog.aiCap(), minTraps: 2 });
+  }
+
   App.setup = function (mode) {
     const decks = G.Prog.validDecks();
     if (!decks.length && mode !== 'spectate') { G.ui.toast(t('setup.noDeck')); App.go('decks'); return; }
-    let deck = decks.find((x) => x.id === P().activeDeck) || decks[0]; let deck2 = decks[1] || decks[0]; let arena = G.Prog.arenasUnlocked()[0];
-    let archA = G.STARTERS[0], archB = G.STARTERS[2];
-    const body = el('div.col');
-    const chips = (list, getL, isOn, onPick) => { const box = el('div.row.wrap'); const draw = () => { G.fill(box, ...list.map((x) => el('button.chip' + (isOn(x) ? '.on' : ''), { onclick: () => { onPick(x); draw(); } }, getL(x)))); }; draw(); return box; };
-    if (mode !== 'spectate') {
-      body.append(el('h3', mode === 'train' ? t('setup.deckP1') : t('setup.deck')), chips(decks, (x) => x.name, (x) => x === deck, (x) => { deck = x; }));
-      if (mode === 'train') body.append(el('h3', t('setup.deckP2')), chips(decks, (x) => x.name, (x) => x === deck2, (x) => { deck2 = x; }));
-    } else {
-      body.append(el('h3', t('setup.archA')), chips(G.STARTERS, (x) => G.L(x.name), (x) => x === archA, (x) => { archA = x; }), el('h3', t('setup.archB')), chips(G.STARTERS, (x) => G.L(x.name), (x) => x === archB, (x) => { archB = x; }));
-    }
-    body.append(el('h3', t('setup.arena')), chips(G.Prog.arenasUnlocked(), (x) => G.L(x.name), (x) => x === arena, (x) => { arena = x; }));
-    const locked = G.Prog.ARENAS.filter((a) => P().level < a.lvl);
-    if (locked.length) body.append(el('small.muted', t('setup.arenaLock', { n: G.L(locked[0].name), l: locked[0].lvl })));
-    let m;
-    body.append(el('div.row', { style: { justifyContent: 'flex-end', marginTop: '.6rem' } }, el('button.btn.primary', { onclick: () => { m.close(); App.launch(mode, { deck, deck2, arena, archA, archB }); } }, t(mode === 'ranked' ? 'setup.find' : 'setup.start'))));
-    m = G.ui.modal(body, { title: t('mode.' + mode) });
+    App.go('setup', mode);
   };
+
+  S.setup = function (mode) {
+    mode = mode || 'quick';
+    const d = P();
+    const decks = G.Prog.validDecks();
+    if (!decks.length && mode !== 'spectate') { G.ui.toast(t('setup.noDeck')); setTimeout(() => App.go('decks'), 0); return el('div.scr'); }
+    const unlockedArenas = G.Prog.arenasUnlocked();
+    let arena = unlockedArenas[0] || G.Prog.ARENAS[0];
+    let deck = decks.find((x) => x.id === d.activeDeck) || decks[0] || null;
+    let deck2 = decks[1] || decks[0] || null;
+    let trainTab = 0;
+    let showList = true;
+
+    // Espectador: cada lutador pode escolher Deck Padrão (com Armadilhas) OU qualquer Deck do próprio jogador
+    const mkSpecOpt = (kind, ref, seedOff) => kind === 'std'
+      ? { kind: 'std', id: 'std:' + ref.id, name: G.L(ref.name), cover: ref.cover, starter: ref, cards: specStarterDeck(ref, seedOff), deckId: null }
+      : { kind: 'mine', id: 'mine:' + ref.id, name: ref.name, cover: ref.cover || ref.cards.find((cid) => G.CARDS[cid] && G.CARDS[cid].kind === 'creature') || 'm_06', deck: ref, cards: ref.cards.slice(), deckId: ref.id };
+    const specStdA = G.STARTERS.map((s) => mkSpecOpt('std', s, 11));
+    const specStdB = G.STARTERS.map((s) => mkSpecOpt('std', s, 73));
+    const specMine = decks.map((dk) => mkSpecOpt('mine', dk));
+    let specA = specStdA[0];
+    let specB = specStdB[2] || specStdB[0];
+    let specSrcA = 'std', specSrcB = 'std';
+    let specTab = 0;
+
+    const bgEl = el('div.setup-bg', { style: { backgroundImage: `url(${G.arenaUrl(arena.id)})` } });
+    const body = el('div.setup-body');
+    const footBtn = el('button.btn.primary.setup-go', {
+      onclick: () => {
+        if (mode === 'spectate') {
+          App.launch('spectate', { arena, specA, specB });
+        } else {
+          if (deck) { d.activeDeck = deck.id; G.Prog.save(); }
+          App.launch(mode, { deck, deck2, arena });
+        }
+      }
+    }, t(mode === 'ranked' ? 'setup.find' : 'setup.start'));
+    const footMeta = el('div.setup-fmeta');
+
+    const renderDeckCard = (opt, active, onPick, badgeTxt) => {
+      const info = deckSummaryInfo(opt.cards, opt.deckId);
+      const cov = opt.cover || opt.cards.find((cid) => G.CARDS[cid] && G.CARDS[cid].kind === 'creature') || 'm_06';
+      return el('button.sdeck' + (active ? '.on' : ''), { type: 'button', onclick: () => { G.click(); onPick(); render(); } },
+        el('div.sdeck-cov', { style: { backgroundImage: `url(${G.artUrl(cov)})` } }),
+        el('div.sdeck-info',
+          el('div.sdeck-top',
+            el('b.sdeck-nm', opt.name, opt.deckId && d.activeDeck === opt.deckId ? ' ★' : ''),
+            badgeTxt ? el('span.sdeck-tag', badgeTxt) : null),
+          el('div.sdeck-meta',
+            el('span.sdeck-orbs', info.topAffs.map((a) => G.orb(a))),
+            el('small.muted', `${info.crN} ${G.L(G.KIND.creature)} · ${info.trN} ${G.L(G.KIND.trap)} · ${info.chN} ${G.L(G.KIND.charge)}`)),
+          el('div.sdeck-runes',
+            info.runes.length
+              ? el('span.sdeck-rbadge.on', '✦ ' + t('setup.runesPage', { p: info.pg ? info.pg.name : 'I', n: info.runes.length }))
+              : el('span.sdeck-rbadge', t('setup.noRunes')))));
+    };
+
+    const render = () => {
+      bgEl.style.backgroundImage = `url(${G.arenaUrl(arena.id)})`;
+      const kids = [];
+
+      // ---- SEÇÃO DE DECKS ----
+      if (mode !== 'spectate') {
+        const curDeck = (mode === 'train' && trainTab === 1) ? deck2 : deck;
+        const deckHead = el('div.setup-sh',
+          el('div', el('h3', mode === 'train' ? t(trainTab === 0 ? 'setup.deckP1' : 'setup.deckP2') : t('setup.deck')), el('small.muted', t('setup.pickDeckSub'))),
+          mode === 'train' ? el('div.row',
+            el('button.chip' + (trainTab === 0 ? '.on' : ''), { onclick: () => { trainTab = 0; render(); } }, t('setup.deckP1')),
+            el('button.chip' + (trainTab === 1 ? '.on' : ''), { onclick: () => { trainTab = 1; render(); } }, t('setup.deckP2'))) : null);
+        const listEl = el('div.sdeck-grid', decks.map((dk) => renderDeckCard(
+          { name: dk.name, cover: dk.cover, cards: dk.cards, deckId: dk.id },
+          dk === curDeck,
+          () => { if (mode === 'train' && trainTab === 1) deck2 = dk; else deck = dk; }
+        )));
+        const info = deckSummaryInfo(curDeck.cards, curDeck.id);
+        const detailBox = el('div.sdeck-det',
+          el('div.sdeck-det-h',
+            el('div.col', { style: { gap: '.15rem' } },
+              el('b.gold', curDeck.name + ' · 40/40'),
+              info.runes.length
+                ? el('div.row.wrap', { style: { gap: '.25rem' } }, info.runes.map((rid) => el('span.sdeck-rchip', '✦ ' + G.L(G.RUNES[rid].name))))
+                : el('small.muted', t('setup.cardsByType'))),
+            el('button.btn.small.ghost', { onclick: () => { showList = !showList; render(); } }, t(showList ? 'setup.hideList' : 'setup.viewList'))),
+          showList ? buildDeckTypeList(curDeck.cards) : null);
+        kids.push(el('section.setup-sec', deckHead, listEl, detailBox));
+      } else {
+        const curOpt = specTab === 0 ? specA : specB;
+        const curSrc = specTab === 0 ? specSrcA : specSrcB;
+        const setSrc = (v) => { if (specTab === 0) specSrcA = v; else specSrcB = v; render(); };
+        const stdPool = specTab === 0 ? specStdA : specStdB;
+        const pool = curSrc === 'mine' ? specMine : stdPool;
+
+        const vsStrip = el('div.spec-vs',
+          el('button.spec-pill' + (specTab === 0 ? '.on' : ''), { onclick: () => { specTab = 0; render(); } },
+            el('span.spec-th', { style: { backgroundImage: `url(${G.artUrl(specA.cover)})` } }),
+            el('div.col', { style: { gap: '1px', textAlign: 'left', minWidth: 0 } },
+              el('small.muted', t('setup.archA')),
+              el('b', specA.name),
+              el('span.sdeck-tag', t(specA.kind === 'mine' ? 'setup.specBadgeMine' : 'setup.specBadgeStd')))),
+          el('span.spec-x', 'VS'),
+          el('button.spec-pill' + (specTab === 1 ? '.on' : ''), { onclick: () => { specTab = 1; render(); } },
+            el('span.spec-th', { style: { backgroundImage: `url(${G.artUrl(specB.cover)})` } }),
+            el('div.col', { style: { gap: '1px', textAlign: 'left', minWidth: 0 } },
+              el('small.muted', t('setup.archB')),
+              el('b', specB.name),
+              el('span.sdeck-tag', t(specB.kind === 'mine' ? 'setup.specBadgeMine' : 'setup.specBadgeStd')))));
+
+        const srcTabs = el('div.row.wrap', { style: { marginBottom: '.45rem' } },
+          el('button.chip' + (curSrc === 'std' ? '.on' : ''), { onclick: () => setSrc('std') }, t('setup.specStd')),
+          el('button.chip' + (curSrc === 'mine' ? '.on' : ''), { onclick: () => setSrc('mine') }, t('setup.specMine') + ' (' + specMine.length + ')'));
+
+        const poolEl = pool.length
+          ? el('div.sdeck-grid', pool.map((opt) => renderDeckCard(
+            opt,
+            opt.id === curOpt.id,
+            () => { if (specTab === 0) specA = opt; else specB = opt; },
+            t(opt.kind === 'mine' ? 'setup.specBadgeMine' : 'setup.specBadgeStd')
+          )))
+          : el('p.muted', t('setup.specNoMine'));
+
+        const info = deckSummaryInfo(curOpt.cards, curOpt.deckId);
+        const detailBox = el('div.sdeck-det',
+          el('div.sdeck-det-h',
+            el('div.col', { style: { gap: '.15rem' } },
+              el('b.gold', curOpt.name + ' · 40/40'),
+              info.runes.length
+                ? el('div.row.wrap', { style: { gap: '.25rem' } }, info.runes.map((rid) => el('span.sdeck-rchip', '✦ ' + G.L(G.RUNES[rid].name))))
+                : el('small.muted', t('setup.cardsByType'))),
+            el('button.btn.small.ghost', { onclick: () => { showList = !showList; render(); } }, t(showList ? 'setup.hideList' : 'setup.viewList'))),
+          showList ? buildDeckTypeList(curOpt.cards) : null);
+
+        kids.push(el('section.setup-sec', vsStrip, srcTabs, poolEl, detailBox));
+      }
+
+      // ---- SEÇÃO DE ARENAS (com arte de cada arena!) ----
+      const arenaGrid = el('div.sarenas', G.Prog.ARENAS.map((a) => {
+        const locked = d.level < a.lvl;
+        const on = a.id === arena.id;
+        return el('button.sarena' + (on ? '.on' : '') + (locked ? '.locked' : ''), {
+          type: 'button',
+          onclick: () => {
+            if (locked) { G.ui.toast(t('setup.lockedLvl', { l: a.lvl })); G.audio.play('error'); return; }
+            arena = a; G.click(); render();
+          }
+        },
+          el('div.sarena-bg', { style: { backgroundImage: `url(${G.arenaUrl(a.id)})` } }),
+          el('div.sarena-shade'),
+          on ? el('span.sarena-chk', '✦') : null,
+          locked ? el('span.sarena-lock', t('setup.lockedLvl', { l: a.lvl })) : null,
+          el('div.sarena-in',
+            el('h4', G.L(a.name)),
+            a.desc ? el('small', G.L(a.desc)) : null));
+      }));
+      kids.push(el('section.setup-sec',
+        el('div.setup-sh', el('div', el('h3', t('setup.pickArena')), el('small.muted', t('setup.pickArenaSub')))),
+        arenaGrid));
+
+      G.fill(body, ...kids);
+      G.fill(footMeta,
+        el('b', mode === 'spectate' ? (specA.name + ' vs ' + specB.name) : (deck ? deck.name : '')),
+        el('small.muted', G.L(arena.name)));
+    };
+
+    render();
+    const head = el('div.topbar.setup-top',
+      back('hub'),
+      el('div.grow', el('h2', t('mode.' + mode)), el('small.muted', t('setup.prepare'))),
+      mode === 'ranked' ? rankBadge(d.mmr) : null);
+    const foot = el('div.setup-foot', footMeta, footBtn);
+    return el('div.scr.setup-scr', bgEl, el('div.setup-scrim'), head, el('div.scroll.setup-scroll', body), foot);
+  };
+
   function deckAffOf(cards) { const cnt = {}; cards.forEach((id) => { const c = G.CARDS[id]; if (c.kind === 'creature') cnt[c.aff] = (cnt[c.aff] || 0) + 1; }); return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || 'pri'; }
   App.deckAffOf = deckAffOf;
   App.launch = async function (mode, o) {
     const d = P(); const me = { name: d.name, avatar: d.avatar, deck: o.deck ? o.deck.cards.slice() : null, mmr: d.mmr, level: d.level, runes: o.deck ? G.Prog.runesForDeck(o.deck.id) : [] };
-    if (mode === 'train') return G.Duel.start({ mode, arena: o.arena, players: [Object.assign({}, me, { name: d.name + ' I' }), { name: d.name + ' II', avatar: G.CARDS[o.deck2.cover || o.deck2.cards[0]] ? (o.deck2.cover || 'h3_03') : 'h3_03', deck: o.deck2.cards.slice() }], humans: [true, true] });
+    if (mode === 'train') return G.Duel.start({ mode, arena: o.arena, players: [Object.assign({}, me, { name: d.name + ' I' }), { name: d.name + ' II', avatar: G.CARDS[o.deck2.cover || o.deck2.cards[0]] ? (o.deck2.cover || 'h3_03') : 'h3_03', deck: o.deck2.cards.slice(), runes: G.Prog.runesForDeck(o.deck2.id) }], humans: [true, true] });
     if (mode === 'spectate') {
       const f1 = G.Prog.findOpponent('quick'), f2 = G.Prog.findOpponent('quick', f1.id);
-      return G.Duel.start({ mode, arena: o.arena, spectate: true, players: [{ name: f1.name, avatar: o.archA.cover, deck: G.buildDeck({ aff: o.archA.aff, aff2: o.archA.aff2, q: 0.85, seed: f1.seed, cap: G.Prog.aiCap() }), skill: 0.85 }, { name: f2.name, avatar: o.archB.cover, deck: G.buildDeck({ aff: o.archB.aff, aff2: o.archB.aff2, q: 0.85, seed: f2.seed, cap: G.Prog.aiCap() }), skill: 0.85 }], humans: [false, false] });
+      const sA = o.specA, sB = o.specB;
+      const buildFighter = (f, sp) => {
+        if (sp && sp.kind === 'mine') {
+          return { name: d.name + ' · ' + sp.name, avatar: sp.cover || d.avatar, deck: sp.cards.slice(), skill: 0.88, runes: G.Prog.runesForDeck(sp.deckId) };
+        }
+        const st = (sp && sp.starter) || G.STARTERS[0];
+        return { name: f.name, avatar: st.cover, deck: G.buildDeck({ aff: st.aff, aff2: st.aff2, q: 0.85, seed: f.seed, cap: G.Prog.aiCap(), minTraps: 2 }), skill: 0.85 };
+      };
+      return G.Duel.start({ mode, arena: o.arena, spectate: true, players: [buildFighter(f1, sA), buildFighter(f2, sB)], humans: [false, false] });
     }
     const opp = G.Prog.findOpponent(mode);
     if (mode === 'adv') { opp.skill = G.clamp(d.skill - 0.15, 0.1, 0.8); opp.q = G.clamp(opp.skill + 0.05, 0.2, 0.8); }
@@ -372,7 +573,62 @@
       box.append(btns);
     }
     G.audio.music(win === false ? 'defeat' : 'victory');
-    return el('div.scr', el('div.scroll', box));
+    const isLose = win === false;
+    const fxLayer = el('div.res-fx');
+    if (isLose) {
+      // Derrota: tumba em tempestade com flashes de trovão, chuva e gotas de sangue escorrendo (respeitando opção Gore)
+      const flashEl = el('div.res-flash');
+      fxLayer.append(flashEl, el('div.res-rain'));
+      if (!G.goreOn || G.goreOn()) {
+        const drips = [
+          [43, 28, 3.6, 0.2, 34], [47, 42, 4.4, 1.4, 42], [54, 46, 3.9, 0.8, 38],
+          [49, 58, 5.1, 2.3, 46], [56, 60, 4.2, 3.1, 36]
+        ];
+        drips.forEach(([x, y, dur, del, h]) => {
+          fxLayer.appendChild(el('span.res-drip', { style: { left: x + '%', top: y + '%', height: h + 'px', animationDuration: dur + 's', animationDelay: del + 's' } }));
+        });
+      }
+      // Flashes periódicos de trovão na tela de derrota
+      const pulseThunder = () => {
+        if (App.cur !== 'results' || !flashEl.isConnected) return;
+        flashEl.classList.remove('go');
+        void flashEl.offsetWidth;
+        flashEl.classList.add('go');
+        if (Math.random() < 0.65) G.audio.play('thunder');
+        setTimeout(pulseThunder, 4200 + Math.random() * 4800);
+      };
+      setTimeout(pulseThunder, 900);
+    } else {
+      // Vitória: glória no Coliseu com feixes dourados e tochas piscando dinamicamente na multidão + brasas subindo
+      fxLayer.append(el('div.res-rays'));
+      // Posições das tochas da multidão alinhadas ao anel do Coliseu na arte victory.webp
+      const torches = [
+        [10, 71, 1.45, 0.0, 1.05], [19, 73, 1.75, 0.4, 0.9], [24, 73, 1.35, 0.9, 1.0],
+        [35, 74, 1.6, 0.2, 1.1], [46, 75, 1.5, 0.7, 1.05], [56, 75, 1.7, 0.3, 1.0],
+        [66, 74, 1.4, 1.1, 1.1], [76, 73, 1.65, 0.5, 1.0], [88, 71, 1.5, 0.8, 1.1],
+        [29, 64, 1.85, 0.6, 0.72], [60, 65, 1.9, 1.2, 0.72], [87, 61, 1.55, 0.1, 0.75]
+      ];
+      torches.forEach(([x, y, dur, del, sc]) => {
+        fxLayer.appendChild(el('span.res-torch', {
+          style: { left: x + '%', top: y + '%', '--sc': sc, animationDuration: dur + 's', animationDelay: del + 's' }
+        }));
+      });
+      for (let i = 0; i < 14; i++) {
+        fxLayer.appendChild(el('span.res-ember', {
+          style: {
+            left: (8 + (i * 6.4) % 84) + '%',
+            top: (64 + (i % 4) * 5) + '%',
+            animationDuration: (2.8 + (i % 5) * 0.55) + 's',
+            animationDelay: (i * 0.27) + 's'
+          }
+        }));
+      }
+      setTimeout(() => {
+        if (App.cur === 'results') G.fx.celebrate(innerWidth / 2, innerHeight * 0.26, ['#fff3cf', '#ffd26a', '#ff9a3c', '#ffffff']);
+      }, 360);
+    }
+    const bgArt = el('div.res-art', { style: { backgroundImage: `url(${G.uiUrl(isLose ? 'defeat' : 'victory')})` } });
+    return el('div.scr.res-scr.' + (isLose ? 'res-lose' : 'res-win'), bgArt, fxLayer, el('div.res-scrim'), el('div.scroll.res-scroll', box));
   };
 
   // ---------- multiplayer online ----------
@@ -1165,16 +1421,76 @@
         el('button.btn.ghost', { onclick: () => G.openExternal(info.url) }, t('upd.openRel'))));
     m = G.ui.modal(body, { title: t('upd.available', { v: info.version }), narrow: true });
   };
-  // ---------- opções ----------
+  // ---------- opções (organizadas por seções + sliders estilizados + Gore + sem Tela Cheia no Android) ----------
   S.settings = function () {
     const d = P(); const st = d.settings;
-    const slider = (k, lbl) => el('div.field', el('label', t(lbl)), el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: st[k], oninput: (e) => { st[k] = +e.target.value; G.audio.setVol(st.music, st.sfx); G.Prog.save(); }, onchange: () => G.audio.play('card') }));
-    const opt = (k, vals, lbl) => el('div.field', el('label', t(lbl)), el('div.row.wrap', vals.map((v) => el('button.chip' + (st[k] === v[0] ? '.on' : ''), { onclick: () => { st[k] = v[0]; G.Prog.save(); if (k === 'gfx') G.applyGfx(); App.go('settings'); } }, v[1]))));
+    if (st.gore == null) st.gore = true;
+    const slider = (k, lbl) => {
+      const pctEl = el('b.gsl-pct', Math.round((st[k] || 0) * 100) + '%');
+      const inp = el('input.gslider', {
+        type: 'range', min: 0, max: 1, step: 0.05, value: st[k],
+        style: { '--p': Math.round((st[k] || 0) * 100) + '%' },
+        oninput: (e) => {
+          const v = +e.target.value;
+          st[k] = v;
+          const p = Math.round(v * 100) + '%';
+          inp.style.setProperty('--p', p);
+          pctEl.textContent = p;
+          G.audio.setVol(st.music, st.sfx);
+          G.Prog.save();
+        },
+        onchange: () => G.audio.play('card')
+      });
+      return el('div.set-row',
+        el('div.set-rh', el('label', t(lbl)), pctEl),
+        inp);
+    };
+    const opt = (k, vals, lbl, desc) => el('div.set-row',
+      el('div.set-rh', el('label', t(lbl))),
+      desc ? el('small.muted', t(desc)) : null,
+      el('div.row.wrap', vals.map((v) => el('button.chip' + (st[k] === v[0] ? '.on' : ''), {
+        onclick: () => { st[k] = v[0]; G.Prog.save(); if (k === 'gfx') G.applyGfx(); App.go('settings'); }
+      }, v[1]))));
+    const card = (icon, title, ...kids) => el('section.set-card',
+      el('div.set-ch', el('span.set-ic', icon), el('h3', title)),
+      el('div.set-cb', ...kids));
+
+    const audioCard = card('♪', t('set.secAudio'),
+      slider('music', 'set.music'),
+      slider('sfx', 'set.sfx'));
+
+    const combatCard = card('⚔', t('set.secCombat'),
+      el('div.set-row',
+        el('div.set-rh', el('label', t('set.lang'))),
+        el('div.row.wrap', [['pt', 'Português (Brasil)'], ['en', 'English']].map(([k, l]) => el('button.chip' + (G.lang === k ? '.on' : ''), {
+          onclick: () => { d.lang = k; G.lang = k; G.Prog.save(); App.go('settings'); }
+        }, l)))),
+      opt('speed', [[0.75, '0.75×'], [1, '1×'], [1.5, '1.5×'], [2, '2×']], 'set.speed'),
+      opt('gfx', [['low', t('gfx.low')], ['med', t('gfx.med')], ['high', t('gfx.high')], ['ultra', t('gfx.ultra')]], 'set.gfx', 'gfx.help'),
+      opt('gore', [[true, t('yes')], [false, t('no')]], 'set.gore', 'set.goreDesc'),
+      opt('confirmEnd', [[true, t('yes')], [false, t('no')]], 'set.confirmEnd'),
+      opt('privacy', [[true, t('yes')], [false, t('no')]], 'set.privacy'),
+      (G.fullscreen && G.fullscreen.supported()) ? el('div.set-row',
+        el('div.set-rh', el('label', t('set.fullscreen'))),
+        el('small.muted', t('set.fullscreenHint')),
+        el('div.row.wrap',
+          el('button.btn.small', { onclick: async () => { await G.fullscreen.toggle(); App.go('settings'); } }, t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter')))) : null,
+      (G.fullscreen && G.fullscreen.supported()) ? el('div.set-row',
+        el('div.set-rh', el('label', t('set.fullscreenStart'))),
+        el('div.row.wrap', [[true, t('yes')], [false, t('no')]].map((v) => el('button.chip' + (!!st.fullscreen === v[0] ? '.on' : ''), {
+          onclick: async () => {
+            st.fullscreen = v[0]; G.Prog.save(); G.fullscreen.syncStartup(v[0]);
+            if (v[0] && !G.fullscreen.is()) await G.fullscreen.set(true);
+            else if (!v[0] && G.fullscreen.is()) await G.fullscreen.set(false);
+            App.go('settings');
+          }
+        }, v[1])))) : null);
+
     const syncSt = G.Sync ? G.Sync.status() : { connected: false };
-    const syncSection = G.Sync ? (() => {
+    const syncCard = G.Sync ? (() => {
       if (!syncSt.connected) {
         const inp = el('input', { type: 'password', placeholder: t('sync.tokenPh'), autocomplete: 'off', style: { width: '100%' } });
-        const btn = el('button.btn.primary', {
+        const btn = el('button.btn.primary.small', {
           onclick: async () => {
             if (!inp.value.trim()) return;
             btn.disabled = true; btn.textContent = t('sync.connecting');
@@ -1188,9 +1504,11 @@
             }
           }
         }, t('sync.connect'));
-        return el('div.field', el('label', t('sync.title')), el('small.muted', t('sync.desc')), el('small.muted', t('sync.step')),
-          el('div.col', { style: { gap: '.45rem', marginTop: '.4rem' } }, inp,
-            el('div.row.wrap', btn, el('button.btn', { onclick: () => G.openExternal(G.Sync.TOKEN_URL) }, t('sync.genToken')))));
+        return card('☁', t('set.secCloud'),
+          el('small.muted', t('sync.desc')),
+          el('small.muted', t('sync.step')),
+          el('div.col', { style: { gap: '.45rem' } }, inp,
+            el('div.row.wrap', btn, el('button.btn.small', { onclick: () => G.openExternal(G.Sync.TOKEN_URL) }, t('sync.genToken')))));
       }
       const fmtTime = (ts) => ts ? new Date(ts).toLocaleString(G.lang === 'en' ? 'en-US' : 'pt-BR') : '—';
       const runSync = async (mode) => {
@@ -1202,21 +1520,24 @@
           App.go('settings');
         } catch (e) { G.ui.toast(t('sync.err', { m: e.message || '?' }), null, 4500); }
       };
-      return el('div.field', el('label', t('sync.title')),
-        el('div.row.wrap', { style: { gap: '.4rem' } }, el('b', t('sync.connected', { u: syncSt.user || 'GitHub' })), el('small.muted', t('sync.last', { t: fmtTime(syncSt.lastSync) }))),
-        el('div.row.wrap', { style: { marginTop: '.4rem' } },
-          el('button.btn.primary', { onclick: () => runSync('auto') }, t('sync.now')),
-          el('button.btn', { onclick: () => runSync('push') }, t('sync.push')),
-          el('button.btn', { onclick: () => runSync('pull') }, t('sync.pull')),
-          el('button.btn.ghost', { onclick: async () => { if (await G.ui.confirm(t('sync.disconnectQ'))) { G.Sync.disconnect(); App.go('settings'); } } }, t('sync.disconnect'))),
-        el('div.row.wrap', { style: { marginTop: '.4rem', alignItems: 'center' } },
-          el('small.muted', t('sync.auto') + ': '),
-          [[true, t('yes')], [false, t('no')]].map((v) => el('button.chip' + (!!syncSt.auto === v[0] ? '.on' : ''), { onclick: () => { G.Sync.setAuto(v[0]); App.go('settings'); } }, v[1]))));
+      return card('☁', t('set.secCloud'),
+        el('div.row.wrap', { style: { gap: '.45rem', alignItems: 'center' } },
+          el('span.set-pill.ok', '● ' + t('sync.connected', { u: syncSt.user || 'GitHub' })),
+          el('small.muted', t('sync.last', { t: fmtTime(syncSt.lastSync) }))),
+        el('div.row.wrap',
+          el('button.btn.primary.small', { onclick: () => runSync('auto') }, t('sync.now')),
+          el('button.btn.small', { onclick: () => runSync('push') }, t('sync.push')),
+          el('button.btn.small', { onclick: () => runSync('pull') }, t('sync.pull')),
+          el('button.btn.small.ghost', { onclick: async () => { if (await G.ui.confirm(t('sync.disconnectQ'))) { G.Sync.disconnect(); App.go('settings'); } } }, t('sync.disconnect'))),
+        el('div.set-row',
+          el('div.set-rh', el('label', t('sync.auto'))),
+          el('div.row.wrap', [[true, t('yes')], [false, t('no')]].map((v) => el('button.chip' + (!!syncSt.auto === v[0] ? '.on' : ''), { onclick: () => { G.Sync.setAuto(v[0]); App.go('settings'); } }, v[1])))));
     })() : null;
-    const updSection = G.Updater ? (() => {
+
+    const updCard = G.Updater ? (() => {
       const plat = G.Updater.platform();
       const last = G.Updater.last;
-      const btn = el('button.btn', {
+      const btn = el('button.btn.small', {
         onclick: async () => {
           btn.disabled = true; btn.textContent = t('upd.checking');
           const info = await G.Updater.check();
@@ -1228,40 +1549,27 @@
           App.go('settings');
         }
       }, t('upd.check'));
-      return el('div.field', el('label', t('upd.title')),
-        el('small.muted', t('upd.ver', { v: (last && last.current) || G.VERSION, p: t('upd.plat.' + plat) })),
-        el('div.row.wrap', { style: { marginTop: '.4rem' } },
-          btn,
-          last && last.available ? el('button.btn.primary', { onclick: () => App.openUpdateModal(last) }, t('upd.available', { v: last.version })) : null));
-    })() : null;
-    const body = el('div.scroll', el('div.section.col',
-      el('div.field', el('label', t('set.lang')), el('div.row', [['pt', 'Português (Brasil)'], ['en', 'English']].map(([k, l]) => el('button.chip' + (G.lang === k ? '.on' : ''), { onclick: () => { d.lang = k; G.lang = k; G.Prog.save(); App.go('settings'); } }, l)))),
-      slider('music', 'set.music'), slider('sfx', 'set.sfx'),
-      opt('speed', [[0.75, '0.75×'], [1, '1×'], [1.5, '1.5×'], [2, '2×']], 'set.speed'),
-      opt('gfx', [['low', t('gfx.low')], ['med', t('gfx.med')], ['high', t('gfx.high')], ['ultra', t('gfx.ultra')]], 'set.gfx'),
-      el('small.muted', t('gfx.help')),
-      opt('confirmEnd', [[true, t('yes')], [false, t('no')]], 'set.confirmEnd'),
-      opt('privacy', [[true, t('yes')], [false, t('no')]], 'set.privacy'),
-      G.fullscreen && G.fullscreen.supported() ? el('div.field', el('label', t('set.fullscreen')),
+      return card('✦', t('set.secApp'),
+        el('div.row.wrap', { style: { gap: '.45rem', alignItems: 'center' } },
+          el('span.set-pill', 'v' + ((last && last.current) || G.VERSION)),
+          el('small.muted', t('upd.plat.' + plat))),
         el('div.row.wrap',
-          el('button.btn', { onclick: async () => { await G.fullscreen.toggle(); App.go('settings'); } }, t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'))),
-        el('small.muted', t('set.fullscreenHint'))) : null,
-      G.fullscreen && G.fullscreen.supported() ? el('div.field', el('label', t('set.fullscreenStart')),
-        el('div.row.wrap', [[true, t('yes')], [false, t('no')]].map((v) => el('button.chip' + (!!st.fullscreen === v[0] ? '.on' : ''), {
-          onclick: async () => {
-            st.fullscreen = v[0]; G.Prog.save(); G.fullscreen.syncStartup(v[0]);
-            if (v[0] && !G.fullscreen.is()) await G.fullscreen.set(true);
-            else if (!v[0] && G.fullscreen.is()) await G.fullscreen.set(false);
-            App.go('settings');
-          }
-        }, v[1])))) : null,
-      syncSection,
-      updSection,
-      el('div.field', el('label', t('set.backup')), el('small.muted', t('set.backupDesc')), el('div.row.wrap', { style: { marginTop: '.4rem' } },
-        el('button.btn', { onclick: async () => { const c = G.Prog.exportCode(); let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch (e) { } const ta = el('textarea', { readonly: true, style: { width: '100%', height: '120px', fontSize: '.7rem' } }); ta.value = c; G.ui.modal(el('div.col', el('p', t(ok ? 'set.copied' : 'set.copyManual')), ta), { title: t('set.export'), narrow: true }); setTimeout(() => ta.select(), 100); } }, t('set.export')),
-        el('button.btn', { onclick: () => { const ta = el('textarea', { placeholder: 'ORV1:…', style: { width: '100%', height: '120px', fontSize: '.7rem' } }); let m; m = G.ui.modal(el('div.col', el('p', t('set.importDesc')), ta, el('button.btn.primary', { onclick: async () => { if (!(await G.ui.confirm(t('set.importQ')))) return; if (G.Prog.importCode(ta.value)) { G.ui.toast(t('set.imported')); setTimeout(() => location.reload(), 600); } else G.ui.toast(t('set.importBad')); } }, t('set.import'))), { title: t('set.import'), narrow: true }); } }, t('set.import')))),
-      el('div.row.wrap', el('button.btn', { onclick: () => App.go('tutorial', 0) }, t('mode.learn')), el('button.btn.ghost', { onclick: async () => { if (await G.ui.confirm(t('set.resetQ'))) { G.Prog.reset(); location.reload(); } } }, t('set.reset'))),
-      el('p.muted', t('set.credits'))));
+          btn,
+          last && last.available ? el('button.btn.primary.small', { onclick: () => App.openUpdateModal(last) }, t('upd.available', { v: last.version })) : null));
+    })() : null;
+
+    const dataCard = card('❖', t('set.secData'),
+      el('small.muted', t('set.backupDesc')),
+      el('div.row.wrap',
+        el('button.btn.small', { onclick: async () => { const c = G.Prog.exportCode(); let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch (e) { } const ta = el('textarea', { readonly: true, style: { width: '100%', height: '120px', fontSize: '.7rem' } }); ta.value = c; G.ui.modal(el('div.col', el('p', t(ok ? 'set.copied' : 'set.copyManual')), ta), { title: t('set.export'), narrow: true }); setTimeout(() => ta.select(), 100); } }, t('set.export')),
+        el('button.btn.small', { onclick: () => { const ta = el('textarea', { placeholder: 'ORV1:…', style: { width: '100%', height: '120px', fontSize: '.7rem' } }); let m; m = G.ui.modal(el('div.col', el('p', t('set.importDesc')), ta, el('button.btn.primary', { onclick: async () => { if (!(await G.ui.confirm(t('set.importQ')))) return; if (G.Prog.importCode(ta.value)) { G.ui.toast(t('set.imported')); setTimeout(() => location.reload(), 600); } else G.ui.toast(t('set.importBad')); } }, t('set.import'))), { title: t('set.import'), narrow: true }); } }, t('set.import')),
+        el('button.btn.small', { onclick: () => App.go('tutorial', 0) }, t('mode.learn'))),
+      el('div.set-danger',
+        el('button.btn.small.ghost.danger', { onclick: async () => { if (await G.ui.confirm(t('set.resetQ'))) { G.Prog.reset(); location.reload(); } } }, t('set.reset'))));
+
+    const body = el('div.scroll', el('div.set-wrap',
+      audioCard, combatCard, syncCard, updCard, dataCard,
+      el('p.muted.set-cred', t('set.credits'))));
     return el('div.scr', top(t('settings')), body);
   };
   // ---------- tutorial ----------

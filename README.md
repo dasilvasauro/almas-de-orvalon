@@ -4,6 +4,13 @@ Jogo de cartas colecionáveis offline, com a jogabilidade central do Pokémon TC
 
 
 
+## Novidades da 1.12.0
+- **Nova tela cheia de Preparação de Batalha:** ao iniciar qualquer modo (Ranqueada, Duelo, Treino, Aventura ou Espectador), uma tela imersiva com fundo da arena exibe os decks com resumo detalhado, selo de Runas atribuídas, lista completa de cartas separada por tipo (clicáveis para inspecionar) e galeria visual com a arte real de cada arena.
+- **Modo Espectador turbinado:** agora permite escolher para cada lutador tanto os decks padrão (atualizados com Cartas de Armadilha) quanto os seus próprios decks montados (com suas Runas).
+- **Configurações refinadas, sliders estilizados e opção de Gore:** tela de opções reorganizada em seções temáticas com sliders de volume estilizados no tema dourado/carmesim de Orvalon, nova opção para ativar/desativar efeitos de sangue (**Gore**) no combate e na derrota, e ocultação automática do switch de Tela Cheia na versão Android.
+- **Revamp das trilhas sonoras das arenas (`v15a`):** todas as 6 arenas agora possuem composições dinâmicas em 16 compassos com forma evolutiva (`A → A' → B tensão → C clímax`), baixos ostinato, melodias exclusivas por arena (metais, órgão, cravo/harpa, arpejos de tempestade e flauta sombria), caixas, viradas de tom e estéreo.
+- **Telas de Vitória e Derrota com artes personalizadas e efeitos dinâmicos:** Vitória exibe o Coliseu em glória com feixes dourados, tochas piscando dinamicamente na multidão e brasas subindo; Derrota exibe um close-up de uma tumba gótica sob chuva com flashes periódicos de trovão e gotas de sangue escorrendo (respeitando a opção de Gore).
+
 ## Novidades da 1.11.0
 - **Leitura de Armadilhas com auto-skip em 10s:** ao ativar uma Armadilha, a carta agora permanece em tela com tempo mínimo de leitura (`1,8s`) para evitar toques acidentais, permitindo tocar em seguida para continuar ou aguardar o auto-skip automático após 10 segundos com barra de contagem regressiva.
 - **Layout do tabuleiro corrigido:** Cartas de Efeito Contínuo e Armadilhas agora ficam alinhadas lado a lado em grade simétrica ao redor do Ativo, sem sobreposição visual mesmo em telas mobile estreitas.

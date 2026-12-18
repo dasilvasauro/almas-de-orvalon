@@ -212,68 +212,292 @@
     if (!A.ctx || A.vol.sfx <= 0 || A.ctx.state !== 'running') return;
     const now2 = performance.now(); if (A._last[name] && now2 - A._last[name] < 45) return; A._last[name] = now2; try { if (playSample(name)) return; const fn = S[name]; if (fn) fn(now() + 0.01, opt); } catch (e) { }
   };
-  // ---------- Música: pads etéreos (menu) e trilhas macabras por arena ----------
+  // ---------- Música: trilhas dinâmicas multi-seção (A -> A' -> B -> Clímax) por arena ----------
   const mf = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const PROG = {
-    menu: { dur: 8, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64], [50, 57, 62, 65], [43, 50, 55, 58], [46, 53, 58, 62], [45, 52, 57, 61]] },
-    duel: { dur: 6, chords: [[52, 59, 64, 67], [48, 55, 60, 64], [50, 57, 62, 66], [47, 54, 59, 63]] },
-    victory: { dur: 6, chords: [[48, 55, 60, 64], [53, 57, 60, 65], [55, 59, 62, 67], [48, 55, 60, 64]] },
-    defeat: { dur: 7, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [45, 52, 57, 60]] }
+    menu: { dur: 5.2, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64], [50, 57, 62, 65], [43, 50, 55, 58], [46, 53, 58, 62], [45, 52, 57, 61]] },
+    duel: { dur: 4.0, chords: [[52, 59, 64, 67], [48, 55, 60, 64], [50, 57, 62, 66], [47, 54, 59, 63]] },
+    victory: { dur: 3.4, chords: [[48, 55, 60, 64], [53, 57, 60, 65], [55, 59, 62, 67], [48, 55, 60, 64]] },
+    defeat: { dur: 4.2, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [45, 52, 57, 60]] }
   };
-  // cada arena: harmonia, percussão, cântico de culto, textura
+  // 16 compassos por arena com variação real: A (0-3), A' (4-7), B tensão (8-11), C clímax (12-15)
+  // lead: [substep(0..7), midiNote, durBeats] por compasso; ost: padrão rítmico do baixo; perc: groove de batalha
   const AR = {
-    coliseum: { dur: 7, root: 38, filt: 1100, chords: [[50, 57, 62, 65], [51, 58, 63, 67], [50, 57, 62, 65], [48, 55, 60, 64], [46, 53, 58, 62], [51, 58, 63, 67], [50, 57, 62, 65], [45, 52, 57, 61]], drums: [1, 0, 0, 0.5, 1, 0, 0.6, 0.3], chant: [0, 4], noise: null, bell: 4 },
-    solen: { dur: 8, root: 33, filt: 1700, organ: true, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [47, 50, 53, 56], [45, 52, 57, 60], [43, 50, 55, 58], [44, 47, 50, 53], [45, 52, 57, 60], [40, 47, 52, 56]], drums: [1, 0, 0, 0, 0, 0, 0, 0], chant: [0, 4], choirHi: true, noise: null, bell: 1 },
-    brasa: { dur: 6, root: 40, filt: 900, chords: [[52, 56, 59, 64], [53, 57, 60, 65], [52, 56, 59, 64], [50, 53, 57, 62], [52, 56, 59, 64], [53, 57, 60, 65], [55, 59, 62, 67], [52, 56, 59, 64]], drums: [1, 0.4, 0.8, 0.4, 1, 0.4, 0.8, 0.6], anvil: [2, 6], chant: [0, 2, 4, 6], noise: 'fire', bell: 0 },
-    umbra: { dur: 9, root: 36, filt: 700, chords: [[48, 51, 55, 60], [49, 52, 55, 61], [48, 51, 54, 60], [44, 48, 51, 56], [48, 51, 55, 60], [47, 50, 54, 59], [48, 51, 55, 60], [42, 48, 51, 54]], drums: [1, 0.6, 0, 0, 0, 0, 0, 0], chant: [0, 4], noise: 'whisper', bell: 2 },
-    vort: { dur: 7, root: 42, filt: 1300, chords: [[54, 57, 61, 66], [50, 54, 57, 62], [52, 55, 59, 64], [49, 53, 56, 61], [54, 57, 61, 66], [47, 50, 54, 59], [50, 54, 57, 62], [49, 53, 56, 61]], drums: [1, 0, 0.4, 0, 0.7, 0.4, 0.4, 0.4], chant: [0], choirHi: true, noise: 'storm', bell: 0 },
-    sylv: { dur: 6.5, root: 33, filt: 1000, chords: [[45, 48, 52, 57], [43, 47, 50, 55], [41, 45, 48, 53], [40, 43, 47, 52], [45, 48, 52, 57], [48, 52, 55, 60], [43, 47, 50, 55], [40, 44, 47, 52]], drums: [1, 0, 0.6, 0.6, 1, 0, 0.6, 0], chant: [0, 3, 4, 7], noise: 'wind', bell: 0 }
+    coliseum: {
+      dur: 3.6, root: 38, filt: 1250, leadInst: 'brass',
+      chords: [
+        [50, 57, 62, 65], [51, 58, 63, 67], [50, 57, 62, 65], [48, 55, 60, 64],
+        [46, 53, 58, 62], [51, 58, 63, 67], [50, 57, 62, 65], [45, 52, 57, 61],
+        [46, 53, 58, 62], [48, 55, 60, 64], [50, 57, 62, 65], [45, 52, 57, 61],
+        [50, 57, 62, 65], [53, 57, 62, 69], [51, 58, 63, 67], [45, 52, 57, 61]
+      ],
+      ost: [0, 0, 7, 0, 12, 0, 10, 7],
+      drumsA: [1, 0, 0.35, 0, 0.8, 0, 0.5, 0.25],
+      drumsC: [1, 0.3, 0.7, 0.4, 1, 0.35, 0.85, 0.65],
+      snare: [0, 0, 0, 0, 0.7, 0, 0, 0.35],
+      lead: [
+        [[0, 62, 3], [4, 65, 2], [6, 67, 2]], [[0, 69, 4], [4, 70, 2], [6, 69, 2]], [[0, 67, 3], [4, 65, 2], [6, 64, 2]], [[0, 62, 6]],
+        [[0, 65, 3], [4, 67, 2], [6, 69, 2]], [[0, 70, 3], [4, 69, 2], [6, 67, 2]], [[0, 69, 4], [5, 65, 3]], [[0, 64, 4], [4, 61, 4]],
+        [[0, 70, 4], [4, 69, 4]], [[0, 67, 4], [4, 65, 4]], [[0, 69, 6]], [[0, 64, 3], [4, 67, 2], [6, 69, 2]],
+        [[0, 74, 3], [3, 72, 2], [5, 70, 3]], [[0, 69, 3], [4, 72, 2], [6, 74, 2]], [[0, 75, 4], [4, 74, 2], [6, 70, 2]], [[0, 69, 6]]
+      ],
+      chant: [0, 4], bell: 4, noise: null
+    },
+    solen: {
+      dur: 4.0, root: 33, filt: 1650, organ: true, leadInst: 'organ',
+      chords: [
+        [45, 52, 57, 60], [41, 48, 53, 57], [47, 50, 53, 56], [45, 52, 57, 60],
+        [43, 50, 55, 58], [41, 48, 53, 57], [44, 47, 50, 53], [40, 47, 52, 56],
+        [41, 48, 53, 57], [43, 50, 55, 58], [45, 52, 57, 60], [40, 47, 52, 56],
+        [45, 52, 57, 60], [48, 52, 57, 64], [47, 53, 56, 62], [40, 47, 52, 56]
+      ],
+      ost: [0, 12, 7, 12, 3, 12, 7, 12],
+      drumsA: [0.85, 0, 0, 0, 0.5, 0, 0, 0],
+      drumsC: [1, 0, 0.4, 0, 0.85, 0, 0.5, 0.3],
+      snare: [0, 0, 0, 0, 0.5, 0, 0, 0],
+      lead: [
+        [[0, 69, 4], [4, 67, 2], [6, 65, 2]], [[0, 64, 4], [4, 65, 4]], [[0, 68, 4], [4, 65, 2], [6, 64, 2]], [[0, 69, 6]],
+        [[0, 71, 3], [4, 69, 2], [6, 67, 2]], [[0, 65, 4], [4, 64, 4]], [[0, 62, 4], [4, 65, 4]], [[0, 64, 6]],
+        [[0, 72, 4], [4, 71, 4]], [[0, 69, 4], [4, 67, 4]], [[0, 69, 4], [4, 72, 4]], [[0, 71, 4], [4, 68, 4]],
+        [[0, 76, 3], [4, 74, 2], [6, 72, 2]], [[0, 76, 4], [4, 79, 4]], [[0, 77, 3], [4, 74, 2], [6, 71, 2]], [[0, 76, 6]]
+      ],
+      chant: [0], choirHi: true, bell: 2, noise: null
+    },
+    brasa: {
+      dur: 3.2, root: 40, filt: 1050, leadInst: 'brass',
+      chords: [
+        [52, 56, 59, 64], [53, 57, 60, 65], [52, 56, 59, 64], [50, 53, 57, 62],
+        [52, 56, 59, 64], [53, 57, 60, 65], [55, 59, 62, 67], [51, 55, 58, 63],
+        [53, 57, 60, 65], [50, 53, 57, 62], [52, 56, 59, 64], [47, 51, 54, 59],
+        [52, 56, 59, 64], [55, 59, 62, 67], [53, 57, 60, 65], [51, 55, 58, 63]
+      ],
+      ost: [0, 0, 1, 0, 7, 0, 6, 1],
+      drumsA: [1, 0.35, 0.8, 0.3, 1, 0.35, 0.85, 0.55],
+      drumsC: [1, 0.6, 0.9, 0.5, 1, 0.65, 0.95, 0.8],
+      snare: [0, 0, 0.8, 0, 0, 0, 0.85, 0.4],
+      anvil: [2, 6],
+      lead: [
+        [[0, 64, 2], [2, 65, 2], [4, 67, 2], [6, 64, 2]], [[0, 65, 3], [4, 64, 2], [6, 62, 2]], [[0, 64, 4], [5, 59, 3]], [[0, 62, 4], [4, 60, 4]],
+        [[0, 64, 2], [3, 67, 2], [5, 70, 3]], [[0, 69, 3], [4, 67, 2], [6, 65, 2]], [[0, 67, 3], [4, 71, 4]], [[0, 70, 6]],
+        [[0, 65, 4], [4, 69, 4]], [[0, 67, 4], [4, 62, 4]], [[0, 64, 6]], [[0, 59, 3], [4, 63, 4]],
+        [[0, 76, 2], [2, 77, 2], [4, 76, 2], [6, 74, 2]], [[0, 71, 3], [4, 74, 2], [6, 76, 2]], [[0, 77, 4], [4, 76, 4]], [[0, 75, 6]]
+      ],
+      chant: [0, 4], bell: 0, noise: 'fire'
+    },
+    umbra: {
+      dur: 4.1, root: 36, filt: 820, leadInst: 'pluck',
+      chords: [
+        [48, 51, 55, 60], [49, 52, 55, 61], [48, 51, 54, 60], [44, 48, 51, 56],
+        [48, 51, 55, 60], [47, 50, 54, 59], [46, 49, 53, 58], [42, 48, 51, 54],
+        [44, 48, 51, 56], [46, 49, 53, 58], [48, 51, 55, 60], [43, 47, 50, 55],
+        [48, 51, 55, 60], [51, 55, 58, 63], [49, 52, 55, 61], [43, 47, 50, 55]
+      ],
+      ost: [0, -1, 6, -1, 7, 3, -1, 1],
+      drumsA: [0.9, 0.55, 0, 0, 0.65, 0, 0, 0],
+      drumsC: [1, 0.65, 0, 0.4, 0.9, 0.55, 0.4, 0.3],
+      snare: [0, 0, 0, 0, 0.55, 0, 0, 0.25],
+      lead: [
+        [[0, 60, 1.5], [1, 63, 1.5], [2, 67, 1.5], [3, 66, 1.5], [4, 63, 2], [6, 60, 2]],
+        [[0, 61, 1.5], [1, 64, 1.5], [2, 67, 1.5], [4, 64, 2], [6, 61, 2]],
+        [[0, 60, 1.5], [2, 66, 2], [4, 63, 2], [6, 60, 2]],
+        [[0, 56, 2], [2, 60, 2], [4, 63, 4]],
+        [[0, 72, 2], [2, 70, 2], [4, 67, 2], [6, 66, 2]],
+        [[0, 67, 2], [2, 66, 2], [4, 62, 4]],
+        [[0, 65, 2], [2, 63, 2], [4, 61, 4]],
+        [[0, 60, 2], [2, 66, 2], [4, 63, 4]],
+        [[0, 68, 3], [4, 67, 2], [6, 63, 2]], [[0, 65, 3], [4, 63, 4]], [[0, 67, 3], [4, 72, 4]], [[0, 71, 6]],
+        [[0, 72, 1.5], [1, 75, 1.5], [2, 79, 1.5], [3, 78, 1.5], [4, 75, 2], [6, 72, 2]],
+        [[0, 75, 2], [2, 74, 2], [4, 72, 2], [6, 70, 2]],
+        [[0, 73, 2], [2, 72, 2], [4, 67, 4]],
+        [[0, 71, 4], [4, 67, 4]]
+      ],
+      chant: [0], choirHi: true, bell: 4, noise: 'whisper'
+    },
+    vort: {
+      dur: 3.3, root: 42, filt: 1450, leadInst: 'arp',
+      chords: [
+        [54, 57, 61, 66], [50, 54, 57, 62], [52, 55, 59, 64], [49, 53, 56, 61],
+        [54, 57, 61, 66], [47, 50, 54, 59], [50, 54, 57, 62], [49, 53, 56, 61],
+        [47, 50, 54, 59], [49, 52, 56, 61], [50, 54, 57, 62], [52, 56, 59, 64],
+        [54, 57, 61, 66], [57, 61, 64, 69], [52, 55, 59, 64], [49, 53, 56, 61]
+      ],
+      ost: [0, 7, 12, 7, 0, 7, 10, 7],
+      drumsA: [1, 0, 0.45, 0.3, 0.85, 0.4, 0.55, 0.4],
+      drumsC: [1, 0.45, 0.75, 0.45, 1, 0.55, 0.85, 0.75],
+      snare: [0, 0, 0.55, 0, 0, 0.45, 0.75, 0.3],
+      lead: [
+        [[0, 66, 1], [1, 69, 1], [2, 73, 1], [3, 69, 1], [4, 74, 1], [5, 73, 1], [6, 69, 1], [7, 66, 1]],
+        [[0, 62, 1], [1, 66, 1], [2, 69, 1], [3, 66, 1], [4, 71, 1], [5, 69, 1], [6, 66, 1], [7, 62, 1]],
+        [[0, 64, 1], [1, 67, 1], [2, 71, 1], [3, 67, 1], [4, 73, 1], [5, 71, 1], [6, 67, 1], [7, 64, 1]],
+        [[0, 61, 1], [1, 65, 1], [2, 68, 1], [3, 73, 2], [6, 68, 2]],
+        [[0, 78, 2], [2, 76, 2], [4, 73, 2], [6, 71, 2]],
+        [[0, 71, 2], [2, 74, 2], [4, 73, 2], [6, 71, 2]],
+        [[0, 74, 2], [2, 73, 2], [4, 69, 4]],
+        [[0, 73, 4], [4, 68, 4]],
+        [[0, 71, 3], [4, 73, 2], [6, 74, 2]], [[0, 73, 3], [4, 76, 4]], [[0, 74, 3], [4, 78, 4]], [[0, 76, 4], [4, 80, 4]],
+        [[0, 78, 1], [1, 81, 1], [2, 78, 1], [3, 76, 1], [4, 78, 1], [5, 81, 1], [6, 83, 1], [7, 81, 1]],
+        [[0, 81, 2], [2, 78, 2], [4, 76, 2], [6, 73, 2]],
+        [[0, 76, 2], [2, 74, 2], [4, 71, 2], [6, 74, 2]],
+        [[0, 73, 6]]
+      ],
+      chant: [0], choirHi: true, bell: 0, noise: 'storm'
+    },
+    sylv: {
+      dur: 3.5, root: 33, filt: 1150, leadInst: 'flute',
+      chords: [
+        [45, 48, 52, 57], [43, 47, 50, 55], [41, 45, 48, 53], [40, 43, 47, 52],
+        [45, 48, 52, 57], [48, 52, 55, 60], [43, 47, 50, 55], [40, 44, 47, 52],
+        [41, 45, 48, 53], [43, 47, 50, 55], [45, 48, 52, 57], [40, 44, 47, 52],
+        [45, 48, 52, 57], [50, 53, 57, 62], [48, 52, 55, 60], [40, 44, 47, 52]
+      ],
+      ost: [0, 0, 7, 5, 0, 7, 10, 7],
+      drumsA: [1, 0, 0.65, 0.55, 0.9, 0, 0.65, 0.3],
+      drumsC: [1, 0.4, 0.75, 0.65, 1, 0.45, 0.85, 0.65],
+      snare: [0, 0.35, 0, 0.5, 0, 0.35, 0.65, 0.4],
+      lead: [
+        [[0, 69, 2], [2, 72, 2], [4, 71, 2], [6, 69, 2]], [[0, 67, 3], [4, 69, 2], [6, 67, 2]], [[0, 65, 3], [4, 64, 2], [6, 62, 2]], [[0, 64, 6]],
+        [[0, 69, 2], [2, 72, 2], [4, 76, 3]], [[0, 74, 2], [2, 72, 2], [4, 71, 2], [6, 69, 2]], [[0, 67, 3], [4, 71, 4]], [[0, 68, 6]],
+        [[0, 65, 4], [4, 69, 4]], [[0, 67, 4], [4, 71, 4]], [[0, 72, 4], [4, 69, 4]], [[0, 68, 4], [4, 64, 4]],
+        [[0, 76, 2], [2, 74, 2], [4, 72, 2], [6, 69, 2]], [[0, 74, 2], [2, 77, 2], [4, 76, 2], [6, 74, 2]], [[0, 72, 3], [4, 71, 2], [6, 69, 2]], [[0, 68, 6]]
+      ],
+      chant: [0, 4], bell: 0, noise: 'wind'
+    }
   };
-  function padChord(t, notes, dur, bus, filt, organ) {
-    filt = filt || 1300; const c = A.ctx; const att = Math.min(3, dur * 0.4), rel = dur * 0.8;
+  function panBus(bus, panVal) {
+    const c = A.ctx;
+    if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = panVal; p.connect(bus); return p; }
+    return bus;
+  }
+  function padChord(t, notes, dur, bus, filt, organ, gainMul) {
+    filt = filt || 1300; gainMul = gainMul || 1; const c = A.ctx; const att = Math.min(1.6, dur * 0.34), rel = dur * 0.55;
     notes.forEach((m, i) => {
-      const gg = c.createGain(); const pk = 0.055 / (1 + i * 0.25);
+      const gg = c.createGain(); const pk = (0.044 * gainMul) / (1 + i * 0.28);
       gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(pk, t + att); gg.gain.setValueAtTime(pk, t + dur); gg.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel);
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(filt * 0.4, t); lp.frequency.linearRampToValueAtTime(filt * (0.9 + Math.random() * 0.4), t + dur * 0.6); lp.frequency.linearRampToValueAtTime(filt * 0.45, t + dur + rel); lp.Q.value = 0.7;
-      [-7, 7].forEach((det) => { const o = c.createOscillator(); o.type = organ ? (det < 0 ? 'square' : 'triangle') : 'sawtooth'; o.frequency.value = mf(m); o.detune.value = det + (Math.random() * 4 - 2); o.connect(lp); o.start(t); o.stop(t + dur + rel + 0.1); });
-      lp.connect(gg); gg.connect(bus); const sg = c.createGain(); sg.gain.value = 0.9; gg.connect(sg); sg.connect(A.rev);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(filt * 0.38, t); lp.frequency.linearRampToValueAtTime(filt * (0.95 + (i % 2) * 0.25), t + dur * 0.58); lp.frequency.linearRampToValueAtTime(filt * 0.42, t + dur + rel); lp.Q.value = 0.85;
+      [-7, 7].forEach((det) => { const o = c.createOscillator(); o.type = organ ? (det < 0 ? 'square' : 'triangle') : 'sawtooth'; o.frequency.value = mf(m); o.detune.value = det + (Math.random() * 3 - 1.5); o.connect(lp); o.start(t); o.stop(t + dur + rel + 0.1); });
+      const pOut = panBus(bus, (i % 2 ? 0.22 : -0.22));
+      lp.connect(gg); gg.connect(pOut); const sg = c.createGain(); sg.gain.value = 0.72; gg.connect(sg); sg.connect(A.rev);
     });
-    const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = mf(notes[0] - 12); const og = c.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.08, t + att); og.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel); o.connect(og); og.connect(bus); o.start(t); o.stop(t + dur + rel + 0.1);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = mf(notes[0] - 12); const og = c.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.068 * gainMul, t + att); og.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel); o.connect(og); og.connect(bus); o.start(t); o.stop(t + dur + rel + 0.1);
+  }
+  function bassNote(t, midi, dur, bus, vol) {
+    const c = A.ctx; const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mf(midi);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.6;
+    lp.frequency.setValueAtTime(480, t); lp.frequency.exponentialRampToValueAtTime(160, t + dur);
+    const gg = c.createGain(); env(gg, t, 0.008, dur, vol || 0.09);
+    o.connect(lp); lp.connect(gg); gg.connect(bus); o.start(t); o.stop(t + dur + 0.06);
+  }
+  function leadNote(t, midi, dur, bus, inst, vol) {
+    const c = A.ctx; const f = mf(midi); const pOut = panBus(bus, inst === 'arp' ? ((Math.round(t * 7) % 2) ? 0.35 : -0.35) : 0.12);
+    const gg = c.createGain(); const lp = c.createBiquadFilter(); lp.type = 'lowpass';
+    if (inst === 'pluck') {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+      const o2 = c.createOscillator(); o2.type = 'triangle'; o2.frequency.value = f * 2;
+      lp.frequency.setValueAtTime(2600, t); lp.frequency.exponentialRampToValueAtTime(420, t + dur); lp.Q.value = 1.4;
+      env(gg, t, 0.004, dur, vol * 0.9);
+      o.connect(lp); o2.connect(lp); lp.connect(gg); gg.connect(pOut); send(gg, 0.65);
+      o.start(t); o2.start(t); o.stop(t + dur + 0.08); o2.stop(t + dur + 0.08); return;
+    }
+    if (inst === 'flute') {
+      const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+      const lfo = c.createOscillator(); lfo.frequency.value = 5.4; const lg = c.createGain(); lg.gain.value = f * 0.011; lfo.connect(lg); lg.connect(o.frequency);
+      lp.frequency.setValueAtTime(1500, t); lp.frequency.linearRampToValueAtTime(900, t + dur);
+      env(gg, t, 0.06, dur, vol * 0.95);
+      o.connect(lp); lp.connect(gg); gg.connect(pOut); send(gg, 0.72);
+      noiseBurst(t, Math.min(0.14, dur * 0.4), 'bandpass', f * 2, 5, vol * 0.16, pOut);
+      o.start(t); lfo.start(t); o.stop(t + dur + 0.1); lfo.stop(t + dur + 0.1); return;
+    }
+    if (inst === 'arp') {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+      lp.frequency.setValueAtTime(2200, t); lp.frequency.exponentialRampToValueAtTime(550, t + dur); lp.Q.value = 2.1;
+      env(gg, t, 0.006, dur, vol * 0.72);
+      o.connect(lp); lp.connect(gg); gg.connect(pOut); send(gg, 0.55);
+      o.start(t); o.stop(t + dur + 0.08); return;
+    }
+    if (inst === 'organ') {
+      [1, 2, 0.5].forEach((m, k) => {
+        const o = c.createOscillator(); o.type = k === 0 ? 'square' : 'triangle'; o.frequency.value = f * m;
+        const g2 = c.createGain(); env(g2, t, 0.03, dur, (vol * 0.6) / (1 + k * 0.8));
+        o.connect(lp); lp.connect(g2); g2.connect(pOut); send(g2, 0.7);
+        o.start(t); o.stop(t + dur + 0.1);
+      });
+      lp.frequency.setValueAtTime(1350, t); return;
+    }
+    // brass (padrão sombrio épico)
+    [-5, 5].forEach((dt) => {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(lp); o.start(t); o.stop(t + dur + 0.12);
+    });
+    lp.frequency.setValueAtTime(340, t); lp.frequency.linearRampToValueAtTime(1550, t + Math.min(0.22, dur * 0.35)); lp.frequency.exponentialRampToValueAtTime(480, t + dur); lp.Q.value = 1.4;
+    env(gg, t, 0.045, dur, vol * 0.65);
+    lp.connect(gg); gg.connect(pOut); send(gg, 0.62);
   }
   function drone(bus, root, filt, t0, t1) {
-    const c = A.ctx; t0 = t0 || 0; const gd = c.createGain(); gd.gain.setValueAtTime(0.0001, t0); gd.gain.setTargetAtTime(0.06, t0, 2);
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = filt * 0.35; const lfo = c.createOscillator(); lfo.frequency.value = 0.07; const lg = c.createGain(); lg.gain.value = filt * 0.15; lfo.connect(lg); lg.connect(lp.frequency); lfo.start(t0); if (t1) lfo.stop(t1);
-    [0, 6, 12].forEach((iv) => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mf(root + iv); o.detune.value = Math.random() * 8 - 4; o.connect(lp); o.start(t0); if (t1) o.stop(t1); });
+    const c = A.ctx; t0 = t0 || 0; const gd = c.createGain(); gd.gain.setValueAtTime(0.0001, t0); gd.gain.setTargetAtTime(0.042, t0, 1.8);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = filt * 0.32; const lfo = c.createOscillator(); lfo.frequency.value = 0.09; const lg = c.createGain(); lg.gain.value = filt * 0.14; lfo.connect(lg); lg.connect(lp.frequency); lfo.start(t0); if (t1) lfo.stop(t1);
+    [0, 7, 12].forEach((iv) => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mf(root + iv); o.detune.value = Math.random() * 8 - 4; o.connect(lp); o.start(t0); if (t1) o.stop(t1); });
     lp.connect(gd); gd.connect(bus);
   }
-  function war(t, v, bus) { const o = A.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(36, t + 0.35); const gg = A.ctx.createGain(); env(gg, t, 0.004, 0.42, 0.26 * v); o.connect(gg); gg.connect(bus); o.start(t); o.stop(t + 0.5); noiseBurst(t, 0.07, 'lowpass', 700, 0.8, 0.1 * v, bus); }
-  function anvil(t, bus) { [1180, 2950, 4130].forEach((f, i) => tone('sine', f, t, 0.5 - i * 0.12, 0.03, bus)); noiseBurst(t, 0.03, 'highpass', 3000, 1, 0.045, bus); }
-  // cântico de culto: vozes graves em uníssono, quinta e oitava, sílabas alternadas
+  function war(t, v, bus) { const o = A.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(86, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.32); const gg = A.ctx.createGain(); env(gg, t, 0.004, 0.36, 0.24 * v); o.connect(gg); gg.connect(bus); o.start(t); o.stop(t + 0.42); noiseBurst(t, 0.06, 'lowpass', 720, 0.8, 0.11 * v, bus); }
+  function snareHit(t, v, bus) {
+    const pOut = panBus(bus, -0.15);
+    noiseBurst(t, 0.11, 'bandpass', 1750, 1.2, 0.13 * v, pOut, 820);
+    tone('triangle', 175, t, 0.08, 0.09 * v, pOut, 92);
+  }
+  function tomFill(t, beat, bus, v) {
+    [138, 118, 96, 78].forEach((f, k) => {
+      const dt = t + k * (beat * 0.45);
+      tone('sine', f, dt, 0.18, 0.16 * v, panBus(bus, -0.3 + k * 0.2), f * 0.56);
+      noiseBurst(dt, 0.035, 'bandpass', 900 - k * 140, 1.4, 0.06 * v, bus);
+    });
+  }
+  function anvil(t, bus) { const pOut = panBus(bus, 0.28); [1180, 2950, 4130].forEach((f, i) => tone('sine', f, t, 0.46 - i * 0.11, 0.034, pOut)); noiseBurst(t, 0.03, 'highpass', 3000, 1, 0.05, pOut); }
   function chant(t, ch, dur, bus, j) {
     const vw = ['o', 'u', 'a', 'o'][j % 4];
-    [ch[0] - 24, ch[0] - 17, ch[0] - 12].forEach((m, k) => voice(t + k * 0.012, mf(m), dur, vw, 0.05 - k * 0.01, { att: 0.05, glide: [1.01, 0.96], vib: 4.5, vibD: 0.012, rev: 0.7, dest: bus, to: vw === 'a' ? 'o' : null }));
-    noiseBurst(t, dur * 0.5, 'bandpass', 1100, 2, 0.01, bus);
+    [ch[0] - 24, ch[0] - 17, ch[0] - 12].forEach((m, k) => voice(t + k * 0.012, mf(m), dur, vw, 0.044 - k * 0.009, { att: 0.05, glide: [1.01, 0.96], vib: 4.5, vibD: 0.012, rev: 0.72, dest: bus, to: vw === 'a' ? 'o' : null }));
   }
   function texture(t, kind, dur, bus) {
-    if (kind === 'fire') for (let k = 0; k < 14; k++) noiseBurst(t + Math.random() * dur, 0.02 + Math.random() * 0.03, 'highpass', 2000 + Math.random() * 3000, 1, 0.025 + Math.random() * 0.03, bus);
-    if (kind === 'whisper') for (let k = 0; k < 3; k++) noiseBurst(t + Math.random() * dur, 0.6 + Math.random() * 0.6, 'bandpass', 1500 + Math.random() * 1500, 6, 0.03, bus, 900);
-    if (kind === 'storm') { noiseBurst(t, dur, 'lowpass', 300, 0.5, 0.04, bus, 900); if (Math.random() < 0.5) noiseBurst(t + Math.random() * dur * 0.7, 1.6, 'lowpass', 180, 0.7, 0.15, bus, 60); }
-    if (kind === 'wind') noiseBurst(t, dur, 'bandpass', 400, 3, 0.03, bus, 1400);
+    if (kind === 'fire') for (let k = 0; k < 10; k++) noiseBurst(t + Math.random() * dur, 0.02 + Math.random() * 0.025, 'highpass', 2200 + Math.random() * 2600, 1, 0.02 + Math.random() * 0.024, bus);
+    if (kind === 'whisper') for (let k = 0; k < 2; k++) noiseBurst(t + Math.random() * dur, 0.55 + Math.random() * 0.45, 'bandpass', 1400 + Math.random() * 1400, 6, 0.024, bus, 850);
+    if (kind === 'storm') { noiseBurst(t, dur, 'lowpass', 320, 0.6, 0.036, bus, 820); if (Math.random() < 0.45) noiseBurst(t + Math.random() * dur * 0.6, 1.3, 'lowpass', 170, 0.7, 0.13, bus, 58); }
+    if (kind === 'wind') noiseBurst(t, dur, 'bandpass', 420, 3, 0.025, bus, 1280);
   }
   function arenaStep(t, ar, i, bus) {
     const ch = ar.chords[i % ar.chords.length]; const beat = ar.dur / 8;
-    padChord(t, ch, ar.dur, bus, ar.filt, ar.organ);
-    ar.drums.forEach((v, k) => { if (v) war(t + k * beat, v, bus); });
-    (ar.anvil || []).forEach((k) => anvil(t + k * beat, bus));
-    ar.chant.forEach((k, jx) => chant(t + k * beat, ch, beat * 1.5, bus, jx + i));
-    if (ar.choirHi && i % 2 === 0) voice(t + 0.6, mf(ch[2] + 12), ar.dur * 0.9, 'a', 0.02, { att: 1.6, vibD: 0.015, rev: 1.3, dest: bus });
-    if (ar.bell && i % ar.bell === 0) [1, 2, 2.4, 3].forEach((m, k) => tone('sine', mf(ar.root + 12) * m, t + 0.2, 3 / (1 + k * 0.5), 0.05 / (1 + k), bus));
+    const sec = Math.floor((i % 16) / 4); // 0=A (intro groove), 1=A' (melodia), 2=B (tensão/respiro), 3=C (clímax épico)
+    const energy = [0.72, 0.88, 0.64, 1.0][sec];
+    padChord(t, ch, ar.dur, bus, ar.filt * (sec === 2 ? 0.76 : sec === 3 ? 1.18 : 1), ar.organ, energy);
+    // baixo ostinato pulsante (para no início da seção B para dar contraste dinâmico!)
+    if (ar.ost && (sec !== 2 || i % 2 === 1)) {
+      ar.ost.forEach((iv, k) => {
+        if (iv < 0) return;
+        const vel = (k === 0 || k === 4 ? 0.088 : 0.056) * energy;
+        bassNote(t + k * beat, ch[0] - 12 + iv, beat * 0.82, bus, vel);
+      });
+    }
+    // percussão evolutiva: groove A -> groove completo C + viradas de tom a cada 4 compassos!
+    const dr = sec === 3 ? ar.drumsC : (sec === 2 ? ar.drumsA.map((v, k) => (k === 0 || k === 4) ? v * 0.75 : 0) : ar.drumsA);
+    dr.forEach((v, k) => { if (v) war(t + k * beat, v * energy, bus); });
+    if (ar.snare && (sec === 1 || sec === 3)) ar.snare.forEach((v, k) => { if (v) snareHit(t + k * beat, v * (sec === 3 ? 1 : 0.72), bus); });
+    if (i % 4 === 3) tomFill(t + beat * 6, beat, bus, energy * 0.85);
+    if (ar.anvil && sec !== 2) ar.anvil.forEach((k) => anvil(t + k * beat, bus));
+    // melodia principal composta (entra com sutileza em A, completa em A'/B/C, oitava dobrada no clímax!)
+    const motif = ar.lead && ar.lead[i % ar.lead.length];
+    if (motif && (sec >= 1 || i >= 1)) {
+      motif.forEach(([sub, note, lenB]) => {
+        const vol = (sec === 3 ? 0.092 : sec === 2 ? 0.072 : 0.078);
+        leadNote(t + sub * beat, note, Math.max(0.18, lenB * beat * 0.92), bus, ar.leadInst, vol);
+        if (sec === 3 && ar.leadInst === 'brass') leadNote(t + sub * beat, note - 12, Math.max(0.18, lenB * beat * 0.9), bus, 'brass', vol * 0.55);
+      });
+    }
+    if (sec === 1 || sec === 3) ar.chant.forEach((k, jx) => chant(t + k * beat, ch, beat * 1.6, bus, jx + i));
+    if (ar.choirHi && (sec === 2 || sec === 3) && i % 2 === 0) voice(t + 0.4, mf(ch[2] + 12), ar.dur * 0.9, 'a', 0.024 * energy, { att: 1.2, vibD: 0.015, rev: 1.3, dest: bus });
+    if (ar.bell && i % ar.bell === 0) [1, 2, 2.4, 3].forEach((m, k) => tone('sine', mf(ar.root + 12) * m, t + 0.15, 2.8 / (1 + k * 0.5), (0.045 * energy) / (1 + k), bus));
     if (ar.noise) texture(t, ar.noise, ar.dur, bus);
   }
   // Renderiza a trilha UMA vez (OfflineAudioContext) e toca como loop: nada é sintetizado durante o jogo.
   A._loops = {}; A._rendering = {};
   // trilhas prontas ficam salvas no aparelho (IndexedDB, PCM 16 bits): renderiza uma vez na vida do app
-  const AUDIO_VER = 'v14a';
+  const AUDIO_VER = 'v15a';
   const IDB = { p: null,
     open() { if (this.p) return this.p; this.p = new Promise((res) => { try { const r = indexedDB.open('orvalon-audio', 1); r.onupgradeneeded = () => r.result.createObjectStore('loops'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } }); return this.p; },
     async get(k) { const db = await this.open(); if (!db) return null; return new Promise((res) => { try { const q = db.transaction('loops').objectStore('loops').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } }); },
@@ -300,7 +524,22 @@
     const rev = oc.createConvolver(); rev.buffer = A.impulse(2.2, 2.6); const rg = oc.createGain(); rg.gain.value = 0.42; rev.connect(rg); rg.connect(out); A.rev = rev; A.sfx = out;
     try {
       if (ar) { drone(out, ar.root, ar.filt, 0, L + tail); for (let k = 0; k < N; k++) arenaStep(k * ar.dur, ar, k, out); }
-      else for (let k = 0; k < N; k++) { const t = k * pr.dur; padChord(t, pr.chords[k], pr.dur, out); if (k % 4 === 0 && mood === 'menu') voice(t + 1, mf(pr.chords[k][1] + 12), pr.dur * 0.9, 'a', 0.025, { att: 2, vibD: 0.01, rev: 1.2, dest: out }); }
+      else for (let k = 0; k < N; k++) {
+        const t = k * pr.dur;
+        padChord(t, pr.chords[k], pr.dur, out);
+        if (mood === 'menu' && k % 2 === 0) {
+          leadNote(t + 0.6, pr.chords[k][2] + 12, pr.dur * 0.55, out, 'flute', 0.036);
+          if (k % 4 === 0) voice(t + 1, mf(pr.chords[k][1] + 12), pr.dur * 0.85, 'a', 0.024, { att: 1.8, vibD: 0.01, rev: 1.2, dest: out });
+        } else if (mood === 'victory') {
+          const fanf = [[0, 60, 1.4], [1.4, 64, 1.4], [2.8, 67, 2.2]];
+          if (k === 0) fanf.forEach(([dt, m, d2]) => leadNote(t + dt * 0.45, m, d2 * 0.5, out, 'brass', 0.085));
+          if (k === 2) leadNote(t + 0.2, 72, pr.dur * 0.9, out, 'brass', 0.095);
+          war(t, 0.7, out);
+        } else if (mood === 'defeat') {
+          if (k === 0 || k === 2) [1, 2, 2.4].forEach((m, j) => tone('sine', mf(45) * m, t + 0.1, 3.2 / (1 + j * 0.5), 0.06 / (1 + j), out));
+          leadNote(t + 0.5, [60, 57, 55, 52][k % 4], pr.dur * 0.8, out, 'flute', 0.048);
+        }
+      }
     } finally { A.ctx = sv.ctx; A.rev = sv.rev; A.sfx = sv.sfx; }
     return oc.startRendering().then((buf) => {
       let res = buf;
