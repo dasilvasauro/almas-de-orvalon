@@ -1,8 +1,9 @@
 /* Almas de Orvalon — atualizador in-game (Android APK, Linux AppImage/DEB e PWA) */
 (function (root) {
   const G = root.G;
-  G.VERSION = '1.13.0';
+  G.VERSION = '1.13.1';
   G.REPO = 'dasilvasauro/almas-de-orvalon';
+  G.UPDATE_CHANNEL = 'mobile';
 
   G.openExternal = function (url) {
     if (!url) return;
@@ -76,7 +77,8 @@
         let rel = null;
         let err = null;
         try {
-          const res = await fetch(`https://api.github.com/repos/${G.REPO}/releases/latest`, {
+          // Canal Mobile/Web isolado: ignora completamente pré-releases e tags da branch desktop3d!
+          const res = await fetch(`https://api.github.com/repos/${G.REPO}/releases?per_page=15`, {
             headers: { Accept: 'application/vnd.github+json' },
             cache: 'no-store'
           });
@@ -85,14 +87,18 @@
           } else if (!res.ok) {
             err = 'http_' + res.status;
           } else {
-            rel = await res.json();
+            const list = await res.json();
+            if (Array.isArray(list)) {
+              rel = list.find((r) => !r.draft && !r.prerelease && !/desktop/i.test(r.tag_name || '') && (plat === 'pwa' || !!U.pickAsset(r.assets, plat, env))) || null;
+              if (!rel) err = 'no_release';
+            }
           }
         } catch (e) {
           err = 'offline';
         }
         const remoteVer = rel && rel.tag_name ? String(rel.tag_name).replace(/^v/i, '') : null;
-        const newerRel = !!(remoteVer && cmpVer(remoteVer, current) > 0);
         const asset = rel ? U.pickAsset(rel.assets, plat, env) : null;
+        const newerRel = !!(remoteVer && cmpVer(remoteVer, current) > 0 && (plat === 'pwa' || !!asset));
         const info = {
           plat, env, current,
           version: remoteVer || current,

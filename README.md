@@ -4,6 +4,9 @@ Jogo de cartas colecionáveis offline, com a jogabilidade central do Pokémon TC
 
 
 
+## Novidades da 1.13.1
+- **Isolamento de atualizações Mobile vs. Desktop 3D:** o atualizador in-game do Android/Web agora filtra exclusivamente releases do canal Mobile/Web com `.apk` válido e ignora totalmente releases da branch `desktop-3d`.
+
 ## Novidades da 1.13.0
 - **Otimização profunda de performance no Android (zero engasgos):**
   - **Diff granular por zona no tabuleiro (`duel.js`):** apenas a zona que realmente mudou (`bar`, `bench`, `row`, `mid`, `hand`) é atualizada no DOM, evitando reconstruir a mão e o tabuleiro inteiros ao ligar Cargas, comprar cartas ou atacar.
