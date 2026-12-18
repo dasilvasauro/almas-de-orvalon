@@ -19,6 +19,7 @@
       case 'coin': P.r = a.heads ? t('sun') : t('moon'); break;
       case 'win': return a.p == null ? t('log.draw') : t('log.win', { name: nm(a.p) });
       case 'lose': P.r = t('reason.' + a.reason); break;
+      case 'overheatTick': P.h = a.h; P.max = a.max; break;
     }
     return t('log.' + e.k, P);
   };
@@ -702,11 +703,15 @@
       const conds = Object.keys(I.conds || {}).filter((k) => I.conds[k]).map((k) => el('i', { style: { color: CC[k], borderColor: CC[k] } }, t('cs.' + k)));
       (I.effs || []).forEach((e) => { const k = { noRetreat: 'es.seal', noAtk: 'es.tired', guard: 'es.guard', atk: 'es.atk', force: 'es.force', aegis: 'es.aegis', ward: 'es.ward', feeble: 'es.feeble', expose: 'es.expose' }[e.k]; if (k) conds.push(el('i.e', t(k))); });
       const pk = this.picks();
-      const n = el('div.tok' + (big ? '.big' : '') + (c.legend ? '.legend' : '') + (pk && pk.has(u) ? '.pick' : ''), { dataset: { u }, style: { '--ac': G.AFF[c.aff].color }, title: G.L(c.name) },
+      const isOh = c.ab && c.ab.k === 'overheat';
+      const heat = isOh ? (I.heat || 0) : 0;
+      const maxH = isOh ? (c.ab.max || 4) : 4;
+      const heatEl = isOh ? el('span.heat-pill' + (heat >= maxH - 1 ? '.crit' : heat > 0 ? '.hot' : ''), { title: t('d.heatTitle', { h: heat, m: maxH }) }, '🔥 ' + heat + '/' + maxH) : null;
+      const n = el('div.tok' + (big ? '.big' : '') + (c.legend ? '.legend' : '') + (pk && pk.has(u) ? '.pick' : '') + (isOh && heat >= maxH - 1 ? '.overcrit' : ''), { dataset: { u }, style: { '--ac': G.AFF[c.aff].color }, title: G.L(c.name) },
         el('div.ti', el('div.art', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }), el('div.nm', G.L(c.name)),
           el('div.hp', el('i' + (pct < 25 ? '.low' : pct < 50 ? '.mid' : ''), { style: { width: pct + '%' } }), el('span', left + '/' + max)),
           el('div.ch', (I.att || []).map((x) => G.orb(g.c(x).aff)))),
-        el('div.badges', el('div.col', { style: { gap: '2px' } }, I.relic ? el('div.rel', { style: { backgroundImage: `url(${G.artUrl(g.c(I.relic).art)})` }, title: G.L(g.c(I.relic).name) }) : null, c.stage ? el('span.stg', 'A') : null), el('div.conds', conds)));
+        el('div.badges', el('div.col', { style: { gap: '2px' } }, heatEl, I.relic ? el('div.rel', { style: { backgroundImage: `url(${G.artUrl(g.c(I.relic).art)})` }, title: G.L(g.c(I.relic).name) }) : null, c.stage ? el('span.stg', 'A') : null), el('div.conds', conds)));
       return n;
     }
     renderBench(p) {
@@ -872,6 +877,7 @@
       const I = g.inst[u]; const c = g.c(u); const p = I.owner; const w = Math.min(innerWidth * 0.6, 250); let sh;
       const info = el('div.info',
         el('div', el('b', t('hp') + ': '), (g.maxHP(u) - (I.dmg || 0)) + '/' + g.maxHP(u)),
+        (c.ab && c.ab.k === 'overheat') ? el('div', el('b', t('d.heatLabel') + ': '), el('span.heat-pill' + ((I.heat || 0) >= (c.ab.max || 4) - 1 ? '.crit' : (I.heat || 0) > 0 ? '.hot' : ''), '🔥 ' + (I.heat || 0) + '/' + (c.ab.max || 4))) : null,
         (I.att || []).length ? el('div', el('b', t('d.charges') + ': '), (I.att || []).map((x) => G.orb(g.c(x).aff))) : null,
         I.relic ? el('div', el('b', t('kindRelic') + ': '), el('a', { href: '#', onclick: (e) => { e.preventDefault(); G.ui.zoom(g.inst[I.relic].id); } }, G.cardName(g.inst[I.relic].id))) : null,
         Object.keys(I.conds || {}).filter((k) => I.conds[k]).length ? el('div', el('b', t('d.conds') + ': '), Object.keys(I.conds).filter((k) => I.conds[k]).map((k) => G.L(G.COND[k])).join(', ')) : null,
@@ -880,8 +886,11 @@
       if (this.canAct() && p === g.cur) {
         if (g.P[p].active === u) {
           c.attacks.forEach((atk, i) => {
-            const blk = g.attackBlocked(p, i); const pv = blk ? null : g.previewAttack(u, i);
-            box.appendChild(el('button.btn' + (blk ? '' : '.primary'), { disabled: !!blk, onclick: () => { sh.close(); this.doAct({ type: 'attack', i }); } }, el('span.row', { style: { gap: '.35em' } }, G.costEl(g.attackCost(u, atk)), G.L(atk.name)), el('span', pv ? '≈ ' + pv.dmg + (pv.weak ? ' (+30)' : '') : '')));
+            const blk = g.attackBlocked(p, i); const isCool = atk.dmg === 0 && atk.fx.some((f) => f.t === 'coolDown');
+            const pv = (blk || isCool) ? null : g.previewAttack(u, i);
+            const cls = blk ? '' : (isCool ? '.gilded' : '.primary');
+            const rightTxt = isCool ? ('❄️ 0/' + ((c.ab && c.ab.max) || 4)) : (pv ? '≈ ' + pv.dmg + (pv.weak ? ' (+30)' : '') : '');
+            box.appendChild(el('button.btn' + cls, { disabled: !!blk, onclick: () => { sh.close(); this.doAct({ type: 'attack', i }); } }, el('span.row', { style: { gap: '.35em' } }, G.costEl(g.attackCost(u, atk)), G.L(atk.name)), el('span', rightTxt)));
             if (blk) box.appendChild(el('div.why', t('why.atk.' + blk)));
           });
           const rb = g.retreatBlocked(p);
@@ -1431,6 +1440,49 @@
         case 'debuff': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); const dc = d.k === 'feeble' ? '#9fb4ff' : '#ff7a9a'; this.mcircle(n, dc); this.floatAt(n, t('es.' + d.k), 'txt'); if (n) { const [x, y] = this.center(n); this.groundPulse(x, y, dc, 210, 820); } return this.wait(520); }
         case 'fatigue': G.audio.play('bell'); return this.banner(t('d.fatigueT'), t('d.fatigue', { name: g.P[d.p].name }), 1400);
         case 'sacrifice': { const gore = !G.goreOn || G.goreOn(); const n = d.u ? this.tokEl(d.u) : null; const bk = d.u ? this.bloodKind(d.u) : 'red'; const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red; if (gore) G.audio.play(bp.sfx || 'blood'); else G.audio.play('hit'); G.audio.play('groan'); if (n) { const pt = this.center(n); this.groundBlood(pt[0], pt[1], true, bk); this.groundPulse(pt[0], pt[1], bp.glow, 250, 860); } return this.wait(380); }
+        case 'coolDown': {
+          this.render(); G.audio.play('heal'); G.audio.play('charge');
+          const n = d.u ? this.tokEl(d.u) : null;
+          if (n) {
+            const [x, y] = this.center(n);
+            G.fx.burst(x, y, { n: 24, color: ['#9fe8ff', '#e4fbff', '#ffffff'], spd: 3.4, grav: -0.05, size: 3.2, life: 38 });
+            this.groundPulse(x, y, '#6fe3ff', 240, 820);
+            this.floatAt(n, t('d.cooled'), 'heal');
+          }
+          return this.wait(560);
+        }
+        case 'overheatTick': {
+          this.render(); G.audio.play('charge');
+          const n = d.u ? this.tokEl(d.u) : null;
+          const crit = d.h >= (d.max || 4) - 1;
+          if (n) {
+            const [x, y] = this.center(n);
+            G.fx.burst(x, y, { n: crit ? 22 : 12, color: ['#ff6420', '#ffb830', '#ff2818'], spd: crit ? 3.8 : 2.4, grav: -0.04, size: 2.8, life: 30 });
+            this.groundPulse(x, y, crit ? '#ff2a18' : '#ff7b24', crit ? 250 : 185, 760);
+            this.floatAt(n, crit ? t('d.heatCrit', { h: d.h, m: d.max }) : t('d.heatUp', { h: d.h, m: d.max }), 'dmg');
+          }
+          return this.wait(crit ? 620 : 420);
+        }
+        case 'overheatBoom': {
+          G.audio.play('hit'); G.audio.play('ko'); this.shake(12);
+          const n = d.u ? this.tokEl(d.u) : null;
+          if (n) {
+            const [x, y] = this.center(n);
+            G.fx.burst(x, y, { n: 46, color: ['#ff3b14', '#ffa828', '#fff0a0', '#181a20'], spd: 6.4, grav: 0.14, size: 4.2, life: 48 });
+            this.groundPulse(x, y, '#ff3a14', 380, 1050);
+            this.groundBlood(x, y, true, 'oil');
+          }
+          (d.bench || []).forEach((b) => {
+            const bn = this.tokEl(b);
+            if (bn) {
+              const [bx, by] = this.center(bn);
+              G.fx.burst(bx, by, { n: 16, color: ['#ff6420', '#ffb830'], spd: 3.2, grav: 0.08, size: 2.8, life: 32 });
+              this.floatAt(bn, '−' + (d.benchDmg || 30), 'dmg');
+            }
+          });
+          await this.banner(t('d.boomT'), t('d.boomSub', { v: d.benchDmg || 30 }), 1150);
+          return this.wait(320);
+        }
       }
     }
     async run() {

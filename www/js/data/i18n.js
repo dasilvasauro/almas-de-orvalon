@@ -417,7 +417,17 @@
     'bo3.forfeitQ': ['Desistir agora encerra a série Md3 como derrota ranqueada. Continuar?', 'Forfeiting ends the Bo3 series as a ranked loss. Continue?'],
     'bo3.seriesBadge': ['Melhor de 3 · Placar {a} × {b}', 'Best of 3 · Score {a} – {b}'],
     'bo3.firstMe': ['Você começa este jogo!', 'You go first this game!'],
-    'bo3.firstOpp': ['{opp} começa este jogo.', '{opp} goes first this game.']
+    'bo3.firstOpp': ['{opp} começa este jogo.', '{opp} goes first this game.'],
+    'log.coolDown': ['{card} liberou vapor e zerou seu Contador de Calor (0/4)!', '{card} vented steam and reset its Heat counter (0/4)!'],
+    'log.overheatTick': ['{card} aqueceu! Contador de Calor: {h}/{max}.', '{card} heated up! Heat counter: {h}/{max}.'],
+    'log.overheatBoom': ['EXPLOSÃO! {card} superaqueceu, sofreu dano total e causou {v} à sua Reserva!', 'EXPLOSION! {card} overheated, suffered lethal damage and dealt {v} to its Reserve!'],
+    'd.heatLabel': ['Calor do Núcleo', 'Core Heat'],
+    'd.heatTitle': ['Contador de Calor: {h}/{m} (explode em {m})', 'Heat Counter: {h}/{m} (explodes at {m})'],
+    'd.heatUp': ['🔥 Calor {h}/{m}', '🔥 Heat {h}/{m}'],
+    'd.heatCrit': ['⚠ CRÍTICO {h}/{m}!', '⚠ CRITICAL {h}/{m}!'],
+    'd.cooled': ['❄️ Esfriado (0/4)', '❄️ Cooled (0/4)'],
+    'd.boomT': ['SUPERAQUECIMENTO!', 'OVERHEAT EXPLOSION!'],
+    'd.boomSub': ['Timmy explodiu (−{v} na Reserva)!', 'Timmy exploded (−{v} to Reserve)!']
   };
   G.TIPS = {
     pt: ['A Fraqueza soma +30 de dano. Ciclo: Sagrada > Oculta > Primal > Energética > Ígnea > Sagrada.', 'Lendas entregam 2 Almas quando derrotadas. Proteja-as.', 'Só 1 Carga por turno: decida cedo quem será seu próximo atacante.', 'Enfraquecer reduz o próximo ataque do oponente; Expor aumenta o dano que ele sofre. Recuar limpa os dois.', 'Atordoado e Em Transe impedem o Recuo — mas cartas de troca ignoram isso.', 'Deck vazio não é derrota imediata: a cada turno sem comprar, o oponente pega 1 Alma.', 'Marcadores se ativam sozinhos ao entrar na mão e ainda repõem a carta.', 'Só 1 Ação por turno. Guarde o Selamento Rúnico para puxar uma presa fácil da Reserva.', 'Deuses afetam os dois lados: confira quantas criaturas da afinidade cada um tem.', 'Variantes contam como o mesmo personagem no limite de 3 cópias.', 'Quem começa não ataca no primeiro turno: use-o para montar a Reserva.', 'O construtor de decks mostra o estilo e as fraquezas do seu baralho.'],
