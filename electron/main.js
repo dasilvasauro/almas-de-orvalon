@@ -20,7 +20,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 960, minHeight: 640, backgroundColor: '#100a15', title: 'Almas de Orvalon',
     fullscreen: !!prefs.fullscreen,
-    icon: path.join(__dirname, '..', 'resources', 'icons', '512x512.png'), autoHideMenuBar: true,
+    icon: path.join(__dirname, '..', 'resources', 'icons', process.platform === 'win32' ? 'icon.ico' : '512x512.png'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.js') }
   });
   mainWin = win;

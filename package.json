@@ -1,7 +1,7 @@
 {
   "name": "almas-de-orvalon",
-  "version": "1.13.0",
-  "description": "Almas de Orvalon é um jogo de cartas colecionáveis de fantasia sombria, totalmente offline. Monte decks com 336 cartas de criaturas, heróis, armadilhas, relíquias, efeitos e deuses, enfrente uma IA que acompanha o seu nível e dispute o Coliseu das Almas no modo ranqueado, em campeonatos por Elo ou em duelos rápidos. Inclui treino guiado por um mentor, modo espectador, abertura animada de selos, Forja de cartas, Calendário do Ciclo das Luas, árvore de runas (Quintessências), Perícia por personagem, trilhas sonoras por arena e interface em português e inglês.",
+  "version": "2.0.0",
+  "description": "Almas de Orvalon (Desktop 3D) é um jogo de cartas colecionáveis de fantasia sombria com tabuleiro 3D WebGL, totalmente offline para Windows e Linux.",
   "main": "electron/main.js",
   "private": true,
   "scripts": {
@@ -13,6 +13,8 @@
     "android:icons": "npx capacitor-assets generate --android --iconBackgroundColor #100a15 --splashBackgroundColor #100a15",
     "desktop": "electron .",
     "linux:build": "electron-builder --linux AppImage deb",
+    "win:build": "electron-builder --win nsis portable",
+    "desktop:build": "electron-builder --linux AppImage deb --win nsis portable",
     "build:web": "node scripts/build-single.js",
     "docs": "node scripts/gen-docs.js",
     "test:sim": "node scripts/sim-all.js 700",
@@ -57,6 +59,30 @@
         "Keywords": "cartas;tcg;fantasia;card;game;",
         "StartupWMClass": "almas-de-orvalon"
       }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "resources/icons/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Almas de Orvalon 3D",
+      "artifactName": "Almas-de-Orvalon-3D-${version}-win-x64-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "Almas-de-Orvalon-3D-${version}-win-x64-portable.${ext}"
     },
     "afterPack": "scripts/after-pack.js",
     "deb": {

@@ -1,7 +1,7 @@
 /* Almas de Orvalon — atualizador in-game (Android APK, Linux AppImage/DEB e PWA) */
 (function (root) {
   const G = root.G;
-  G.VERSION = '1.13.0';
+  G.VERSION = '2.0.0';
   G.REPO = 'dasilvasauro/almas-de-orvalon';
 
   G.openExternal = function (url) {
@@ -47,7 +47,8 @@
       let a = null;
       if (plat === 'android') a = find(/\.apk$/i);
       else if (plat === 'desktop') {
-        if (env && env.isAppImage) a = find(/\.AppImage$/i) || find(/\.deb$/i);
+        if (env && env.platform === 'win32') a = find(/nsis.*\.exe$/i) || find(/setup.*\.exe$/i) || find(/\.exe$/i);
+        else if (env && env.isAppImage) a = find(/\.AppImage$/i) || find(/\.deb$/i);
         else a = find(/\.deb$/i) || find(/\.AppImage$/i);
       }
       return a ? { name: a.name, url: a.browser_download_url, size: a.size || 0 } : null;
