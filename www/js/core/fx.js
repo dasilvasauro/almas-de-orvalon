@@ -1,7 +1,7 @@
 /* Almas de Orvalon — efeitos de partículas sob demanda (2 passagens GPU + tipos de sangue/óleo + energização por carga) */
 (function (root) {
   const G = root.G;
-  const F = G.fx = { parts: [], amb: [], mode: null, sprites: {}, _raf: 0, MAX: 120 };
+  const F = G.fx = { parts: [], amb: [], actors: [], mode: null, sprites: {}, _raf: 0, MAX: 120 };
   F.init = function () {
     F.cv = document.getElementById('fxc'); F.cx = F.cv.getContext('2d', { alpha: true, desynchronized: true }) || F.cv.getContext('2d');
     F.bg = document.getElementById('bgfx'); F.bx = F.bg ? F.bg.getContext('2d') : null;
@@ -15,7 +15,108 @@
     };
     addEventListener('resize', rs); rs();
     // pré-aquece sprites mais usados para evitar criação de canvas durante o primeiro ataque
-    ['#fff', '#ffffff', '#ffe08a', '#ff5a1f', '#ff9a3c', '#4ab8ff', '#9fd2ff', '#c98bff', '#5aa84a', '#e8c25a'].forEach((c) => F.sprite(c));
+    F.prewarmCombat();
+  };
+  F.prewarmCombat = function () {
+    const cols = ['#fff', '#ffffff', '#ffe08a', '#ff5a1f', '#ff9a3c', '#4ab8ff', '#9fd2ff', '#c98bff', '#5aa84a', '#e8c25a', '#ff38c8', '#b51ce6', '#68e8ff', '#9e1020', '#c8202f', '#5c0710', '#0b0c10', '#1d2028'];
+    cols.forEach((c) => F.sprite(c));
+    F.skullSprite();
+  };
+  // Sprite pré-decodificado do crânio macabro pintado (fx_skull.webp — fiel à arte da Morthis, Rainha dos Crânios)
+  F.skullSprite = function () {
+    if (F._skullImg && F._skullImg.complete && F._skullImg.naturalWidth > 0) return F._skullImg;
+    if (!F._skullImg) {
+      const im = new Image();
+      im.src = G.uiUrl ? G.uiUrl('fx_skull') : 'assets/ui/fx_skull.webp';
+      if (im.decode) im.decode().catch(() => { });
+      F._skullImg = im;
+    }
+    if (F._skull) return F._skull;
+    // fallback imediato caso a imagem ainda esteja decodificando no primeiro milissegundo
+    const s = document.createElement('canvas'); s.width = s.height = 96;
+    const x = s.getContext('2d');
+    const g = x.createRadialGradient(48, 48, 4, 48, 48, 44);
+    g.addColorStop(0, '#f2eadc'); g.addColorStop(0.45, '#ff38c8'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 96, 96);
+    return (F._skull = s);
+  };
+  // Tempestade de Crânios em Canvas2D a 60fps: nuvem glacial/magenta + crânios sombrios com rastros magenta-violeta (cores de h2_19.webp)
+  F.skullStorm = function (bx, by, count, scale) {
+    count = count || 8;
+    scale = scale || 1;
+    const skImg = F.skullSprite();
+    const totalMs = Math.round(780 * scale);
+    const cloudY = Math.max(48, by - 148);
+    // Nuvem/vórtice glacial-ciano e violeta escuro acima do alvo
+    F.actors.push({
+      t0: performance.now(), dur: Math.round(820 * scale),
+      draw(cx, p) {
+        const a = p < 0.2 ? p / 0.2 : p > 0.78 ? (1 - p) / 0.22 : 1;
+        cx.save();
+        cx.translate(bx, cloudY);
+        const sc = 0.55 + p * 0.65;
+        cx.scale(sc * 1.45, sc * 0.58);
+        const g1 = cx.createRadialGradient(0, 0, 8, 0, 0, 82);
+        g1.addColorStop(0, `rgba(104, 232, 255, ${(0.55 * a).toFixed(3)})`);
+        g1.addColorStop(0.45, `rgba(180, 28, 224, ${(0.48 * a).toFixed(3)})`);
+        g1.addColorStop(0.78, `rgba(22, 6, 36, ${(0.72 * a).toFixed(3)})`);
+        g1.addColorStop(1, 'rgba(0,0,0,0)');
+        cx.fillStyle = g1;
+        cx.beginPath(); cx.arc(0, 0, 82, 0, 6.283); cx.fill();
+        cx.restore();
+      }
+    });
+    for (let k = 0; k < count; k++) {
+      const delay = Math.round(k * 52 * scale);
+      const sx = bx + (Math.random() - 0.5) * 145;
+      const sy = Math.max(14, cloudY - 22 + (Math.random() - 0.5) * 32);
+      const tx = bx + (Math.random() - 0.5) * 52;
+      const ty = by + (Math.random() - 0.5) * 38;
+      const cpx = (sx + tx) / 2 + (sx < bx ? -38 : 38);
+      const cpy = (sy + ty) / 2 - 14;
+      const fdur = Math.round((300 + Math.random() * 110) * scale);
+      const sz = 44 + Math.random() * 18;
+      const rot0 = (Math.random() - 0.5) * 0.55;
+      let hitDone = false;
+      F.actors.push({
+        t0: performance.now() + delay, dur: fdur,
+        draw(cx, p) {
+          if (p < 0) return;
+          const e = p * p; // aceleração de queda feroz
+          const inv = 1 - e;
+          const x = inv * inv * sx + 2 * inv * e * cpx + e * e * tx;
+          const y = inv * inv * sy + 2 * inv * e * cpy + e * e * ty;
+          // Rastro curvo magenta-violeta (igual aos cometas da arte h2_19.webp!)
+          const ePrev = Math.max(0, e - 0.34);
+          const ip = 1 - ePrev;
+          const px = ip * ip * sx + 2 * ip * ePrev * cpx + ePrev * ePrev * tx;
+          const py = ip * ip * sy + 2 * ip * ePrev * cpy + ePrev * ePrev * ty;
+          const a = p < 0.14 ? p / 0.14 : p > 0.86 ? (1 - p) / 0.14 : 1;
+          cx.save();
+          const tg = cx.createLinearGradient(px, py, x, y);
+          tg.addColorStop(0, 'rgba(140, 20, 210, 0)');
+          tg.addColorStop(0.55, `rgba(255, 48, 200, ${(0.58 * a).toFixed(3)})`);
+          tg.addColorStop(1, `rgba(128, 240, 255, ${(0.82 * a).toFixed(3)})`);
+          cx.strokeStyle = tg;
+          cx.lineWidth = sz * 0.34;
+          cx.lineCap = 'round';
+          cx.beginPath(); cx.moveTo(px, py); cx.lineTo(x, y); cx.stroke();
+          // Crânio sombrio rotacionando na ponta do cometa
+          cx.translate(x, y);
+          cx.rotate(rot0 * (1 - e));
+          const curS = sz * (0.68 + e * 0.56);
+          cx.globalAlpha = a;
+          cx.drawImage(skImg, -curS / 2, -curS / 2, curS, curS);
+          cx.restore();
+          if (!hitDone && p >= 0.82) {
+            hitDone = true;
+            F.burst(tx, ty, { n: 6, color: ['#ff38c8', '#b51ce6', '#68e8ff', '#ebe2d2'], spd: 3.4, grav: 0.08, size: 2.1, life: 22, streak: true });
+          }
+        }
+      });
+    }
+    F.kick();
+    return G.sleep(totalMs);
   };
   F.kick = function () {
     if (!F._raf && F.cx) F._raf = requestAnimationFrame(F.loop);
@@ -131,7 +232,19 @@
     const cx = F.cx;
     cx.setTransform(d, 0, 0, d, 0, 0);
     cx.clearRect(0, 0, innerWidth, innerHeight);
-    if (!F.parts.length) return;
+    if (!F.parts.length && !F.actors.length) return;
+    if (F.actors.length) {
+      const nowT = performance.now();
+      let aw = 0;
+      for (let i = 0; i < F.actors.length; i++) {
+        const ac = F.actors[i];
+        const p = (nowT - ac.t0) / ac.dur;
+        if (p >= 1) continue;
+        F.actors[aw++] = ac;
+        if (p >= 0) ac.draw(cx, p);
+      }
+      F.actors.length = aw;
+    }
     let w = 0;
     const glowList = [];
     cx.globalCompositeOperation = 'source-over';
@@ -164,7 +277,7 @@
       cx.globalCompositeOperation = 'source-over';
     }
     cx.globalAlpha = 1;
-    if (F.parts.length) {
+    if (F.parts.length || F.actors.length) {
       F._raf = requestAnimationFrame(F.loop);
     } else {
       F._raf = requestAnimationFrame(() => { F._raf = 0; cx.setTransform(d, 0, 0, d, 0, 0); cx.clearRect(0, 0, innerWidth, innerHeight); });

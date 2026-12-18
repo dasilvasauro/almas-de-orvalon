@@ -7,7 +7,8 @@
     const c = A.ctx = new AC();
     A.out = c.createDynamicsCompressor(); A.out.threshold.value = -16; A.out.ratio.value = 4; A.out.connect(c.destination);
     A.sfx = c.createGain(); A.sfx.connect(A.out); A.mus = c.createGain(); A.mus.connect(A.out);
-    A.rev = c.createConvolver(); A.rev.buffer = A.impulse(1.8, 2.5); A.revG = c.createGain(); A.revG.gain.value = 0.36; A.rev.connect(A.revG); A.revG.connect(A.out);
+    const mob = G.isAndroid && G.isAndroid();
+    A.rev = c.createConvolver(); A.rev.buffer = A.impulse(mob ? 0.9 : 1.8, 2.5); A.revG = c.createGain(); A.revG.gain.value = mob ? 0.3 : 0.36; A.rev.connect(A.revG); A.revG.connect(A.out);
     A.setVol(A.vol.music, A.vol.sfx); A.loadSamples();
   };
   A.unlock = () => { A.init(); if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume(); };
@@ -497,7 +498,7 @@
   // Renderiza a trilha UMA vez (OfflineAudioContext) e toca como loop: nada é sintetizado durante o jogo.
   A._loops = {}; A._rendering = {};
   // trilhas prontas ficam salvas no aparelho (IndexedDB, PCM 16 bits): renderiza uma vez na vida do app
-  const AUDIO_VER = 'v15a';
+  const AUDIO_VER = 'v15b';
   const IDB = { p: null,
     open() { if (this.p) return this.p; this.p = new Promise((res) => { try { const r = indexedDB.open('orvalon-audio', 1); r.onupgradeneeded = () => r.result.createObjectStore('loops'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } }); return this.p; },
     async get(k) { const db = await this.open(); if (!db) return null; return new Promise((res) => { try { const q = db.transaction('loops').objectStore('loops').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } }); },
@@ -516,14 +517,24 @@
     const OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext; if (!OAC || !A.ctx) return Promise.resolve(null);
     const ar = mood.indexOf('arena_') === 0 ? (AR[mood.slice(6)] || AR.coliseum) : null; const pr = ar ? null : (PROG[mood] || PROG.duel);
     const loop = !(mood === 'victory' || mood === 'defeat');
-    const cfg = ar || pr; const N = cfg.chords.length; const L = cfg.dur * N; const tail = loop ? 6 : cfg.dur * 0.8 + 2;
-    const sr = 22050; const oc = new OAC(2, Math.ceil(sr * (L + tail)), sr);
+    const mob = (G.isAndroid && G.isAndroid()) || (typeof innerWidth !== 'undefined' && innerWidth < 760);
+    const cfg = ar || pr;
+    // Em celulares/Android: 8 compassos evolutivos (A, A', B, Clímax) a 16kHz -> 3.5x mais rápido e 65% menos RAM sem perder dinâmica!
+    const N = (ar && mob) ? 8 : cfg.chords.length;
+    const L = cfg.dur * N; const tail = loop ? (mob ? 3.2 : 5.5) : cfg.dur * 0.8 + 1.8;
+    const sr = mob ? 16000 : 22050; const oc = new OAC(2, Math.ceil(sr * (L + tail)), sr);
     const sv = { ctx: A.ctx, rev: A.rev, sfx: A.sfx };
     A.ctx = oc;
     const out = oc.createGain(); out.connect(oc.destination);
-    const rev = oc.createConvolver(); rev.buffer = A.impulse(2.2, 2.6); const rg = oc.createGain(); rg.gain.value = 0.42; rev.connect(rg); rg.connect(out); A.rev = rev; A.sfx = out;
+    const rev = oc.createConvolver(); rev.buffer = A.impulse(mob ? 1.15 : 2.1, 2.6); const rg = oc.createGain(); rg.gain.value = 0.4; rev.connect(rg); rg.connect(out); A.rev = rev; A.sfx = out;
     try {
-      if (ar) { drone(out, ar.root, ar.filt, 0, L + tail); for (let k = 0; k < N; k++) arenaStep(k * ar.dur, ar, k, out); }
+      if (ar) {
+        drone(out, ar.root, ar.filt, 0, L + tail);
+        for (let k = 0; k < N; k++) {
+          const idx = (mob && N === 8) ? [0, 1, 4, 5, 8, 9, 12, 15][k] : k;
+          arenaStep(k * ar.dur, ar, idx, out);
+        }
+      }
       else for (let k = 0; k < N; k++) {
         const t = k * pr.dur;
         padChord(t, pr.chords[k], pr.dur, out);
@@ -547,8 +558,26 @@
       delete A._rendering[mood]; IDB.put(mood + ':' + AUDIO_VER, toI16(res)); return keep(mood, res);
     }).catch(() => { delete A._rendering[mood]; return null; });
   };
-  // aquece em segundo plano, uma trilha por vez (chamado nos menus)
-  A.warm = function (list) { if (!A.ctx || A._warming) return; A._warming = true; const q = list.filter((m) => !A._loops[m]); const next = () => { const m = q.shift(); if (!m || !A.ctx) { A._warming = false; return; } A.renderMood(m).then(() => setTimeout(next, 800)); }; setTimeout(next, 2500); };
+  // aquece em segundo plano (nunca compete com o duelo!)
+  A._warmTok = 0;
+  A.stopWarm = () => { A._warmTok++; A._warming = false; };
+  A.warm = function (list) {
+    if (!A.ctx || A._warming) return;
+    // Em Android/mobile, só aquece 'menu' em segundo plano (arenas renderizam sob demanda na tela de loading do duelo e ficam em cache no IndexedDB)
+    const mob = (G.isAndroid && G.isAndroid()) || (typeof innerWidth !== 'undefined' && innerWidth < 760);
+    const filtered = mob ? list.filter((m) => m === 'menu') : list;
+    const q = filtered.filter((m) => !A._loops[m]);
+    if (!q.length) return;
+    A._warming = true;
+    const tok = ++A._warmTok;
+    const next = () => {
+      if (tok !== A._warmTok || !A.ctx || (G.App && G.App.cur === 'duel')) { A._warming = false; return; }
+      const m = q.shift();
+      if (!m) { A._warming = false; return; }
+      A.renderMood(m).then(() => setTimeout(next, 1200));
+    };
+    setTimeout(next, 2800);
+  };
   A.music = function (mood) {
     if (!A.ctx) return; if (A.mood === mood) return; A.mood = mood;
     const c = A.ctx; const fade = () => { const old = A._musSrc; A._musSrc = null; if (old) { try { old.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.6); old.s.stop(c.currentTime + 3); } catch (e) { } } };

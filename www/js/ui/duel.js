@@ -292,16 +292,53 @@
       }
       return true;
     }
+    zoneSigs() {
+      const g = this.g;
+      const pk = this.picks();
+      const pkS = pk ? Array.from(pk).sort().join(',') : '';
+      const tokS = (u) => {
+        if (!u) return '';
+        const I = g.inst[u];
+        return u + ':' + (I ? I.id + ':' + (I.relic || '') + ':' + (pk && pk.has(u) ? 1 : 0) : '');
+      };
+      const cur = g.cur, hp = this.handP(), can = this.canAct() ? 1 : 0;
+      const plH = g.P[hp];
+      const f = g.P[cur].flags || {};
+      const s = {
+        mid: `${g.turn}:${cur}:${hp}:${can}:${f.attached ? 1 : 0}${f.action ? 1 : 0}${f.retreated ? 1 : 0}${f.trap ? 1 : 0}:${this.askState ? 1 : 0}`,
+        hand: `${hp}:${can}:${this.cfg.spectate ? 1 : 0}:${plH.hand.join(',')}:${f.attached ? 1 : 0}${f.action ? 1 : 0}${f.trap ? 1 : 0}:${g.turn}`
+      };
+      for (const p of [0, 1]) {
+        const pl = g.P[p];
+        const topD = pl.discard.length ? g.inst[pl.discard[pl.discard.length - 1]].id : '';
+        s['bar' + p] = `${p === cur ? 1 : 0}:${pl.hand.length}:${pl.prizes.length}:${pl.deck.length}:${pl.discard.length}:${topD}:${hp}`;
+        const ba = this.tmode && p === cur && this.tmode.acts.some((a) => a.type === 'bench') ? 1 : 0;
+        s['bench' + p] = `${ba}:${pl.bench.map(tokS).join(',')}`;
+        s['row' + p] = `${tokS(pl.active)}|${pl.god || ''}|${pl.trap || ''}|${pl.conts.map((x) => x.uid + ':' + x.exp).join(',')}|${hp}:${g.turn}:${pkS ? 1 : 0}`;
+      }
+      return s;
+    }
     render(force) {
       const sig = this.boardSig();
       if (!force && this._lastSig === sig && this.refreshStats()) return;
       this._lastSig = sig;
       this._rr = null;
-      const before = this.snap();
-      for (const p of [0, 1]) { this.renderBar(p); this.renderBench(p); this.renderRow(p); }
-      this.renderMid(); this.renderHand();
-      this.updateGroundAmbient();
-      this.flip(before);
+      const zs = this.zoneSigs();
+      const prev = this._zSig || {};
+      const ch = (k) => force || prev[k] !== zs[k];
+      const needFlip = ch('bench0') || ch('bench1') || ch('row0') || ch('row1') || ch('hand');
+      const before = needFlip ? this.snap() : null;
+      for (const p of [0, 1]) {
+        if (ch('bar' + p)) this.renderBar(p);
+        if (ch('bench' + p)) this.renderBench(p);
+        if (ch('row' + p)) this.renderRow(p);
+      }
+      if (ch('mid')) this.renderMid();
+      if (ch('hand')) this.renderHand();
+      this._zSig = zs;
+      this.refreshStats();
+      if (ch('row0') || ch('row1')) this.updateGroundAmbient();
+      if (before) this.flip(before);
       if (!this.prevId) { const a = this.g.P[this.handP()].active; if (a) this.preview(this.g.inst[a].id); }
     }
     pileEl(p, k) { return this.root.querySelector(`[data-pile="${k}${p}"]`); }
@@ -390,32 +427,11 @@
       const ang = Math.atan2(dy, dx) * 180 / Math.PI;
 
       if (kind === 'skull_storm') {
-        // Nuvem tempestuosa sombria acima do alvo + chuva de crânios espectrais caindo do céu!
-        const cloud = this.fxNode('fxcloud', bx, Math.max(46, by - 140), { '--c1': '#9a4fd6', '--c2': '#3bf5c8' });
-        cloud.animate([{ transform: 'translate3d(-50%,-50%,0) scale(.3)', opacity: 0 }, { transform: 'translate3d(-50%,-50%,0) scale(1.08)', opacity: 0.95, offset: 0.22 }, { transform: 'translate3d(-50%,-50%,0) scale(1.15)', opacity: 0.9, offset: 0.78 }, { transform: 'translate3d(-50%,-50%,0) scale(1.3)', opacity: 0 }], { duration: this.dur(760), easing: 'ease-out' }).onfinish = () => cloud.remove();
+        // Tempestade de Crânios sombrios em Canvas2D (60fps, cores exatas da arte da Morthis: osso cinza-gasto + aura/rastros magenta-violeta + tempestade glacial)
         G.audio.play('storm');
-        const SKULL = '<svg viewBox="0 0 36 36" width="32" height="32"><path d="M18 3C10.5 3 5 8.5 5 15.5c0 4.2 2.1 7.6 5.2 9.7V30h3.6v-3h2.4v3h3.6v-3h2.4v3h3.6v-4.8C28.9 23.1 31 19.7 31 15.5 31 8.5 25.5 3 18 3z" fill="currentColor" stroke="#180826" stroke-width="1.6"/><circle cx="13" cy="15.5" r="3" fill="#12051c"/><circle cx="23" cy="15.5" r="3" fill="#12051c"/><path d="M16.5 21.5L18 18.5l1.5 3z" fill="#12051c"/></svg>';
-        const count = G.gfxLevel() <= 1 ? 6 : 9;
-        for (let k = 0; k < count; k++) {
-          const sx = bx + (Math.random() - 0.5) * 96;
-          const sy = Math.max(12, by - 165 - Math.random() * 55);
-          const tx = bx + (Math.random() - 0.5) * 44;
-          const ty = by + (Math.random() - 0.5) * 34;
-          const sk = this.fxNode('fxskull', sx, sy, { color: k % 2 ? '#e4c4ff' : '#96ffe2' });
-          sk.innerHTML = SKULL;
-          const fd = this.dur(310 + Math.random() * 110);
-          const rot = (Math.random() - 0.5) * 38;
-          sk.animate([
-            { transform: `translate3d(-50%,-50%,0) scale(.55) rotate(${rot}deg)`, opacity: 0 },
-            { transform: `translate3d(${(tx - sx) * 0.45}px,${(ty - sy) * 0.45}px,0) translate(-50%,-50%) scale(1.05) rotate(${rot * 0.4}deg)`, opacity: 1, offset: 0.35 },
-            { transform: `translate3d(${tx - sx}px,${ty - sy}px,0) translate(-50%,-50%) scale(1.22) rotate(0deg)`, opacity: 0.95, offset: 0.88 },
-            { transform: `translate3d(${tx - sx}px,${ty - sy + 12}px,0) translate(-50%,-50%) scale(1.5)`, opacity: 0 }
-          ], { duration: fd, easing: 'ease-in' }).onfinish = () => sk.remove();
-          setTimeout(() => G.fx.burst(tx, ty, { n: 5, color: ['#c98bff', '#72ffe0', '#fff'], spd: 2.8, grav: 0.08, size: 2.0, life: 22 }), fd * 0.78);
-          await this.wait(52);
-        }
-        await this.wait(220);
-        this.mcircleXY(bx, by, '#c98bff');
+        const count = G.gfxLevel() <= 1 ? 7 : 10;
+        await G.fx.skullStorm(bx, by, count, this.dur(1000) / 1000);
+        this.mcircleXY(bx, by, '#ff38c8');
         this.shake(7);
         return true;
       }
@@ -1107,12 +1123,12 @@
       });
       n.appendChild(fx);
       setTimeout(() => fx.remove(), d + 110);
-      // Carta responde aos 3 atos: recuo na ignição -> expansão no percurso -> selamento firme
+      // Carta responde aos 3 atos usando apenas GPU transform (sem repintar box-shadow por frame no Android!)
       n.animate([
-        { transform: 'scale(1)', boxShadow: '0 .2em .6em rgba(0,0,0,.6)' },
-        { transform: 'scale(.95)', boxShadow: `0 0 0 1.5px ${A.color}, 0 0 14px ${A.color}`, offset: 0.14 },
-        { transform: 'scale(1.06)', boxShadow: `0 0 0 2.5px ${A.glow}, 0 0 28px ${A.color}`, offset: 0.68 },
-        { transform: 'scale(1)', boxShadow: '0 .2em .6em rgba(0,0,0,.6)' }
+        { transform: 'scale3d(1,1,1)' },
+        { transform: 'scale3d(.95,.95,1)', offset: 0.14 },
+        { transform: 'scale3d(1.06,1.06,1)', offset: 0.68 },
+        { transform: 'scale3d(1,1,1)' }
       ], { duration: d, easing: 'cubic-bezier(.22,.82,.32,1)' });
       G.fx.energize(x, y, aff, r, d);
       this.groundPulse(x, y, A.color, 210, d);
@@ -1261,7 +1277,8 @@
           const src = d.from ? this.tokEl(d.from) : null;
           const sc = src ? this.center(src) : null;
           G.audio.play('charge_' + chAff);
-          this.render(true);
+          this.render();
+          this.refreshStats();
           await this.wait(d.steal ? 110 : 240);
           const n = this.tokEl(d.target);
           if (n) {
@@ -1439,9 +1456,18 @@
   }
   D.View = View;
   D.start = async function (cfg) {
-    const ids = ['coin_sun']; const scan = (o, dep) => { if (!o || dep > 3) return; if (Array.isArray(o)) o.forEach((x) => { if (typeof x === 'string' && G.CARDS[x]) ids.push(G.CARDS[x].art); else scan(x, dep + 1); }); else if (typeof o === 'object') Object.keys(o).forEach((k) => { if (k !== 'mp') scan(o[k], dep + 1); }); }; scan(cfg, 0);
+    if (G.audio && G.audio.stopWarm) G.audio.stopWarm();
+    if (G.fx && G.fx.prewarmCombat) G.fx.prewarmCombat();
+    const ids = []; const scan = (o, dep) => { if (!o || dep > 3) return; if (Array.isArray(o)) o.forEach((x) => { if (typeof x === 'string' && G.CARDS[x]) ids.push(G.CARDS[x].art); else scan(x, dep + 1); }); else if (typeof o === 'object') Object.keys(o).forEach((k) => { if (k !== 'mp') scan(o[k], dep + 1); }); }; scan(cfg, 0);
     const arenaId = (cfg.arena || G.Prog.ARENAS[0]).id;
-    const work = Promise.all([G.preloadArt(ids.filter((x) => G.CARDS[x] || /^[a-z]\d/.test(x))), G.preloadArena(arenaId), G.audio.renderMood ? G.audio.renderMood('arena_' + arenaId) : null]).catch(() => { });
-    await G.App.loader(1200, Promise.race([work, G.sleep(5000)])); const v = new View(cfg); D.current = v; return v.run();
+    const preUi = (nm) => { const k = 'ui:' + nm; if (G._imgCache[k]) return Promise.resolve(); const im = new Image(); im.src = G.uiUrl(nm); G._imgCache[k] = im; return im.decode ? im.decode().catch(() => { }) : Promise.resolve(); };
+    const work = Promise.all([
+      G.preloadArt(ids.filter((x) => G.CARDS[x] || /^[a-z]\d/.test(x))),
+      G.preloadArena(arenaId),
+      preUi('coin_sun'), preUi('coin_moon'), preUi('fx_skull'),
+      G.audio.renderMood ? G.audio.renderMood('arena_' + arenaId) : null
+    ]).catch(() => { });
+    await G.App.loader(1350, Promise.race([work, G.sleep(7500)]));
+    const v = new View(cfg); D.current = v; return v.run();
   };
 })(typeof window !== 'undefined' ? window : globalThis);

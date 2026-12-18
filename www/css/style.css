@@ -1429,3 +1429,11 @@ body.induel .bgglow{display:none}
   80%{transform:translateY(48px) scaleY(1);opacity:.85}
   100%{transform:translateY(72px) scaleY(.6);opacity:0}
 }
+
+/* =====================================================================
+   1.13 — Fast-Path GPU para Android (elimina drop-shadow e backdrop-filter pesados)
+   ===================================================================== */
+.is-android .veil,.is-android .sheet,.is-android .topbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.is-android .orb svg,.is-android .mcircle,.is-android .fxskull,.is-android .ptile,.is-android .dragging{filter:none!important}
+.is-android .dragging{box-shadow:0 14px 26px rgba(0,0,0,.82)!important}
+.is-android .tok,.is-android .hand .card,.is-android .ptrap,.is-android .pdom{contain:layout style}

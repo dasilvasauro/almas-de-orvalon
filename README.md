@@ -4,6 +4,14 @@ Jogo de cartas colecionáveis offline, com a jogabilidade central do Pokémon TC
 
 
 
+## Novidades da 1.13.0
+- **Otimização profunda de performance no Android (zero engasgos):**
+  - **Diff granular por zona no tabuleiro (`duel.js`):** apenas a zona que realmente mudou (`bar`, `bench`, `row`, `mid`, `hand`) é atualizada no DOM, evitando reconstruir a mão e o tabuleiro inteiros ao ligar Cargas, comprar cartas ou atacar.
+  - **Pré-aquecimento e cache antes da partida:** sprites de partículas, sangue, crânios e imagens das moedas/cartas/arena são pré-decodificados na tela de carregamento do duelo (`D.start`).
+  - **Áudio sem travamentos em celulares (`v15b`):** o aquecimento de trilhas em segundo plano é interrompido ao entrar em batalha; no Android, o motor de trilha usa renderização 3,5× mais rápida (`16 kHz`, 8 compassos evolutivos e reverb leve) cacheada permanentemente no IndexedDB.
+  - **Fast-path GPU no Android:** removidos `filter: drop-shadow`, `backdrop-filter` e animações de `box-shadow` por frame que forçavam repintura de CPU no WebView Android.
+- **Nova animação sombria de *Tempestade de Crânios*:** substituídos os antigos crânios simplificados por crânios anatômicos macabros pré-renderizados em Canvas2D (`60 fps`), fiéis às cores da arte da *Morthis, Rainha dos Crânios* (osso gasto, órbitas angulares fundas com brilho magenta, rastros cometa magenta-violeta e vórtice tempestuoso glacial-ciano).
+
 ## Novidades da 1.12.0
 - **Nova tela cheia de Preparação de Batalha:** ao iniciar qualquer modo (Ranqueada, Duelo, Treino, Aventura ou Espectador), uma tela imersiva com fundo da arena exibe os decks com resumo detalhado, selo de Runas atribuídas, lista completa de cartas separada por tipo (clicáveis para inspecionar) e galeria visual com a arte real de cada arena.
 - **Modo Espectador turbinado:** agora permite escolher para cada lutador tanto os decks padrão (atualizados com Cartas de Armadilha) quanto os seus próprios decks montados (com suas Runas).

@@ -3,6 +3,7 @@
   const G = window.G;
   function boot() {
     G.Prog.load(); const d = G.Prog.d;
+    if (G.isAndroid && G.isAndroid()) document.body.classList.add('is-android');
     G.lang = d.lang || ((navigator.language || '').toLowerCase().startsWith('pt') ? 'pt' : 'en');
     document.documentElement.lang = G.lang === 'pt' ? 'pt-BR' : 'en';
     G.fx.init(); G.audio.vol.music = d.settings.music; G.audio.vol.sfx = d.settings.sfx;
