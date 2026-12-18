@@ -1649,24 +1649,26 @@
         if (q === ended) this.contsOf(q, 'healEnd').forEach((f) => mine.forEach((u) => this.heal(u, f.v)));
         if (q !== ended) this.contsOf(q, 'oppPing').forEach((f) => { const oa = this.P[ended].active; if (oa) this.placeDamage(oa, f.v); });
       }
-      // Superaquecimento (Timmy): contador sobe SOMENTE no Entre Turnos após a jogada do seu dono!
-      for (const u of this.inPlay(ended)) {
-        const c = this.c(u); const I = this.inst[u];
-        if (!c.ab || c.ab.k !== 'overheat' || this.hpLeft(u) <= 0) continue;
-        if (I.cooledTurn === this.turn) continue;
-        if (u !== this.P[ended].active && I.actedTurn !== this.turn) continue;
-        const maxH = c.ab.max || 4;
-        const bDmg = c.ab.benchDmg || 30;
-        I.heat = (I.heat || 0) + 1;
-        if (I.heat >= maxH) {
-          const bench = this.P[ended].bench.filter((x) => x !== u);
-          this.addLog('overheatBoom', { p: ended, id: I.id, v: bDmg });
-          await this.emit('overheatBoom', { p: ended, u, bench, benchDmg: bDmg });
-          this.placeDamage(u, this.maxHP(u));
-          bench.forEach((b) => this.placeDamage(b, bDmg));
-        } else {
-          this.addLog('overheatTick', { p: ended, id: I.id, h: I.heat, max: maxH });
-          await this.emit('overheatTick', { p: ended, u, h: I.heat, max: maxH });
+      // Superaquecimento (Timmy): contador sobe SOMENTE quando está Ativo, no Entre Turnos após a jogada do seu dono!
+      {
+        const u = this.P[ended].active;
+        if (u) {
+          const c = this.c(u); const I = this.inst[u];
+          if (c.ab && c.ab.k === 'overheat' && this.hpLeft(u) > 0 && I.cooledTurn !== this.turn) {
+            const maxH = c.ab.max || 4;
+            const bDmg = c.ab.benchDmg || 30;
+            I.heat = (I.heat || 0) + 1;
+            if (I.heat >= maxH) {
+              const bench = this.P[ended].bench.filter((x) => x !== u);
+              this.addLog('overheatBoom', { p: ended, id: I.id, v: bDmg });
+              await this.emit('overheatBoom', { p: ended, u, bench, benchDmg: bDmg });
+              this.placeDamage(u, this.maxHP(u));
+              bench.forEach((b) => this.placeDamage(b, bDmg));
+            } else {
+              this.addLog('overheatTick', { p: ended, id: I.id, h: I.heat, max: maxH });
+              await this.emit('overheatTick', { p: ended, u, h: I.heat, max: maxH });
+            }
+          }
         }
       }
       // expirações

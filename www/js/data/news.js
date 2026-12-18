@@ -82,7 +82,7 @@
       shopTab: 'theme',
       highlights: [
         L('<b>Booster "Selos de Natal":</b> 2 cartas natalinas garantidas (base + variante/base) + 85% de chance de fragmentos natalinos para a Forja.', '<b>"Christmas Seals" Booster:</b> 2 guaranteed Christmas cards + 85% chance of Christmas Forge fragments.'),
-        L('<b>Contador de Calor ao vivo no tabuleiro:</b> acompanhe o calor do núcleo de Timmy em tempo real (🔥 0/4 → ⚠ 3/4), com efeitos de vapor ao Esfriar e explosão vulcânica em 4/4.', '<b>Live Heat Counter on the board:</b> track Timmy’s core heat in real time (🔥 0/4 → ⚠ 3/4), with steam-vent VFX on Cool Down and volcanic explosion at 4/4.'),
+        L('<b>Relógio de Calor ao vivo no tabuleiro:</b> acompanhe os 4 quartos vermelhos no canto superior direito da carta do Timmy enquanto está Ativo, com efeitos de vapor ao Esfriar e explosão vulcânica em 4/4.', '<b>Live Heat Clock on the board:</b> track the 4 red clock quarters on the top-right corner of Timmy’s card while Active, with steam-vent VFX on Cool Down and volcanic explosion at 4/4.'),
         L('<b>IA treinada para Superaquecimento:</b> oponentes controlados pela IA sabem quando usar Esfriar para salvar a Reserva ou arriscar tudo para vencer na hora!', '<b>Overheat-aware AI:</b> AI opponents know when to Cool Down to protect their Reserve or go nuclear for a winning KO!')
       ]
     },

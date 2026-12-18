@@ -8,6 +8,118 @@
   const t = (k, p) => G.t(k, p);
   const CC = { poison: '#7fd65a', burn: '#ff7a3d', trance: '#9fb4ff', stun: '#ffe066', madness: '#d07aff' };
   const D = G.Duel = {};
+  const HEAT_QUADS = [
+    'M20 20 L20 4.6 A15.4 15.4 0 0 1 35.4 20 Z',
+    'M20 20 L35.4 20 A15.4 15.4 0 0 1 20 35.4 Z',
+    'M20 20 L20 35.4 A15.4 15.4 0 0 1 4.6 20 Z',
+    'M20 20 L4.6 20 A15.4 15.4 0 0 1 20 4.6 Z'
+  ];
+  function heatClockEl(heat, maxH, extraCls) {
+    const m = Math.max(1, maxH || 4);
+    const h = Math.max(0, Math.min(m, heat || 0));
+    const crit = h >= m - 1, hot = h > 0;
+    const fill = crit ? '#ff2a1f' : '#d91c1c';
+    const rim = crit ? '#ff5e40' : (hot ? '#e88b48' : '#c9a24e');
+    const ang = (h / m) * 360;
+    let wedges = '';
+    for (let i = 0; i < 4; i++) {
+      const filled = h >= ((i + 1) * m) / 4;
+      wedges += `<path d="${HEAT_QUADS[i]}" fill="${filled ? fill : 'rgba(255,255,255,0.06)'}"/>`;
+    }
+    const svg = `<svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">`
+      + `<circle cx="20" cy="20" r="18" fill="#17080c" stroke="${rim}" stroke-width="2.4"/>`
+      + wedges
+      + `<line x1="20" y1="4.4" x2="20" y2="35.6" stroke="rgba(16,6,10,0.92)" stroke-width="1.8"/>`
+      + `<line x1="4.4" y1="20" x2="35.6" y2="20" stroke="rgba(16,6,10,0.92)" stroke-width="1.8"/>`
+      + `<line x1="20" y1="2.4" x2="20" y2="5.4" stroke="#f5dfa0" stroke-width="1.8" stroke-linecap="round"/>`
+      + `<line x1="34.6" y1="20" x2="37.6" y2="20" stroke="#f5dfa0" stroke-width="1.8" stroke-linecap="round"/>`
+      + `<line x1="20" y1="34.6" x2="20" y2="37.6" stroke="#f5dfa0" stroke-width="1.8" stroke-linecap="round"/>`
+      + `<line x1="2.4" y1="20" x2="5.4" y2="20" stroke="#f5dfa0" stroke-width="1.8" stroke-linecap="round"/>`
+      + `<g transform="rotate(${ang} 20 20)">`
+      + `<line x1="20" y1="20" x2="20" y2="7.5" stroke="#18070a" stroke-width="3.4" stroke-linecap="round"/>`
+      + `<line x1="20" y1="20" x2="20" y2="7.5" stroke="#fff3cf" stroke-width="1.8" stroke-linecap="round"/>`
+      + `</g>`
+      + `<circle cx="20" cy="20" r="2.8" fill="#f2d68d" stroke="#18070a" stroke-width="1.2"/>`
+      + `</svg>`;
+    const s = el('span.heat-clock' + (crit ? '.crit' : hot ? '.hot' : '') + (extraCls || ''), {
+      title: t('d.heatTitle', { h, m }),
+      dataset: { heat: h, max: m }
+    });
+    s.innerHTML = svg;
+    return s;
+  }
+  function drawHeatClock(ctx, cx, cy, r, heat, maxH) {
+    const m = Math.max(1, maxH || 4);
+    const h = Math.max(0, Math.min(m, heat || 0));
+    const crit = h >= m - 1, hot = h > 0;
+    ctx.save();
+    // Sombra / aura luminosa atrás do relógio
+    ctx.shadowColor = crit ? 'rgba(255,36,20,0.95)' : (hot ? 'rgba(255,70,30,0.7)' : 'rgba(0,0,0,0.85)');
+    ctx.shadowBlur = crit ? 18 : 10;
+    ctx.fillStyle = '#17080c';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // 4 quartos do relógio preenchidos em vermelho no sentido horário a partir das 12h
+    const wr = r * 0.86;
+    for (let i = 0; i < 4; i++) {
+      const a0 = -Math.PI / 2 + i * (Math.PI / 2);
+      const a1 = a0 + Math.PI / 2;
+      const filled = h >= ((i + 1) * m) / 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, wr, a0, a1);
+      ctx.closePath();
+      if (filled) {
+        const rg = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, wr);
+        rg.addColorStop(0, crit ? '#ff5436' : '#f23026');
+        rg.addColorStop(1, crit ? '#cc1010' : '#a80c12');
+        ctx.fillStyle = rg;
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+      }
+      ctx.fill();
+    }
+
+    // Linhas divisórias dos 4 quartos
+    ctx.strokeStyle = 'rgba(16,6,10,0.92)';
+    ctx.lineWidth = Math.max(2, r * 0.09);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - wr); ctx.lineTo(cx, cy + wr);
+    ctx.moveTo(cx - wr, cy); ctx.lineTo(cx + wr, cy);
+    ctx.stroke();
+
+    // Aro metálico externo
+    ctx.strokeStyle = crit ? '#ff5e40' : (hot ? '#e88b48' : '#c9a24e');
+    ctx.lineWidth = Math.max(2.5, r * 0.12);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+
+    // Marcações de 12h, 3h, 6h, 9h
+    ctx.strokeStyle = '#f5dfa0';
+    ctx.lineWidth = Math.max(2, r * 0.09);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const ang = -Math.PI / 2 + i * (Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * (r * 0.72), cy + Math.sin(ang) * (r * 0.72));
+      ctx.lineTo(cx + Math.cos(ang) * (r * 0.94), cy + Math.sin(ang) * (r * 0.94));
+      ctx.stroke();
+    }
+
+    // Ponteiro do relógio apontando para o quarto atual
+    const handAng = -Math.PI / 2 + (h / m) * Math.PI * 2;
+    const hx = cx + Math.cos(handAng) * (r * 0.64);
+    const hy = cy + Math.sin(handAng) * (r * 0.64);
+    ctx.strokeStyle = '#18070a'; ctx.lineWidth = Math.max(4, r * 0.17);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = Math.max(2.2, r * 0.09);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(hx, hy); ctx.stroke();
+
+    // Pino central dourado
+    ctx.fillStyle = '#f2d68d'; ctx.strokeStyle = '#18070a'; ctx.lineWidth = Math.max(1.5, r * 0.06);
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
 
   class Human {
     constructor(v) { this.v = v; this.kind = 'human'; }
@@ -464,6 +576,11 @@
       ctx.fillStyle = '#f5e8cc';
       ctx.fillText(tagTxt, artX + 18, artY + 23);
 
+      // Relógio de Superaquecimento (4 quartos vermelhos) no canto superior direito da carta em campo!
+      if (isBoardTok && live && live.maxHeat > 0) {
+        drawHeatClock(ctx, artX + artW - 56, artY + 56, 46, live.heat || 0, live.maxHeat);
+      }
+
       // Se é uma criatura no tabuleiro: barra de PV glossy grande + Cargas acopladas + Relíquia + Condições + ataques resumidos
       let cy = artY + artH + 14;
       if (isBoardTok) {
@@ -657,7 +774,7 @@
     }
     getLiveCardTex(uid, cardId, live) {
       const sig = live
-        ? `${cardId}|${live.leftHp}/${live.maxHp}|${(live.att || []).join(',')}|${(live.badges || []).map((b) => b.txt).join(',')}`
+        ? `${cardId}|${live.leftHp}/${live.maxHp}|${(live.att || []).join(',')}|${(live.badges || []).map((b) => b.txt).join(',')}|h:${live.heat || 0}/${live.maxHeat || 0}`
         : `static:${cardId}`;
       let rec = this.liveCache.get(uid);
       if (rec && rec.sig === sig) return rec.tex;
@@ -2670,16 +2787,15 @@
       const maxHp = g.maxHP(uid);
       const leftHp = Math.max(0, maxHp - (I.dmg || 0));
       const badges = Object.keys(I.conds || {}).filter((k) => I.conds[k]).map((k) => ({ txt: t('cs.' + k), col: CC[k] }));
-      if (c.ab && c.ab.k === 'overheat') {
-        const h = I.heat || 0, mh = c.ab.max || 4;
-        badges.unshift({ txt: '🔥 ' + h + '/' + mh, col: h >= mh - 1 ? '#ff4a28' : '#ffb84d' });
-      }
+      const isOh = !!(c.ab && c.ab.k === 'overheat');
       (I.effs || []).forEach((e) => {
         const k = { noRetreat: 'es.seal', noAtk: 'es.tired', guard: 'es.guard', atk: 'es.atk', force: 'es.force', aegis: 'es.aegis', ward: 'es.ward', feeble: 'es.feeble', expose: 'es.expose' }[e.k];
         if (k) badges.push({ txt: t(k), col: '#ffd978' });
       });
       return {
         maxHp, leftHp,
+        heat: isOh ? (I.heat || 0) : 0,
+        maxHeat: isOh ? (c.ab.max || 4) : 0,
         att: (I.att || []).map((x) => g.c(x).aff),
         relicName: I.relic ? G.cardName(g.inst[I.relic].id) : '',
         badges
@@ -3359,7 +3475,7 @@
       const curH = isOh ? (I.heat || 0) : 0, maxH = isOh ? (c.ab.max || 4) : 4;
       const meta = el('div.d3d-pop-meta',
         el('div.d3d-pop-stat', el('span', t('hp')), el('b', leftHp + ' / ' + maxHp)),
-        isOh ? el('div.d3d-pop-stat', el('span', t('d.heatLabel')), el('span.heat-pill' + (curH >= maxH - 1 ? '.crit' : curH > 0 ? '.hot' : ''), '🔥 ' + curH + '/' + maxH)) : null,
+        isOh ? el('div.d3d-pop-stat', el('span', t('d.heatLabel')), el('span.row', { style: { gap: '5px', alignItems: 'center' } }, heatClockEl(curH, maxH, '.inline'), el('span.heat-pill' + (curH >= maxH - 1 ? '.crit' : curH > 0 ? '.hot' : ''), curH + '/' + maxH))) : null,
         (I.att || []).length ? el('div.d3d-pop-stat', el('span', t('d.charges')), el('span.row', { style: { gap: '2px' } }, (I.att || []).map((x) => G.orb(g.c(x).aff)))) : null);
       box.appendChild(meta);
 
