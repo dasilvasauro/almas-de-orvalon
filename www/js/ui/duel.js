@@ -5,6 +5,47 @@
   const CC = { poison: '#7fd65a', burn: '#ff7a3d', trance: '#9fb4ff', stun: '#ffe066', madness: '#d07aff' };
   const D = G.Duel = {};
   const MCSVG = '<svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3"/><polygon points="50,8 86,71 14,71" fill="none" stroke="currentColor" stroke-width="1.2"/><polygon points="50,92 14,29 86,29" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="50" cy="50" r="6" fill="currentColor" opacity=".6"/></svg>';
+  const HEAT_QUADS = [
+    'M20 20 L20 4.6 A15.4 15.4 0 0 1 35.4 20 Z',
+    'M20 20 L35.4 20 A15.4 15.4 0 0 1 20 35.4 Z',
+    'M20 20 L20 35.4 A15.4 15.4 0 0 1 4.6 20 Z',
+    'M20 20 L4.6 20 A15.4 15.4 0 0 1 20 4.6 Z'
+  ];
+  function heatClockEl(heat, maxH, extraCls) {
+    const m = Math.max(1, maxH || 4);
+    const h = Math.max(0, Math.min(m, heat || 0));
+    const crit = h >= m - 1, hot = h > 0;
+    const fill = crit ? '#ff2a1f' : '#d91c1c';
+    const rim = crit ? '#ff5e40' : (hot ? '#e88b48' : '#c9a24e');
+    const ang = (h / m) * 360;
+    let wedges = '';
+    for (let i = 0; i < 4; i++) {
+      const filled = h >= ((i + 1) * m) / 4;
+      wedges += `<path d="${HEAT_QUADS[i]}" fill="${filled ? fill : 'rgba(255,255,255,0.06)'}"/>`;
+    }
+    const svg = `<svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">`
+      + `<circle cx="20" cy="20" r="18" fill="#17080c" stroke="${rim}" stroke-width="2.4"/>`
+      + wedges
+      + `<line x1="20" y1="4.4" x2="20" y2="35.6" stroke="rgba(16,6,10,0.92)" stroke-width="1.8"/>`
+      + `<line x1="4.4" y1="20" x2="35.6" y2="20" stroke="rgba(16,6,10,0.92)" stroke-width="1.8"/>`
+      + `<line x1="20" y1="2.4" x2="20" y2="5.4" stroke="#f5dfa0" stroke-width="1.8" stroke-linecap="round"/>`
+      + `<line x1="34.6" y1="20" x2="37.6" y2="20" stroke="#f5dfa0" stroke-width="1.8" stroke-linecap="round"/>`
+      + `<line x1="20" y1="34.6" x2="20" y2="37.6" stroke="#f5dfa0" stroke-width="1.8" stroke-linecap="round"/>`
+      + `<line x1="2.4" y1="20" x2="5.4" y2="20" stroke="#f5dfa0" stroke-width="1.8" stroke-linecap="round"/>`
+      + `<g transform="rotate(${ang} 20 20)">`
+      + `<line x1="20" y1="20" x2="20" y2="7.5" stroke="#18070a" stroke-width="3.4" stroke-linecap="round"/>`
+      + `<line x1="20" y1="20" x2="20" y2="7.5" stroke="#fff3cf" stroke-width="1.8" stroke-linecap="round"/>`
+      + `</g>`
+      + `<circle cx="20" cy="20" r="2.8" fill="#f2d68d" stroke="#18070a" stroke-width="1.2"/>`
+      + `</svg>`;
+    const s = el('span.heat-clock' + (crit ? '.crit' : hot ? '.hot' : '') + (extraCls || ''), {
+      title: t('d.heatTitle', { h, m }),
+      dataset: { heat: h, max: m }
+    });
+    s.innerHTML = svg;
+    return s;
+  }
+  G.heatClockEl = heatClockEl;
   class Human { constructor(v) { this.v = v; this.kind = 'human'; } main(g, p) { this.v.onHumanTurn(p); return g.waitTurnEnd(); } ask(g, req) { return this.v.ask(req); } }
 
   G.logText = function (e, g) {
@@ -284,15 +325,19 @@
       const g = this.g;
       for (const u of g.allInPlay()) {
         const n = this.tokEl(u); if (!n) return false;
-        const I = g.inst[u]; const max = g.maxHP(u); const left = Math.max(0, max - (I.dmg || 0)); const pct = 100 * left / max;
+        const I = g.inst[u]; const c = g.c(u); const max = g.maxHP(u); const left = Math.max(0, max - (I.dmg || 0)); const pct = 100 * left / max;
         const bar = n.querySelector('.hp i'); const txt = n.querySelector('.hp span');
         if (bar) { bar.style.width = pct + '%'; bar.className = pct < 25 ? 'low' : pct < 50 ? 'mid' : ''; }
         if (txt) txt.textContent = left + '/' + max;
+        const isOh = !!(c.ab && c.ab.k === 'overheat');
+        const heat = isOh ? (I.heat || 0) : 0;
+        const maxH = isOh ? (c.ab.max || 4) : 4;
+        n.classList.toggle('overcrit', isOh && heat >= maxH - 1);
         const condBox = n.querySelector('.conds');
         if (condBox) {
           const conds = Object.keys(I.conds || {}).filter((k) => I.conds[k]).map((k) => el('i', { style: { color: CC[k], borderColor: CC[k] } }, t('cs.' + k)));
           (I.effs || []).forEach((e) => { const k = { noRetreat: 'es.seal', noAtk: 'es.tired', guard: 'es.guard', atk: 'es.atk', force: 'es.force', aegis: 'es.aegis', ward: 'es.ward', feeble: 'es.feeble', expose: 'es.expose' }[e.k]; if (k) conds.push(el('i.e', t(k))); });
-          G.fill(condBox, ...conds);
+          G.fill(condBox, isOh ? heatClockEl(heat, maxH) : null, ...conds);
         }
         const chBox = n.querySelector('.ch');
         if (chBox && chBox.childElementCount !== (I.att || []).length) {
@@ -706,12 +751,12 @@
       const isOh = c.ab && c.ab.k === 'overheat';
       const heat = isOh ? (I.heat || 0) : 0;
       const maxH = isOh ? (c.ab.max || 4) : 4;
-      const heatEl = isOh ? el('span.heat-pill' + (heat >= maxH - 1 ? '.crit' : heat > 0 ? '.hot' : ''), { title: t('d.heatTitle', { h: heat, m: maxH }) }, '🔥 ' + heat + '/' + maxH) : null;
+      const heatEl = isOh ? heatClockEl(heat, maxH) : null;
       const n = el('div.tok' + (big ? '.big' : '') + (c.legend ? '.legend' : '') + (pk && pk.has(u) ? '.pick' : '') + (isOh && heat >= maxH - 1 ? '.overcrit' : ''), { dataset: { u }, style: { '--ac': G.AFF[c.aff].color }, title: G.L(c.name) },
         el('div.ti', el('div.art', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }), el('div.nm', G.L(c.name)),
           el('div.hp', el('i' + (pct < 25 ? '.low' : pct < 50 ? '.mid' : ''), { style: { width: pct + '%' } }), el('span', left + '/' + max)),
           el('div.ch', (I.att || []).map((x) => G.orb(g.c(x).aff)))),
-        el('div.badges', el('div.col', { style: { gap: '2px' } }, heatEl, I.relic ? el('div.rel', { style: { backgroundImage: `url(${G.artUrl(g.c(I.relic).art)})` }, title: G.L(g.c(I.relic).name) }) : null, c.stage ? el('span.stg', 'A') : null), el('div.conds', conds)));
+        el('div.badges', el('div.col', { style: { gap: '2px' } }, I.relic ? el('div.rel', { style: { backgroundImage: `url(${G.artUrl(g.c(I.relic).art)})` }, title: G.L(g.c(I.relic).name) }) : null, c.stage ? el('span.stg', 'A') : null), el('div.conds', heatEl, conds)));
       return n;
     }
     renderBench(p) {
@@ -877,7 +922,7 @@
       const I = g.inst[u]; const c = g.c(u); const p = I.owner; const w = Math.min(innerWidth * 0.6, 250); let sh;
       const info = el('div.info',
         el('div', el('b', t('hp') + ': '), (g.maxHP(u) - (I.dmg || 0)) + '/' + g.maxHP(u)),
-        (c.ab && c.ab.k === 'overheat') ? el('div', el('b', t('d.heatLabel') + ': '), el('span.heat-pill' + ((I.heat || 0) >= (c.ab.max || 4) - 1 ? '.crit' : (I.heat || 0) > 0 ? '.hot' : ''), '🔥 ' + (I.heat || 0) + '/' + (c.ab.max || 4))) : null,
+        (c.ab && c.ab.k === 'overheat') ? el('div.row', { style: { gap: '6px', alignItems: 'center' } }, el('b', t('d.heatLabel') + ': '), heatClockEl(I.heat || 0, c.ab.max || 4, '.inline'), el('span.heat-pill' + ((I.heat || 0) >= (c.ab.max || 4) - 1 ? '.crit' : (I.heat || 0) > 0 ? '.hot' : ''), (I.heat || 0) + '/' + (c.ab.max || 4))) : null,
         (I.att || []).length ? el('div', el('b', t('d.charges') + ': '), (I.att || []).map((x) => G.orb(g.c(x).aff))) : null,
         I.relic ? el('div', el('b', t('kindRelic') + ': '), el('a', { href: '#', onclick: (e) => { e.preventDefault(); G.ui.zoom(g.inst[I.relic].id); } }, G.cardName(g.inst[I.relic].id))) : null,
         Object.keys(I.conds || {}).filter((k) => I.conds[k]).length ? el('div', el('b', t('d.conds') + ': '), Object.keys(I.conds).filter((k) => I.conds[k]).map((k) => G.L(G.COND[k])).join(', ')) : null,

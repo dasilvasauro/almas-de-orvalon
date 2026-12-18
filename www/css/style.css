@@ -1510,6 +1510,10 @@ body.induel .bgglow{display:none}
 .card.atk3 .catk .ad{font-size:1.42em}
 .card.atk3 .catk .at{line-height:1.08}
 .card.atk3 .cflav{display:none}
+.heat-clock{display:inline-flex;align-items:center;justify-content:center;width:2.45em;height:2.45em;border-radius:50%;filter:drop-shadow(0 2px 4px rgba(0,0,0,.85));flex:none}
+.heat-clock.hot{filter:drop-shadow(0 0 6px rgba(255,60,30,.75))}
+.heat-clock.crit{filter:drop-shadow(0 0 9px rgba(255,36,20,.95));animation:pulse .75s ease-in-out infinite}
+.heat-clock.inline{width:24px;height:24px;vertical-align:middle}
 .heat-pill{display:inline-flex;align-items:center;gap:2px;padding:1px 6px;border-radius:99px;font-family:var(--sc);font-weight:700;font-size:.66rem;background:rgba(46,18,12,.9);border:1px solid rgba(255,148,58,.65);color:#ffd8a6;box-shadow:0 2px 6px rgba(0,0,0,.65);white-space:nowrap}
 .heat-pill.hot{background:linear-gradient(90deg,rgba(148,38,10,.95),rgba(196,76,16,.95));border-color:#ffb84d;color:#fff4d4;box-shadow:0 0 10px rgba(255,104,28,.65)}
 .heat-pill.crit{background:linear-gradient(90deg,#c81414,#ff5a14);border-color:#fff0a0;color:#fff;box-shadow:0 0 14px rgba(255,48,20,.95);animation:pulse .75s ease-in-out infinite}

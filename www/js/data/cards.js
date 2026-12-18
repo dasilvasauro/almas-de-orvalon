@@ -440,7 +440,7 @@
     ab: ab('Correntes do Castigo', 'Chains of Punishment', 'thorns', { v: 20 }),
     atk: [A('Açoite de Bétula', 'Birch Scourge', 'ON', 40, [{ t: 'seal' }]), A('Saco de Almas', 'Sack of Souls', 'OON', 80, [{ t: 'handDisrupt', coin: true }])],
     fl: ['Se o Pai Natal traz sinos dourados, Krampus traz correntes enferrujadas e a nevasca.', 'Where Father Christmas brings golden bells, Krampus brings rusted chains and the blizzard.'] });
-  cr('h5_08', { aff: 'ign', race: 'mon', hp: 110, ret: 2, reg: 'brasa', rar: 'E', n: ['Timmy', 'Timmy'], s: ['Autômato de Núcleo de Lava', 'Lava-Core Automaton'],
+  cr('h5_08', { aff: 'ign', race: 'mon', hp: 67, ret: 2, reg: 'brasa', rar: 'E', n: ['Timmy', 'Timmy'], s: ['Autômato de Núcleo de Lava', 'Lava-Core Automaton'],
     ab: ab('Núcleo de Lava', 'Lava Core', 'overheat', { max: 4, benchDmg: 30 }),
     atk: [
       A('Punho de Magma', 'Magma Piston', 'I', 30, [{ t: 'perHeat', v: 20 }]),
