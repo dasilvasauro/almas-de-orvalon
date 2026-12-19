@@ -28,7 +28,12 @@
     fs: sv('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 1),
     fsExit: sv('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 1),
     power: sv('M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10', 1),
-    news: sv('M4 5h13v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm13 4h3v10a2 2 0 01-2 2h-1M8 9h5M8 13h5M8 17h3', 1)
+    news: sv('M4 5h13v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm13 4h3v10a2 2 0 01-2 2h-1M8 9h5M8 13h5M8 17h3', 1),
+    market: sv('M3 9l2-5h14l2 5M4 9v10a1 1 0 001 1h14a1 1 0 001-1V9M9 20v-6h6v6', 1),
+    bell: sv('M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0', 1),
+    swap: sv('M17 3l4 4-4 4M3 7h18M7 21l-4-4 4-4M21 17H3', 1),
+    chart: sv('M4 19h16M7 16v-5M12 16V7M17 16v-8', 1),
+    spark: sv('M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z')
   };
   G.orb = (aff) => el('span.orb.' + aff, { html: I[aff], title: G.L(G.AFF[aff]) });
   G.costEl = (cost) => el('span.cost', cost.map((a) => G.orb(a)));

@@ -8,7 +8,7 @@
     v: 1, created: Date.now(), name: '', lang: null, avatar: 'h3_11', level: 1, xp: 0, shards: 300, boosters: 0, pity: 0, packs: {}, frags: {},
     collection: {}, decks: [], mastery: {}, calendar: { day: 0, last: null, cycle: 1 }, essences: 0, runesOwned: {}, runePages: [], runeIntro: false, cup: null, cupHistory: [], trophies: [], activeDeck: null, mmr: 900, peak: 900, skill: 0.42, rep: 60, streak: 0, mmrHist: [900],
     stats: { matches: 0, wins: 0, losses: 0, draws: 0, rankedWins: 0, rankedMatches: 0, quickWins: 0, advWins: 0, trainMatches: 0, spectated: 0, kos: 0, kosAff: {}, dmg: 0, maxHit: 0, prizes: 0, perfect: 0, comebacks: 0, winReasons: {}, ascends: 0, conds: {}, heals: 0, effects: 0, relics: 0, actions: 0, gods: {}, played: {}, boosters: 0, legendsPulled: 0, decksBuilt: 0, bestStreak: 0, fastWin: 999, legendKos: 0, winsAff: {}, abilities: 0, retreats: 0, markers: 0, turns: 0, concedes: 0, attacks: 0 },
-    ach: {}, history: [], daily: null, lastSeenNews: null, settings: { music: 0.55, sfx: 0.85, speed: 1, particles: 'high', gore: true, privacy: true, confirmEnd: true, fullscreen: false }, tutorialDone: false, starter: null, inMatch: null, onboarded: false
+    ach: {}, history: [], daily: null, lastSeenNews: null, market: null, notifs: [], notifRead: {}, settings: { music: 0.55, sfx: 0.85, speed: 1, particles: 'high', gore: true, privacy: true, confirmEnd: true, fullscreen: false }, tutorialDone: false, starter: null, inMatch: null, onboarded: false
   });
   function merge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) merge(a[k], b[k]); else a[k] = b[k]; } return a; }
   P.load = () => { const d = G.store.get(KEY, null); P.d = d ? merge(P.defaults(), d) : P.defaults(); if (P.d.boosters > 0) { P.d.packs.basic = (P.d.packs.basic || 0) + P.d.boosters; P.d.boosters = 0; } return P.d; };
@@ -18,15 +18,18 @@
   P.reset = () => { G.store.del(KEY); P.load(); };
   P.own = (id) => (G.CARDS[id] && G.CARDS[id].kind === 'charge') ? 99 : (P.d.collection[id] || 0);
   P.addCard = (id, n) => { const c = G.CARDS[id]; const lim = G.copyLimit(c); P.d.collection[id] = Math.min(lim, (P.d.collection[id] || 0) + (n || 1)); };
+  P.removeCard = (id, n) => { const cur = P.d.collection[id] || 0; const nxt = Math.max(0, cur - (n || 1)); if (nxt > 0) P.d.collection[id] = nxt; else delete P.d.collection[id]; return cur - nxt; };
+  P.inDecksMax = (id) => (P.d.decks || []).reduce((m, dk) => Math.max(m, P.countIn(dk.cards || [], id)), 0);
   P.uniqueOwned = () => Object.keys(P.d.collection).filter((id) => P.d.collection[id] > 0).length;
   P.collectible = () => G.CARD_ORDER.filter((id) => G.CARDS[id].kind !== 'charge');
 
   // ---------- Santuário: boosters, fragmentos e forja ----------
   P.DUST = { C: 2, U: 5, R: 12, E: 30, L: 60 };          // Essência por cópia acima do limite
   P.CRAFT = { C: 5, U: 10, R: 20, E: 40, L: 80 };        // fragmentos para forjar
+  P.FRAG_ESS = { C: 1, U: 2, R: 4, E: 8, L: 15 };        // Essência por fragmento excedente
   P.FRAG_AMT = { C: [5, 10], U: [4, 8], R: [4, 8], E: [3, 7], L: [3, 6] };
   P.PITY = 150; // rede de segurança oculta (não é exibida)
-  const RORD = ['C', 'U', 'R', 'E', 'L'];
+  const RORD = P.RORD = ['C', 'U', 'R', 'E', 'L'];
   const W = P.W = { C: { C: 1 }, U: { U: 1 }, RP: { R: 0.922, E: 0.07, L: 0.008 }, CU: { C: 0.7, U: 0.3 }, EP: { E: 0.92, L: 0.08 }, R: { R: 1 }, E: { E: 1 }, L: { L: 1 }, TAG: { C: 0.5, U: 0.35, R: 0.13, E: 0.02 }, VAR: { U: 0.62, R: 0.32, E: 0.055, L: 0.005 }, FR: { C: 0.36, U: 0.28, R: 0.22, E: 0.10, L: 0.04 }, FRR: { R: 0.62, E: 0.28, L: 0.10 } };
   const coll = () => P.collectible().map((id) => G.CARDS[id]);
   const F = {
@@ -101,6 +104,50 @@
   // teto de cartas raras nos decks da CPU, de acordo com o nível do jogador (mesma realidade de coleção)
   P.aiCap = () => { const l = P.d.level; return { L: l < 8 ? 0 : l < 20 ? 1 : 2, E: l < 5 ? 1 : l < 15 ? 2 : 4, R: l < 5 ? 4 : l < 15 ? 7 : 12 }; };
   P.craftableCount = () => Object.keys(P.d.frags || {}).filter((id) => P.canCraft(id)).length;
+  // conversão de fragmentos excedentes (coleção cheia ou acima do necessário para fechar o limite)
+  P.excessFrags = (id) => {
+    const c = G.CARDS[id]; if (!c || c.kind === 'charge') return 0;
+    const have = (P.d.frags && P.d.frags[id]) || 0; if (have <= 0) return 0;
+    const needCopies = Math.max(0, G.copyLimit(c) - P.own(id));
+    const maxUseful = needCopies * (P.CRAFT[c.rarity] || 10);
+    return Math.max(0, have - maxUseful);
+  };
+  P.excessFragEssence = (id) => {
+    const c = G.CARDS[id]; if (!c) return 0;
+    return P.excessFrags(id) * (P.FRAG_ESS[c.rarity] || 1);
+  };
+  P.excessFragSummary = () => {
+    const items = []; let totalFrags = 0, totalEss = 0;
+    Object.keys(P.d.frags || {}).forEach((id) => {
+      const c = G.CARDS[id]; if (!c) return;
+      const ex = P.excessFrags(id); if (ex <= 0) return;
+      const ess = ex * (P.FRAG_ESS[c.rarity] || 1);
+      items.push({ id, excess: ex, have: P.d.frags[id], ess, full: P.own(id) >= G.copyLimit(c), rate: P.FRAG_ESS[c.rarity] || 1 });
+      totalFrags += ex; totalEss += ess;
+    });
+    items.sort((a, b) => b.ess - a.ess || b.excess - a.excess);
+    return { items, totalFrags, totalEss };
+  };
+  P.convertExcessFrags = (id) => {
+    const ex = P.excessFrags(id); if (ex <= 0) return null;
+    const c = G.CARDS[id]; const ess = ex * (P.FRAG_ESS[c.rarity] || 1);
+    P.d.frags[id] -= ex; if (P.d.frags[id] <= 0) delete P.d.frags[id];
+    P.d.shards += ess;
+    P.d.stats.fragsConverted = (P.d.stats.fragsConverted || 0) + ex;
+    P.save();
+    return { id, frags: ex, ess };
+  };
+  P.convertAllExcessFrags = () => {
+    const sum = P.excessFragSummary(); if (!sum.totalFrags) return null;
+    sum.items.forEach((it) => {
+      P.d.frags[it.id] -= it.excess;
+      if (P.d.frags[it.id] <= 0) delete P.d.frags[it.id];
+    });
+    P.d.shards += sum.totalEss;
+    P.d.stats.fragsConverted = (P.d.stats.fragsConverted || 0) + sum.totalFrags;
+    P.save();
+    return { cards: sum.items.length, frags: sum.totalFrags, ess: sum.totalEss };
+  };
 
   // ---------- decks ----------
   P.newDeckId = () => 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1000);

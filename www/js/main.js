@@ -36,6 +36,7 @@
       d.inMatch = null; G.Prog.save(); setTimeout(() => G.ui.toast(G.t('abandon')), 700);
     }
     G.App.go('hub');
+    if (G.Notif && G.Notif.startTicker) G.Notif.startTicker();
     G.applyGfx(); if (G.Prog.calCanClaim()) setTimeout(() => G.ui.toast(G.t('cal.waiting')), 1400);
     // sincronização automática na nuvem (GitHub Gist)
     if (G.Sync && G.Sync.isConnected() && G.Sync.cfg().auto && navigator.onLine !== false) {
