@@ -6,16 +6,16 @@
 
   G.NEWS = [
     {
-      id: 'v1_16_0_market',
-      version: 'v2.3.0',
+      id: 'v1_16_1_market',
+      version: 'v2.3.1',
       date: L('19 Dez 2026', 'Dec 19, 2026'),
-      tag: L('Economia Viva · Mercado & Notificações', 'Live Economy · Market & Notifications'),
-      title: L('O Grande Mercado de Orvalon, Mestre Aldous & Central de Notificações!', 'The Grand Market of Orvalon, Master Aldous & Notifications Center!'),
+      tag: L('Economia Viva · Coroas & Leilões ao Vivo', 'Live Economy · Crowns & Live Auctions'),
+      title: L('O Grande Mercado de Orvalon, Coroas, Leilões ao Vivo & Mestre Aldous!', 'The Grand Market of Orvalon, Crowns, Live Auctions & Master Aldous!'),
       bannerUi: 'merchant',
       bannerArt: 'h5_08',
       summary: L(
-        'As portas do Mercado de Valcoroa estão abertas! Agora você pode limpar sua coleção convertendo fragmentos excedentes em Essência, negociar compras e vendas com jogadores fictícios em uma economia viva baseada nas chances reais de cada booster, fazer trocas ao vivo com voltas em Essência, contar com os conselhos personalizados de Mestre Aldous e acompanhar tudo pela nova Central de Notificações!',
-        'The gates of Valcrown’s Market are open! You can now clean up your collection by converting excess fragments into Essence, negotiate buys and sales with community players in a live economy grounded in real booster drop odds, make live trades with Essence differences, get personalized advice from Master Aldous, and track everything via the new Notifications Center!'
+        'O Mercado de Valcoroa chegou com sua própria moeda exclusiva — as Coroas! Boosters continuam 100% em Essência, enquanto vendas, trocas e os novos Leilões Orgânicos ao Vivo giram em Coroas, com preços ancorados no custo real de booster, negociantes linha-dura em tempo real (30 min a horas) e os conselhos de Mestre Aldous!',
+        'Valcrown’s Market arrives with its own dedicated currency — Crowns! Boosters stay 100% in Essence, while sales, trades and the new Organic Live Auctions run on Crowns, priced from real booster pull costs, with realistic hardball haggling (30m to hours) and advice from Master Aldous!'
       ),
       spotlights: [
         {
@@ -50,6 +50,7 @@
             L('Central de Notificações (sino no topo): receba alertas de vendas, ofertas, contrapropostas, lembretes de Campeonato (para não perder por W.O.), Novidades e Ciclo das Luas.', 'Notifications Center (top bell): get alerts for sales, offers, counter-offers, Championship reminders, News and Cycle of Moons.')
           ],
           buttons: [
+            { nav: ['market', 'auctions'], label: L('Ir para Leilões ao Vivo', 'Go to Live Auctions') },
             { nav: ['market', 'sales'], label: L('Explorar Vendas', 'Browse Sales') },
             { nav: ['market', 'trades'], label: L('Ir para Trocas', 'Go to Trades') }
           ]

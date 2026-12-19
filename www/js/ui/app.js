@@ -125,7 +125,7 @@
         }) : null));
     const latestNews = G.NEWS && G.NEWS[0];
     const hasUnreadNews = !!(latestNews && d.lastSeenNews !== latestNews.id);
-    const mode = (k, art, desc, fn, badge) => el('button.mode', { onclick: fn }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl(art)})` } }), badge ? el('span.nbadge', badge) : null, el('div.in', el('h3', t('mode.' + k)), el('small', t(desc))));
+    const mode = (k, art, desc, fn, badge, isUi) => el('button.mode', { onclick: fn }, el('div.bg', { style: { backgroundImage: `url(${isUi ? G.uiUrl(art) : G.artUrl(art)})`, backgroundPosition: isUi ? 'center 18%' : 'center' } }), badge ? el('span.nbadge', badge) : null, el('div.in', el('h3', t('mode.' + k)), el('small', t(desc))));
     const cta = el('button.cta', { onclick: () => App.setup('ranked') }, el('div.bg', { style: { backgroundImage: `url(${G.artUrl('h2_15')})` } }), el('div.shade'),
       el('div.in', el('h2', t('mode.ranked')), el('div.row', el('span.rankb', { style: { color: r.t.color } }, r.label), el('small.muted', d.mmr + ' ' + t('mmr'))), el('p', t('mode.rankedDesc'))));
     const sc = el('div.scroll',
@@ -134,7 +134,7 @@
       cta,
       el('div.modes',
         mode('news', (latestNews && latestNews.bannerArt) || 'h5_01', 'mode.newsDesc', () => App.go('news'), hasUnreadNews ? t('news.newBadge') : null),
-        mode('market', 'h5_08', 'mode.marketDesc', () => App.go('market')),
+        mode('market', 'merchant', 'mode.marketDesc', () => App.go('market'), null, true),
         mode('mp', 'h2_09', 'mode.mpDesc', () => App.go('multiplayer')),
         mode('quick', 'h2_12', 'mode.quickDesc', () => App.setup('quick')),
         mode('adv', 'h3_21', 'mode.advDesc', () => App.setup('adv')),

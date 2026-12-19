@@ -1,15 +1,17 @@
-/* Almas de Orvalon — motor de economia viva, chances reais de boosters, mercado (vendas/trocas/negociação) e conselheiro Mestre Aldous */
+/* Almas de Orvalon — motor de economia viva (Coroas), chances reais de boosters, vendas/negociação realista, trocas, leilões orgânicos ao vivo e Mestre Aldous */
 (function (root) {
   const G = root.G;
   const M = G.Market = {};
-  const FEE = M.FEE = 0.05; // 5% taxa do Mercado
+  const FEE = M.FEE = 0.05; // 5% taxa do Mercado / Leiloeiro
   const RORD = ['C', 'U', 'R', 'E', 'L'];
-  const RARITY_ANCHOR = { C: 35, U: 95, R: 280, E: 880, L: 2600 };
+  // Preços em Coroas ancorados ao custo esperado real em boosters (sem aposentar os boosters!)
+  const RARITY_ANCHOR = { C: 85, U: 240, R: 760, E: 2500, L: 8200 };
   const RARITY_TYPICAL_COST = { C: 3500, U: 12000, R: 18000, E: 55000, L: 110000 };
   const RECENT_HOT = new Set(['h5_08', 'h5_08v', 'h5_04', 'h5_04v', 'h5_05', 'h5_05v', 'h5_06', 'h5_06v', 'h5_07', 'h5_07v', 'h5_01', 'h5_01v', 'h5_02', 'h5_02v', 'h5_03', 'h5_03v', 't1_05', 't1_10']);
 
   const L = (pt, en) => (G.lang === 'en' ? en : pt);
-  const round5 = (n) => Math.max(15, Math.round(n / 5) * 5);
+  const MIN = 60 * 1000;
+  const round5 = (n) => Math.max(25, Math.round(n / 5) * 5);
 
   // ---------- 1. Mapeamento exato das chances de cada carta em todos os boosters ----------
   let _oddsCache = null;
@@ -25,9 +27,8 @@
     const wOf = (s) => (typeof s.w === 'string' ? P.W[s.w] : s.w);
 
     P.PACKS.forEach((pack) => {
-      // Probabilidade direta por carta neste pacote (considerando todos os slots de cartas)
-      const noDropProb = {}; // id -> probabilidade de NÃO sair em nenhum slot deste pack
-      const expCopies = {};  // id -> cópias esperadas (cartas + equivalência de fragmentos)
+      const noDropProb = {};
+      const expCopies = {};
 
       (pack.slots || []).forEach((s) => {
         const pool = cards.filter(s.f);
@@ -54,12 +55,9 @@
         });
       });
 
-      // Contribuição de fragmentos (peso menor para custo efetivo, mas não conta como drop direto de carta)
       const fragEquiv = {};
       const frSlots = (pack.frag || []).map((s) => ({ s, mult: 1 }));
-      if (pack.bonusFrag) {
-        frSlots.push({ s: { n: 1, w: 'FR', f: pack.bonusFragF || (() => true) }, mult: pack.bonusFrag });
-      }
+      if (pack.bonusFrag) frSlots.push({ s: { n: 1, w: 'FR', f: pack.bonusFragF || (() => true) }, mult: pack.bonusFrag });
       frSlots.forEach(({ s, mult }) => {
         const pool = cards.filter(s.f);
         if (!pool.length) return;
@@ -78,9 +76,7 @@
           const avgF = (P.FRAG_AMT[actualR][0] + P.FRAG_AMT[actualR][1]) / 2;
           const craftNeed = P.CRAFT[actualR] || 10;
           const pFrag = (rw / bucket.length) * s.n * mult * (avgF / craftNeed);
-          bucket.forEach((c) => {
-            fragEquiv[c.id] = (fragEquiv[c.id] || 0) + pFrag;
-          });
+          bucket.forEach((c) => { fragEquiv[c.id] = (fragEquiv[c.id] || 0) + pFrag; });
         });
       });
 
@@ -103,7 +99,6 @@
       const byCost = o.packs.slice().sort((a, b) => a.costPerCopy - b.costPerCopy);
       o.cheapestPack = byCost[0] || null;
       const effCost = o.cheapestPack ? o.cheapestPack.costPerCopy : 150000;
-      // Escala logarítmica 5..99 de dificuldade real (baseada no custo esperado em Essência para tirar 1 cópia)
       o.difficulty = G.clamp(Math.round(32 * Math.log10(Math.max(10, effCost / 180)) + (o.cheapestPack && o.cheapestPack.lvl >= 5 ? 7 : 0)), 8, 99);
       o.scarcity = G.clamp(Math.round(o.difficulty * 0.92 + (o.basicProb < 0.003 ? 8 : 0)), 5, 99);
     });
@@ -111,10 +106,9 @@
     _oddsCache = map;
     return map;
   };
-
   M.oddsOf = (id) => M.computeOdds()[id] || null;
 
-  // ---------- 2. Precificação justa, oferta, demanda e histórico 7 dias ----------
+  // ---------- 2. Precificação justa em Coroas, oferta, demanda e histórico 7 dias ----------
   function cardPowerFactor(c) {
     if (!c) return 1;
     let sc = 1.0;
@@ -127,24 +121,22 @@
       if (c.aff === 'neu') sc += 0.10;
     } else if (c.kind === 'god') sc += 0.14;
     else if (c.kind === 'trap') sc += 0.08;
-    if (c.variantOf) sc += 0.16;
-    if (c.legend) sc += 0.14;
-    return G.clamp(sc, 0.85, 1.48);
+    if (c.variantOf) sc += 0.18;
+    if (c.legend) sc += 0.16;
+    return G.clamp(sc, 0.86, 1.52);
   }
 
   function dayPriceFor(id, day) {
     const c = G.CARDS[id];
     const o = M.oddsOf(id);
-    if (!c || !o) return 50;
-    const anchor = RARITY_ANCHOR[c.rarity] || 50;
+    if (!c || !o) return 85;
+    const anchor = RARITY_ANCHOR[c.rarity] || 85;
     const typ = RARITY_TYPICAL_COST[c.rarity] || 15000;
     const cost = o.cheapestPack ? o.cheapestPack.costPerCopy : typ * 2;
-    // Cartas difíceis de sair em booster (ex.: Timmy) sobem significativamente de valor
-    const diffMult = G.clamp(Math.pow(cost / typ, 0.44), 0.74, 2.45);
-    const hotMult = RECENT_HOT.has(id) ? (id.startsWith('h5_08') ? 1.24 : 1.14) : 1.0;
+    const diffMult = G.clamp(Math.pow(cost / typ, 0.44), 0.78, 2.35);
+    const hotMult = RECENT_HOT.has(id) ? (id.startsWith('h5_08') ? 1.26 : 1.15) : 1.0;
     const pwr = cardPowerFactor(c);
 
-    // Flutuação orgânica diária (±8.5%)
     const h = G.hash('mkt:' + id);
     const wave = Math.sin(day * (0.28 + (h % 19) * 0.015) + (h % 314) / 50) * 0.055;
     const noise = (((G.hash(day + ':' + id) % 1000) / 500) - 1) * 0.035;
@@ -164,14 +156,12 @@
     const prev = hist[5] || price;
     const deltaPct = prev > 0 ? +(((price - prev) / prev) * 100).toFixed(1) : 0;
 
-    // Demanda (10..98, bem distribuída sem saturar em 99)
     const h = G.hash('dem:' + id);
     const dayPulse = Math.sin(today * 0.35 + (h % 628) / 100) * 6;
     const rBonus = { C: 18, U: 30, R: 46, E: 60, L: 70 }[c.rarity] || 30;
     const hotBonus = RECENT_HOT.has(id) ? (id.startsWith('h5_08') ? 16 : 10) : 0;
     const demand = G.clamp(Math.round(rBonus + (cardPowerFactor(c) - 0.95) * 24 + hotBonus + (o.scarcity * 0.14) + dayPulse + ((h % 7) - 3)), 10, 98);
 
-    // Oferta simulada em circulação (baseada no custo real de obtenção em boosters — raras/caras têm oferta baixa!)
     const effCost = o.cheapestPack ? o.cheapestPack.costPerCopy : 120000;
     const rawSupply = Math.round(380000 / Math.pow(Math.max(600, effCost), 1.05));
     const supMult = { C: 1.4, U: 1.05, R: 0.72, E: 0.45, L: 0.25 }[c.rarity] || 1;
@@ -181,8 +171,8 @@
     return {
       id,
       price,
-      resaleMin: round5(price * 0.88),
-      resaleMax: round5(price * 1.15),
+      resaleMin: round5(price * 0.90),
+      resaleMax: round5(price * 1.18),
       deltaPct,
       demand,
       supply,
@@ -193,18 +183,21 @@
 
   M.dashboard = function () {
     const all = G.Prog.collectible().map((id) => M.quote(id)).filter(Boolean);
-    const mostWanted = all.slice().sort((a, b) => b.demand - a.demand || b.price - a.price).slice(0, 12);
-    const mostExpensive = all.slice().sort((a, b) => b.price - a.price || b.odds.difficulty - a.odds.difficulty).slice(0, 12);
-    const highestSupply = all.slice().sort((a, b) => b.supply - a.supply || a.price - b.price).slice(0, 12);
-    const moversUp = all.slice().sort((a, b) => b.deltaPct - a.deltaPct).slice(0, 8);
-    return { mostWanted, mostExpensive, highestSupply, moversUp, totalCards: all.length };
+    return {
+      mostWanted: all.slice().sort((a, b) => b.demand - a.demand || b.price - a.price).slice(0, 12),
+      mostExpensive: all.slice().sort((a, b) => b.price - a.price || b.odds.difficulty - a.odds.difficulty).slice(0, 12),
+      highestSupply: all.slice().sort((a, b) => b.supply - a.supply || a.price - b.price).slice(0, 12),
+      moversUp: all.slice().sort((a, b) => b.deltaPct - a.deltaPct).slice(0, 8),
+      totalCards: all.length
+    };
   };
 
   // ---------- 3. Estado persistente do Mercado ----------
   function ensureState() {
     const d = G.Prog.d;
+    if (typeof d.crowns !== 'number' || Number.isNaN(d.crowns)) d.crowns = 250;
     if (!d.market || typeof d.market !== 'object') {
-      d.market = { listings: [], myListings: [], myBids: [], trades: [], myTrades: [], history: [], lastRefresh: 0 };
+      d.market = { v: 2, listings: [], myListings: [], myBids: [], trades: [], myTrades: [], auctions: [], history: [], lastRefresh: 0 };
     }
     const mk = d.market;
     mk.listings = mk.listings || [];
@@ -212,115 +205,123 @@
     mk.myBids = mk.myBids || [];
     mk.trades = mk.trades || [];
     mk.myTrades = mk.myTrades || [];
+    mk.auctions = mk.auctions || [];
     mk.history = mk.history || [];
-    if (!mk.listings.length || !mk.trades.length || (Date.now() - (mk.lastRefresh || 0)) > 20 * 60 * 1000) {
+    // Migração v1->v2 (preços recalibrados em Coroas)
+    if (mk.v !== 2) {
+      mk.v = 2;
+      mk.lastRefresh = 0;
+    }
+    if (!mk.listings.length || !mk.trades.length || (Date.now() - (mk.lastRefresh || 0)) > 45 * MIN) {
       M.refreshBoard(false);
     }
+    M.ensureAuctions(false);
     return mk;
   }
   M.state = ensureState;
 
-  const MOODS = ['flexible', 'firm', 'collector', 'urgent'];
+  // Maioria dos negociantes são linha-dura (firm 45%, collector 30%, flexible 18%, urgent 7%)
+  function pickMood(rng) {
+    const x = rng();
+    if (x < 0.45) return 'firm';
+    if (x < 0.75) return 'collector';
+    if (x < 0.93) return 'flexible';
+    return 'urgent';
+  }
   function pickFake(rng) {
     const f = G.Prog.fakes[rng.int(G.Prog.fakes.length)];
     return { id: f.id, name: f.name, avatar: f.avatar, level: f.level, mmr: G.Prog.fakeMmr(f, G.dayIndex()) };
   }
 
+  // Delay realista de resposta (30 min nos casos muito rápidos até 7 horas na maioria dos casos)
+  function realisticReplyDelay(online, mood) {
+    const r = Math.random();
+    if (mood === 'urgent' || (online && r < 0.28)) {
+      return (30 + Math.floor(Math.random() * 26)) * MIN; // 30–55 min
+    }
+    if (online || r < 0.68) {
+      return (75 + Math.floor(Math.random() * 135)) * MIN; // 1h15–3h30
+    }
+    return (210 + Math.floor(Math.random() * 210)) * MIN; // 3h30–7h
+  }
+
   M.refreshBoard = function (save) {
     const d = G.Prog.d;
-    const mk = d.market = d.market || { listings: [], myListings: [], myBids: [], trades: [], myTrades: [], history: [], lastRefresh: 0 };
-    const slot = Math.floor(Date.now() / (15 * 60 * 1000));
+    const mk = d.market = d.market || { v: 2, listings: [], myListings: [], myBids: [], trades: [], myTrades: [], auctions: [], history: [], lastRefresh: 0 };
+    const slot = Math.floor(Date.now() / (30 * MIN));
     const rng = G.rng((slot * 2654435761 ^ (Date.now() & 0xffff)) >>> 0);
     const allIds = G.Prog.collectible();
     const byR = { C: [], U: [], R: [], E: [], L: [] };
     allIds.forEach((id) => { const r = G.CARDS[id].rarity; if (byR[r]) byR[r].push(id); });
 
-    // Preserva anúncios onde o jogador tem negociação em andamento
     const activeBidIds = new Set((mk.myBids || []).filter((b) => b.status === 'waiting' || b.status === 'counter').map((b) => b.listingId));
     const kept = (mk.listings || []).filter((l) => activeBidIds.has(l.id) && !l.sold);
 
-    // Gera ~40 anúncios realistas (raras e épicas em destaque, algumas lendárias caras, poucas pechinchas)
-    const plan = [
-      ['L', 4], ['E', 10], ['R', 12], ['U', 9], ['C', 6]
-    ];
+    const plan = [['L', 4], ['E', 10], ['R', 12], ['U', 9], ['C', 6]];
     const listings = kept.slice();
     const now = Date.now();
-    // Garante 1 carta hot/difícil (como Timmy ou Natal) frequentemente no mercado
-    const hotPick = Array.from(RECENT_HOT)[rng.int(RECENT_HOT.size)];
-    if (hotPick && !listings.some((l) => l.cardId === hotPick)) {
-      const q = M.quote(hotPick);
-      const mood = MOODS[rng.int(MOODS.length)];
-      const mult = 0.96 + rng() * 0.24;
+
+    const makeListing = (cardId, tag) => {
+      const q = M.quote(cardId);
+      const mood = pickMood(rng);
+      const roll = rng();
+      let mult;
+      // Pechinchas são bem raras (5%); maioria pede justo ou acima
+      if (roll < 0.05) mult = 0.89 + rng() * 0.05;
+      else if (roll < 0.65) mult = 0.98 + rng() * 0.14;
+      else mult = 1.12 + rng() * 0.24;
       const ask = round5(q.price * mult);
-      listings.push({
-        id: 'ml_' + now.toString(36) + '_h',
-        cardId: hotPick,
+      // Negociantes linha-dura têm piso mínimo bem próximo do pedido
+      const floorFactor = mood === 'urgent' ? 0.86 : mood === 'flexible' ? 0.91 : mood === 'firm' ? 0.95 : 0.975;
+      return {
+        id: 'ml_' + now.toString(36) + '_' + tag + '_' + rng.int(999),
+        cardId,
         seller: pickFake(rng),
         askPrice: ask,
-        minPrice: round5(ask * (mood === 'urgent' ? 0.80 : mood === 'flexible' ? 0.86 : mood === 'firm' ? 0.93 : 0.96)),
+        minPrice: round5(Math.max(q.price * 0.88, ask * floorFactor)),
         mood,
-        online: rng() < 0.65,
-        postedAt: now - rng.int(45 * 60 * 1000),
+        online: rng() < 0.38,
+        postedAt: now - rng.int(180 * MIN),
         sold: false
-      });
-    }
+      };
+    };
+
+    const hotPick = Array.from(RECENT_HOT)[rng.int(RECENT_HOT.size)];
+    if (hotPick && !listings.some((l) => l.cardId === hotPick)) listings.push(makeListing(hotPick, 'h'));
 
     plan.forEach(([r, count]) => {
       const pool = byR[r];
       for (let i = 0; i < count && pool.length; i++) {
-        const cardId = pool[rng.int(pool.length)];
-        const q = M.quote(cardId);
-        const mood = MOODS[rng.int(MOODS.length)];
-        // Maioria próximo ao justo, raras pechinchas (8% de chance), alguns acima
-        const roll = rng();
-        let mult;
-        if (roll < 0.08) mult = 0.84 + rng() * 0.08;
-        else if (roll < 0.72) mult = 0.94 + rng() * 0.16;
-        else mult = 1.12 + rng() * 0.22;
-        const ask = round5(q.price * mult);
-        const floorFactor = mood === 'urgent' ? 0.80 : mood === 'flexible' ? 0.86 : mood === 'firm' ? 0.93 : 0.96;
-        listings.push({
-          id: 'ml_' + now.toString(36) + '_' + r + i + '_' + rng.int(999),
-          cardId,
-          seller: pickFake(rng),
-          askPrice: ask,
-          minPrice: round5(Math.max(q.price * 0.78, ask * floorFactor)),
-          mood,
-          online: rng() < 0.62,
-          postedAt: now - rng.int(90 * 60 * 1000),
-          sold: false
-        });
+        listings.push(makeListing(pool[rng.int(pool.length)], r + i));
       }
     });
 
-    // Gera ~22 pedidos de troca abertos (com ou sem volta em Essência)
     const trades = [];
     for (let i = 0; i < 22; i++) {
       const rPick = rng();
       const r = rPick < 0.09 ? 'L' : rPick < 0.32 ? 'E' : rPick < 0.62 ? 'R' : rPick < 0.86 ? 'U' : 'C';
       const pool = byR[r];
       const offerId = pool[rng.int(pool.length)];
-      // Procura uma carta de raridade igual ou vizinha
       const wantR = (rng() < 0.72 || r === 'L') ? r : RORD[G.clamp(RORD.indexOf(r) + (rng() < 0.5 ? 1 : -1), 0, 4)];
       const wPool = byR[wantR].filter((x) => x !== offerId);
       const wantId = wPool[rng.int(wPool.length)] || offerId;
       const vOffer = M.quote(offerId).price;
       const vWant = M.quote(wantId).price;
       const diff = vWant - vOffer;
-      let offerEss = 0, wantEss = 0;
-      if (diff > 25) offerEss = round5(diff * (0.85 + rng() * 0.22));
-      else if (diff < -25) wantEss = round5(Math.abs(diff) * (0.85 + rng() * 0.22));
-      else if (rng() < 0.2) wantEss = round5(20 + rng() * 40);
+      let offerCrowns = 0, wantCrowns = 0;
+      if (diff > 40) offerCrowns = round5(diff * (0.88 + rng() * 0.18));
+      else if (diff < -40) wantCrowns = round5(Math.abs(diff) * (0.94 + rng() * 0.18));
+      else if (rng() < 0.25) wantCrowns = round5(60 + rng() * 120);
       trades.push({
         id: 'mt_' + now.toString(36) + '_' + i + '_' + rng.int(999),
         trader: pickFake(rng),
         offerCards: [offerId],
-        offerEss,
+        offerCrowns,
         wantCards: [wantId],
-        wantEss,
-        mood: MOODS[rng.int(MOODS.length)],
-        online: rng() < 0.68,
-        postedAt: now - rng.int(70 * 60 * 1000),
+        wantCrowns,
+        mood: pickMood(rng),
+        online: rng() < 0.45,
+        postedAt: now - rng.int(120 * MIN),
         done: false
       });
     }
@@ -332,21 +333,20 @@
     return mk;
   };
 
-  // ---------- 4. Compra direta e negociação de compra (com resposta assíncrona) ----------
+  // ---------- 4. Compra direta e negociação linha-dura (em Coroas) ----------
   M.buyNow = function (listingId) {
     const mk = ensureState();
     const l = mk.listings.find((x) => x.id === listingId && !x.sold);
     if (!l) return { ok: false, err: L('Este anúncio não está mais disponível.', 'This listing is no longer available.') };
     const c = G.CARDS[l.cardId];
     if (G.Prog.own(l.cardId) >= G.copyLimit(c)) return { ok: false, err: L('Você já atingiu o limite de cópias desta carta.', 'You already reached the copy limit for this card.') };
-    if (G.Prog.d.shards < l.askPrice) return { ok: false, err: L('Essência insuficiente.', 'Not enough Essence.') };
+    if ((G.Prog.d.crowns || 0) < l.askPrice) return { ok: false, err: L('Coroas insuficientes.', 'Not enough Crowns.') };
 
-    G.Prog.d.shards -= l.askPrice;
+    G.Prog.d.crowns -= l.askPrice;
     G.Prog.addCard(l.cardId, 1);
     l.sold = true;
     mk.history.unshift({ type: 'buy', cardId: l.cardId, price: l.askPrice, other: l.seller.name, at: Date.now() });
     mk.history = mk.history.slice(0, 40);
-    // Encerra eventuais bids abertos nesse anúncio
     mk.myBids.forEach((b) => { if (b.listingId === listingId && (b.status === 'waiting' || b.status === 'counter')) b.status = 'accepted'; });
     G.Prog.save();
     return { ok: true, cardId: l.cardId, price: l.askPrice };
@@ -358,12 +358,11 @@
     if (!l) return { ok: false, err: L('Anúncio indisponível.', 'Listing unavailable.') };
     const c = G.CARDS[l.cardId];
     if (G.Prog.own(l.cardId) >= G.copyLimit(c)) return { ok: false, err: L('Você já atingiu o limite de cópias desta carta.', 'You already reached the copy limit for this card.') };
-    offerPrice = Math.max(10, Math.round(offerPrice));
-    if (G.Prog.d.shards < offerPrice) return { ok: false, err: L('Você precisa ter essa Essência disponível para ofertar.', 'You need that much Essence available to bid.') };
+    offerPrice = Math.max(25, Math.round(offerPrice));
+    if ((G.Prog.d.crowns || 0) < offerPrice) return { ok: false, err: L('Você precisa ter essas Coroas disponíveis para ofertar.', 'You need that many Crowns available to bid.') };
 
     const now = Date.now();
-    // Delay realista: 7–19s se online, 25–65s se ocupado/ausente
-    const delay = l.online ? (7000 + Math.floor(Math.random() * 12000)) : (25000 + Math.floor(Math.random() * 40000));
+    const delay = realisticReplyDelay(l.online, l.mood);
     let bid = mk.myBids.find((b) => b.listingId === listingId && (b.status === 'counter' || b.status === 'waiting'));
     if (bid) {
       if (bid.status === 'waiting') return { ok: false, err: L('Aguarde a resposta do vendedor antes de enviar outra oferta.', 'Wait for the seller’s reply before sending another offer.') };
@@ -371,7 +370,7 @@
       bid.status = 'waiting';
       bid.round = (bid.round || 1) + 1;
       bid.nextReplyAt = now + delay;
-      bid.history.push({ who: 'you', price: offerPrice, text: L(`Contraproposta: ${G.fmtN(offerPrice)} Essência.`, `Counter-offer: ${G.fmtN(offerPrice)} Essence.`), at: now });
+      bid.history.push({ who: 'you', price: offerPrice, text: L(`Contraproposta: ${G.fmtN(offerPrice)} Coroas.`, `Counter-offer: ${G.fmtN(offerPrice)} Crowns.`), at: now });
     } else {
       bid = {
         id: 'bid_' + now.toString(36) + '_' + Math.floor(Math.random() * 999),
@@ -386,13 +385,13 @@
         status: 'waiting',
         round: 1,
         nextReplyAt: now + delay,
-        history: [{ who: 'you', price: offerPrice, text: L(`Ofereceu ${G.fmtN(offerPrice)} Essência por ${G.L(c.name)}.`, `Offered ${G.fmtN(offerPrice)} Essence for ${G.L(c.name)}.`), at: now }]
+        history: [{ who: 'you', price: offerPrice, text: L(`Ofereceu ${G.fmtN(offerPrice)} Coroas por ${G.L(c.name)}.`, `Offered ${G.fmtN(offerPrice)} Crowns for ${G.L(c.name)}.`), at: now }]
       };
       mk.myBids.unshift(bid);
       mk.myBids = mk.myBids.slice(0, 25);
     }
     G.Prog.save();
-    return { ok: true, bid, online: l.online };
+    return { ok: true, bid, etaMin: Math.round(delay / MIN) };
   };
 
   M.acceptSellerCounter = function (bidId) {
@@ -402,12 +401,12 @@
     const price = bid.sellerOffer;
     const c = G.CARDS[bid.cardId];
     if (G.Prog.own(bid.cardId) >= G.copyLimit(c)) return { ok: false, err: L('Limite de cópias atingido.', 'Copy limit reached.') };
-    if (G.Prog.d.shards < price) return { ok: false, err: L('Essência insuficiente.', 'Not enough Essence.') };
+    if ((G.Prog.d.crowns || 0) < price) return { ok: false, err: L('Coroas insuficientes.', 'Not enough Crowns.') };
 
-    G.Prog.d.shards -= price;
+    G.Prog.d.crowns -= price;
     G.Prog.addCard(bid.cardId, 1);
     bid.status = 'accepted';
-    bid.history.push({ who: 'you', price, text: L(`Aceitou a contraproposta de ${G.fmtN(price)} Essência!`, `Accepted counter-offer of ${G.fmtN(price)} Essence!`), at: Date.now() });
+    bid.history.push({ who: 'you', price, text: L(`Aceitou a contraproposta de ${G.fmtN(price)} Coroas!`, `Accepted counter-offer of ${G.fmtN(price)} Crowns!`), at: Date.now() });
     const l = mk.listings.find((x) => x.id === bid.listingId);
     if (l) l.sold = true;
     mk.history.unshift({ type: 'buy', cardId: bid.cardId, price, other: bid.seller.name, at: Date.now() });
@@ -425,20 +424,23 @@
     return true;
   };
 
-  // ---------- 5. Anunciar cartas do jogador para venda (com compradores fictícios e negociação) ----------
+  // ---------- 5. Anunciar cartas do jogador para venda (em Coroas) ----------
   M.listCardForSale = function (cardId, price) {
     const mk = ensureState();
     const c = G.CARDS[cardId];
     if (!c || c.kind === 'charge') return { ok: false, err: L('Carta inválida.', 'Invalid card.') };
     if (G.Prog.own(cardId) < 1) return { ok: false, err: L('Você não possui cópias desta carta.', 'You do not own copies of this card.') };
-    price = Math.max(15, Math.round(price));
+    price = Math.max(25, Math.round(price));
     const q = M.quote(cardId);
     const ratio = price / q.price;
     const now = Date.now();
 
-    // Retém a carta em custódia enquanto anunciada
     G.Prog.removeCard(cardId, 1);
-    const baseWait = ratio <= 0.92 ? 18000 : ratio <= 1.08 ? 32000 : ratio <= 1.25 ? 55000 : 90000;
+    // Tempo realista de exposição até o primeiro interessado (35 min a várias horas)
+    const baseWait = ratio <= 0.92 ? (35 + Math.floor(Math.random() * 55)) * MIN
+      : ratio <= 1.08 ? (65 + Math.floor(Math.random() * 125)) * MIN
+        : ratio <= 1.25 ? (150 + Math.floor(Math.random() * 210)) * MIN
+          : (240 + Math.floor(Math.random() * 300)) * MIN;
     const item = {
       id: 'my_' + now.toString(36) + '_' + Math.floor(Math.random() * 999),
       cardId,
@@ -447,7 +449,7 @@
       listedAt: now,
       status: 'active',
       offers: [],
-      nextCheckAt: now + baseWait + Math.floor(Math.random() * 25000)
+      nextCheckAt: now + baseWait
     };
     mk.myListings.unshift(item);
     G.Prog.save();
@@ -468,8 +470,8 @@
     const mk = ensureState();
     const l = mk.myListings.find((x) => x.id === id && x.status === 'active');
     if (!l) return false;
-    l.price = Math.max(15, Math.round(newPrice));
-    l.nextCheckAt = Date.now() + 18000 + Math.floor(Math.random() * 20000);
+    l.price = Math.max(25, Math.round(newPrice));
+    l.nextCheckAt = Date.now() + (35 + Math.floor(Math.random() * 70)) * MIN;
     G.Prog.save();
     return true;
   };
@@ -484,7 +486,7 @@
 
     if (action === 'accept') {
       const net = Math.max(1, Math.round(off.price * (1 - FEE)));
-      G.Prog.d.shards += net;
+      G.Prog.d.crowns = (G.Prog.d.crowns || 0) + net;
       off.status = 'accepted';
       l.status = 'sold';
       l.soldPrice = off.price;
@@ -505,132 +507,110 @@
     }
 
     if (action === 'counter') {
-      counterPrice = Math.max(15, Math.round(counterPrice));
-      const delay = 9000 + Math.floor(Math.random() * 26000);
+      counterPrice = Math.max(25, Math.round(counterPrice));
+      const delay = (30 + Math.floor(Math.random() * 120)) * MIN; // 30 min a 2h30
       off.status = 'waiting_buyer';
       off.yourCounter = counterPrice;
       off.nextReplyAt = now + delay;
-      off.history.push({ who: 'you', price: counterPrice, text: L(`Contraproposta enviada: ${G.fmtN(counterPrice)} Essência.`, `Counter-offer sent: ${G.fmtN(counterPrice)} Essence.`), at: now });
+      off.history.push({ who: 'you', price: counterPrice, text: L(`Contraproposta enviada: ${G.fmtN(counterPrice)} Coroas.`, `Counter-offer sent: ${G.fmtN(counterPrice)} Crowns.`), at: now });
       G.Prog.save();
-      return { ok: true, waiting: true };
+      return { ok: true, waiting: true, etaMin: Math.round(delay / MIN) };
     }
     return { ok: false };
   };
 
-  // ---------- 6. Trocas (diretas, personalizadas ao vivo e pedidos públicos) ----------
+  // ---------- 6. Trocas com volta em Coroas ----------
   M.executeOpenTrade = function (tradeId) {
     const mk = ensureState();
     const tr = mk.trades.find((x) => x.id === tradeId && !x.done);
     if (!tr) return { ok: false, err: L('Troca não disponível.', 'Trade unavailable.') };
-    // Verifica se o jogador possui todas as cartas pedidas e a volta em Essência
     const needCounts = {};
     tr.wantCards.forEach((id) => { needCounts[id] = (needCounts[id] || 0) + 1; });
     for (const id in needCounts) {
       if (G.Prog.own(id) < needCounts[id]) return { ok: false, err: L(`Você precisa ter ${G.L(G.CARDS[id].name)} para esta troca.`, `You need ${G.L(G.CARDS[id].name)} for this trade.`) };
     }
-    if (tr.wantEss > 0 && G.Prog.d.shards < tr.wantEss) return { ok: false, err: L('Essência insuficiente para a volta.', 'Not enough Essence for the difference.') };
+    const wCr = tr.wantCrowns || 0, oCr = tr.offerCrowns || 0;
+    if (wCr > 0 && (G.Prog.d.crowns || 0) < wCr) return { ok: false, err: L('Coroas insuficientes para a volta.', 'Not enough Crowns for the difference.') };
     for (const id of tr.offerCards) {
       if (G.Prog.own(id) >= G.copyLimit(G.CARDS[id])) return { ok: false, err: L(`Você já tem o limite de cópias de ${G.L(G.CARDS[id].name)}.`, `You already reached the copy limit of ${G.L(G.CARDS[id].name)}.`) };
     }
 
     tr.wantCards.forEach((id) => G.Prog.removeCard(id, 1));
     tr.offerCards.forEach((id) => G.Prog.addCard(id, 1));
-    G.Prog.d.shards = G.Prog.d.shards - (tr.wantEss || 0) + (tr.offerEss || 0);
+    G.Prog.d.crowns = (G.Prog.d.crowns || 0) - wCr + oCr;
     tr.done = true;
-    mk.history.unshift({ type: 'trade', offer: tr.wantCards, got: tr.offerCards, essDelta: (tr.offerEss || 0) - (tr.wantEss || 0), other: tr.trader.name, at: Date.now() });
+    mk.history.unshift({ type: 'trade', offer: tr.wantCards, got: tr.offerCards, crownsDelta: oCr - wCr, other: tr.trader.name, at: Date.now() });
     mk.history = mk.history.slice(0, 40);
     G.Prog.save();
     return { ok: true, trade: tr };
   };
 
-  // Avalia uma mesa de troca personalizada ao vivo (com volta em Essência para qualquer lado)
-  M.evaluateLiveTrade = function (offerCards, offerEss, wantCards, wantEss, trader) {
-    const valOf = (ids) => ids.reduce((s, id) => s + (M.quote(id) ? M.quote(id).price : 50), 0);
-    const youGive = valOf(offerCards) + (offerEss || 0);
-    const youGet = valOf(wantCards) + (wantEss || 0);
+  M.evaluateLiveTrade = function (offerCards, offerCrowns, wantCards, wantCrowns, trader) {
+    const valOf = (ids) => ids.reduce((s, id) => s + (M.quote(id) ? M.quote(id).price : 80), 0);
+    const youGive = valOf(offerCards) + (offerCrowns || 0);
+    const youGet = valOf(wantCards) + (wantCrowns || 0);
     const ratio = youGet > 0 ? youGive / youGet : 0;
-    const mood = (trader && trader.mood) || 'flexible';
-    const minAccept = mood === 'urgent' ? 0.90 : mood === 'flexible' ? 0.96 : mood === 'firm' ? 1.03 : 1.08;
-
-    // Jogadores não entregam Lendárias por montes de Comuns sem boa compensação
+    const mood = (trader && trader.mood) || 'firm';
+    // Negociantes mais linha-dura nas trocas também
+    const minAccept = mood === 'urgent' ? 0.94 : mood === 'flexible' ? 1.00 : mood === 'firm' ? 1.05 : 1.10;
     const hasHighWant = wantCards.some((id) => G.CARDS[id] && 'EL'.includes(G.CARDS[id].rarity));
     const hasHighOffer = offerCards.some((id) => G.CARDS[id] && 'EL'.includes(G.CARDS[id].rarity));
-    const rarityPenalty = (hasHighWant && !hasHighOffer && (offerEss || 0) < youGet * 0.5) ? 0.12 : 0;
+    const rarityPenalty = (hasHighWant && !hasHighOffer && (offerCrowns || 0) < youGet * 0.55) ? 0.14 : 0;
     const effectiveMin = minAccept + rarityPenalty;
 
     if (ratio >= effectiveMin) {
-      return {
-        decision: 'accept',
-        ratio,
-        msg: L('Fechado! Achei a troca bem justa — pode confirmar!', 'Deal! Looks fair to me — go ahead and confirm!')
-      };
+      return { decision: 'accept', ratio, msg: L('Negócio fechado! Proposta sólida — pode confirmar.', 'Deal! Solid offer — go ahead and confirm.') };
     }
-    if (ratio >= effectiveMin - 0.24) {
-      const gap = round5(Math.max(15, (youGet * effectiveMin) - youGive));
-      const newOfferEss = (offerEss || 0) + gap;
+    if (ratio >= effectiveMin - 0.18) {
+      const gap = round5(Math.max(25, (youGet * effectiveMin) - youGive));
+      const newOfferCrowns = (offerCrowns || 0) + gap;
       return {
-        decision: 'counter',
-        ratio,
-        counterOfferEss: newOfferEss,
-        counterWantEss: wantEss || 0,
-        msg: L(
-          `Quase lá! Se você colocar +${G.fmtN(gap)} Essência de volta (total ${G.fmtN(newOfferEss)}), eu topo na hora.`,
-          `Almost there! If you add +${G.fmtN(gap)} Essence (total ${G.fmtN(newOfferEss)}), we have a deal.`
-        )
+        decision: 'counter', ratio, counterOfferCrowns: newOfferCrowns, counterWantCrowns: wantCrowns || 0,
+        msg: L(`Não dá pra perder valor nessa carta. Coloca +${G.fmtN(gap)} Coroas de volta (total ${G.fmtN(newOfferCrowns)}) e fechamos.`, `I won't take a loss on this card. Add +${G.fmtN(gap)} Crowns (total ${G.fmtN(newOfferCrowns)}) and we have a deal.`)
       };
     }
     return {
-      decision: 'reject',
-      ratio,
-      msg: L(
-        'Essa proposta está muito desigual para o valor atual de mercado. Tente melhorar as cartas ou incluir Essência de volta.',
-        'That offer is too unbalanced for current market values. Try better cards or add Essence to bridge the gap.'
-      )
+      decision: 'reject', ratio,
+      msg: L('Fora de cogitação — essa oferta está bem abaixo do valor real de mercado.', 'No chance — that offer is well below real market value.')
     };
   };
 
-  M.commitLiveTrade = function (offerCards, offerEss, wantCards, wantEss, traderName) {
+  M.commitLiveTrade = function (offerCards, offerCrowns, wantCards, wantCrowns, traderName) {
     const mk = ensureState();
     const counts = {};
     offerCards.forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
     for (const id in counts) {
       if (G.Prog.own(id) < counts[id]) return { ok: false, err: L('Cópias insuficientes para trocar.', 'Not enough copies to trade.') };
     }
-    if ((offerEss || 0) > G.Prog.d.shards) return { ok: false, err: L('Essência insuficiente.', 'Not enough Essence.') };
+    if ((offerCrowns || 0) > (G.Prog.d.crowns || 0)) return { ok: false, err: L('Coroas insuficientes.', 'Not enough Crowns.') };
     for (const id of wantCards) {
       if (G.Prog.own(id) >= G.copyLimit(G.CARDS[id])) return { ok: false, err: L(`Limite de cópias atingido para ${G.L(G.CARDS[id].name)}.`, `Copy limit reached for ${G.L(G.CARDS[id].name)}.`) };
     }
     offerCards.forEach((id) => G.Prog.removeCard(id, 1));
     wantCards.forEach((id) => G.Prog.addCard(id, 1));
-    G.Prog.d.shards = G.Prog.d.shards - (offerEss || 0) + (wantEss || 0);
-    mk.history.unshift({ type: 'trade', offer: offerCards, got: wantCards, essDelta: (wantEss || 0) - (offerEss || 0), other: traderName || 'Invocador', at: Date.now() });
+    G.Prog.d.crowns = (G.Prog.d.crowns || 0) - (offerCrowns || 0) + (wantCrowns || 0);
+    mk.history.unshift({ type: 'trade', offer: offerCards, got: wantCards, crownsDelta: (wantCrowns || 0) - (offerCrowns || 0), other: traderName || 'Invocador', at: Date.now() });
     mk.history = mk.history.slice(0, 40);
     G.Prog.save();
     return { ok: true };
   };
 
-  // Publicar pedido de troca do próprio jogador (aguarda propostas assíncronas)
-  M.postMyTrade = function (offerCardId, offerEss, wantCardId, wantEss) {
+  M.postMyTrade = function (offerCardId, offerCrowns, wantCardId, wantCrowns) {
     const mk = ensureState();
     if (!offerCardId || !wantCardId || offerCardId === wantCardId) return { ok: false, err: L('Escolha duas cartas diferentes.', 'Pick two different cards.') };
     if (G.Prog.own(offerCardId) < 1) return { ok: false, err: L('Você não possui a carta oferecida.', 'You do not own the offered card.') };
-    offerEss = Math.max(0, Math.round(offerEss || 0));
-    wantEss = Math.max(0, Math.round(wantEss || 0));
-    if (offerEss > G.Prog.d.shards) return { ok: false, err: L('Essência insuficiente para a volta.', 'Not enough Essence.') };
+    offerCrowns = Math.max(0, Math.round(offerCrowns || 0));
+    wantCrowns = Math.max(0, Math.round(wantCrowns || 0));
+    if (offerCrowns > (G.Prog.d.crowns || 0)) return { ok: false, err: L('Coroas insuficientes para a volta.', 'Not enough Crowns.') };
 
     G.Prog.removeCard(offerCardId, 1);
-    if (offerEss > 0) G.Prog.d.shards -= offerEss;
+    if (offerCrowns > 0) G.Prog.d.crowns -= offerCrowns;
     const now = Date.now();
     const tr = {
       id: 'mytr_' + now.toString(36) + '_' + Math.floor(Math.random() * 999),
-      offerCards: [offerCardId],
-      offerEss,
-      wantCards: [wantCardId],
-      wantEss,
-      postedAt: now,
-      status: 'active',
-      proposals: [],
-      nextCheckAt: now + 26000 + Math.floor(Math.random() * 30000)
+      offerCards: [offerCardId], offerCrowns, wantCards: [wantCardId], wantCrowns,
+      postedAt: now, status: 'active', proposals: [],
+      nextCheckAt: now + (45 + Math.floor(Math.random() * 120)) * MIN
     };
     mk.myTrades.unshift(tr);
     G.Prog.save();
@@ -643,7 +623,7 @@
     if (!tr) return false;
     tr.status = 'cancelled';
     tr.offerCards.forEach((cid) => G.Prog.addCard(cid, 1));
-    if (tr.offerEss > 0) G.Prog.d.shards += tr.offerEss;
+    if (tr.offerCrowns > 0) G.Prog.d.crowns = (G.Prog.d.crowns || 0) + tr.offerCrowns;
     G.Prog.save();
     return true;
   };
@@ -654,24 +634,351 @@
     if (!tr) return { ok: false, err: L('Pedido de troca inativo.', 'Trade request inactive.') };
     const pr = (tr.proposals || []).find((p) => p.id === propId && p.status === 'pending');
     if (!pr) return { ok: false, err: L('Proposta não encontrada.', 'Proposal not found.') };
-    // Se a contraproposta pede mais Essência do que o já retido
-    const extraNeed = Math.max(0, (pr.askOfferEss || 0) - (tr.offerEss || 0));
-    if (extraNeed > G.Prog.d.shards) return { ok: false, err: L('Essência insuficiente para completar a volta.', 'Not enough Essence for the extra boot.') };
+    const extraNeed = Math.max(0, (pr.askOfferCrowns || 0) - (tr.offerCrowns || 0));
+    if (extraNeed > (G.Prog.d.crowns || 0)) return { ok: false, err: L('Coroas insuficientes para completar a volta.', 'Not enough Crowns for the extra boot.') };
     const wantId = tr.wantCards[0];
     if (G.Prog.own(wantId) >= G.copyLimit(G.CARDS[wantId])) return { ok: false, err: L('Você já tem o limite de cópias da carta pedida.', 'You already have the copy limit of the requested card.') };
 
-    if (extraNeed > 0) G.Prog.d.shards -= extraNeed;
-    if ((pr.giveEss || 0) > 0) G.Prog.d.shards += pr.giveEss;
+    if (extraNeed > 0) G.Prog.d.crowns -= extraNeed;
+    if ((pr.giveCrowns || 0) > 0) G.Prog.d.crowns = (G.Prog.d.crowns || 0) + pr.giveCrowns;
     G.Prog.addCard(wantId, 1);
     pr.status = 'accepted';
     tr.status = 'done';
-    mk.history.unshift({ type: 'trade', offer: tr.offerCards, got: tr.wantCards, essDelta: (pr.giveEss || 0) - (pr.askOfferEss || tr.offerEss || 0), other: pr.trader.name, at: Date.now() });
+    mk.history.unshift({ type: 'trade', offer: tr.offerCards, got: tr.wantCards, crownsDelta: (pr.giveCrowns || 0) - (pr.askOfferCrowns || tr.offerCrowns || 0), other: pr.trader.name, at: Date.now() });
     mk.history = mk.history.slice(0, 40);
     G.Prog.save();
     return { ok: true };
   };
 
-  // ---------- 7. Tick periódico da economia viva (respostas assíncronas + notificações) ----------
+  // ---------- 7. LEILÕES ORGÂNICOS AO VIVO (com data/hora, múltiplos lotes e múltiplas cartas) ----------
+  const AUCTION_THEMES = [
+    L('Lote de Colecionador', 'Collector’s Lot'),
+    L('Pregão do Coliseu', 'Coliseum Auction'),
+    L('Relíquias & Almas Raras', 'Rare Relics & Souls'),
+    L('Liquidação de Grimório', 'Grimoire Liquidation'),
+    L('Lote Especial de Valcoroa', 'Valcrown Special Lot'),
+    L('Tesouro do Santuário', 'Sanctum Hoard')
+  ];
+
+  M.ensureAuctions = function (save) {
+    const d = G.Prog.d;
+    const mk = d.market;
+    if (!mk) return;
+    mk.auctions = mk.auctions || [];
+    const now = Date.now();
+    // Mantém leilões ativos, futuros ou encerrados nas últimas 6h (e todos os criados pelo jogador nos últimos 2 dias)
+    mk.auctions = mk.auctions.filter((a) => a.isPlayer ? (now - a.endsAt < 48 * 60 * MIN) : (now - a.endsAt < 4 * 60 * MIN));
+
+    const aiUpcomingOrLive = mk.auctions.filter((a) => !a.isPlayer && a.endsAt > now);
+    if (aiUpcomingOrLive.length >= 6) return;
+
+    const allIds = G.Prog.collectible();
+    const byR = { C: [], U: [], R: [], E: [], L: [] };
+    allIds.forEach((id) => { const r = G.CARDS[id].rarity; if (byR[r]) byR[r].push(id); });
+
+    const dayBase = Math.floor(now / (24 * 60 * MIN));
+    const rng = G.rng((dayBase * 982451653 ^ Math.floor(now / (30 * MIN))) >>> 0);
+
+    // Garante que haja 1 pregão orgânico acontecendo AGORA (ou abrindo em breve) e outros espalhados naturalmente nas próximas 14 horas
+    const hasLive = aiUpcomingOrLive.some((a) => a.startsAt <= now && a.endsAt > now);
+    const offsetsMin = hasLive
+      ? [22 + rng.int(28), 70 + rng.int(45), 145 + rng.int(65), 240 + rng.int(90), 390 + rng.int(120), 560 + rng.int(160)]
+      : [-3 - rng.int(5), 18 + rng.int(25), 65 + rng.int(40), 140 + rng.int(60), 250 + rng.int(90), 410 + rng.int(140)];
+
+    offsetsMin.forEach((off, idx) => {
+      if (mk.auctions.filter((a) => !a.isPlayer && a.endsAt > now).length >= 7) return;
+      const host = pickFake(rng);
+      const roll = rng();
+      const lotCards = [];
+      let title;
+      if (roll < 0.20) {
+        // Grande lote com 1 Lenda (+ opcional 1 Rara)
+        const leg = byR.L[rng.int(byR.L.length)];
+        lotCards.push(leg);
+        if (rng() < 0.45) lotCards.push(byR.R[rng.int(byR.R.length)]);
+        title = L(`Pregão Lendário de ${host.name}`, `${host.name}’s Legendary Auction`);
+      } else if (roll < 0.58) {
+        // Lote Épico (1 Épica + 1–2 Raras/Incomuns)
+        const ep = rng() < 0.25 ? Array.from(RECENT_HOT)[rng.int(RECENT_HOT.size)] : byR.E[rng.int(byR.E.length)];
+        lotCards.push(ep);
+        const extra = 1 + rng.int(2);
+        for (let k = 0; k < extra; k++) lotCards.push(byR[rng() < 0.6 ? 'R' : 'U'][rng.int(byR[rng() < 0.6 ? 'R' : 'U'].length)]);
+        title = AUCTION_THEMES[rng.int(AUCTION_THEMES.length)] + ' · ' + host.name;
+      } else {
+        // Pacote multi-cartas (2 a 4 cartas Raras/Incomuns)
+        const n = 2 + rng.int(3);
+        for (let k = 0; k < n; k++) {
+          const r = rng() < 0.55 ? 'R' : 'U';
+          lotCards.push(byR[r][rng.int(byR[r].length)]);
+        }
+        title = L(`Lote de ${n} Cartas · ${host.name}`, `${n}-Card Bundle · ${host.name}`);
+      }
+
+      const fairTotal = lotCards.reduce((s, id) => s + M.quote(id).price, 0);
+      const startBid = round5(fairTotal * (0.58 + rng() * 0.16));
+      const minStep = round5(Math.max(25, fairTotal * 0.04));
+      const startsAt = now + off * MIN;
+      const durMin = 12 + rng.int(9); // 12–20 min ao vivo
+      const endsAt = startsAt + durMin * MIN;
+      const reserveCeiling = round5(fairTotal * (0.95 + rng() * 0.28));
+
+      const auc = {
+        id: 'auc_' + startsAt.toString(36) + '_' + idx + '_' + rng.int(999),
+        title,
+        host,
+        isPlayer: false,
+        cards: lotCards,
+        fairTotal,
+        startBid,
+        minStep,
+        currentBid: 0,
+        highestBidder: null,
+        playerEscrow: 0,
+        startsAt,
+        endsAt,
+        aiCeiling: reserveCeiling,
+        nextAiBidAt: startsAt + (8 + rng.int(14)) * 1000,
+        reminded: false,
+        notifiedLive: false,
+        settled: false,
+        bids: []
+      };
+      // Se já começou alguns minutos atrás, simula 1–2 lances iniciais orgânicos
+      if (startsAt < now) {
+        const b1 = pickFake(rng);
+        auc.currentBid = startBid;
+        auc.highestBidder = { id: b1.id, name: b1.name, avatar: b1.avatar, isYou: false };
+        auc.bids.unshift({ bidder: b1.name, amount: startBid, at: startsAt + 12000, isYou: false });
+        auc.nextAiBidAt = now + (7 + rng.int(12)) * 1000;
+      }
+      mk.auctions.push(auc);
+    });
+
+    mk.auctions.sort((a, b) => a.startsAt - b.startsAt);
+    if (save !== false) G.Prog.save();
+  };
+
+  M.auctionStatus = (a, now) => {
+    now = now || Date.now();
+    if (a.settled || now >= a.endsAt) return 'ended';
+    if (now >= a.startsAt) return 'live';
+    return 'scheduled';
+  };
+
+  M.toggleAuctionReminder = function (aucId) {
+    const mk = ensureState();
+    const a = mk.auctions.find((x) => x.id === aucId);
+    if (!a) return false;
+    a.reminded = !a.reminded;
+    G.Prog.save();
+    return a.reminded;
+  };
+
+  M.placeAuctionBid = function (aucId, amount) {
+    const mk = ensureState();
+    const a = mk.auctions.find((x) => x.id === aucId);
+    const now = Date.now();
+    if (!a) return { ok: false, err: L('Leilão não encontrado.', 'Auction not found.') };
+    if (M.auctionStatus(a, now) !== 'live') return { ok: false, err: L('Este leilão não está ao vivo no momento.', 'This auction is not live right now.') };
+    if (a.isPlayer) return { ok: false, err: L('Você não pode dar lance no seu próprio leilão.', 'You cannot bid on your own auction.') };
+
+    const minReq = a.currentBid > 0 ? a.currentBid + a.minStep : a.startBid;
+    amount = Math.round(Number(amount) || 0);
+    if (amount < minReq) return { ok: false, err: L(`Lance mínimo atual: ${G.fmtN(minReq)} Coroas.`, `Minimum bid right now: ${G.fmtN(minReq)} Crowns.`) };
+
+    // Verifica limite de cópias para pelo menos uma carta do lote (avisa se todas cheias)
+    const canHoldAny = a.cards.some((id) => G.Prog.own(id) < G.copyLimit(G.CARDS[id]));
+    if (!canHoldAny) return { ok: false, err: L('Você já atingiu o limite de cópias de todas as cartas deste lote.', 'You already hit the copy limit for every card in this lot.') };
+
+    const extraNeeded = amount - (a.playerEscrow || 0);
+    if (extraNeeded > (G.Prog.d.crowns || 0)) return { ok: false, err: L('Coroas insuficientes para este lance.', 'Not enough Crowns for this bid.') };
+
+    G.Prog.d.crowns -= extraNeeded;
+    a.playerEscrow = amount;
+    a.currentBid = amount;
+    a.highestBidder = { id: 'you', name: G.Prog.d.name || L('Você', 'You'), avatar: G.Prog.d.avatar, isYou: true };
+    a.bids.unshift({ bidder: a.highestBidder.name, amount, at: now, isYou: true });
+    a.bids = a.bids.slice(0, 30);
+
+    // Regra anti-snipe: lance nos últimos 30s estende +25s
+    if (a.endsAt - now < 30000) a.endsAt = now + 25000;
+    // IAs na sala reagem organicamente em 6–18 segundos
+    a.nextAiBidAt = now + (6 + Math.floor(Math.random() * 13)) * 1000;
+    G.Prog.save();
+    return { ok: true, auction: a };
+  };
+
+  // Jogador cria/agenda seu próprio leilão com 1 a 4 cartas
+  M.createPlayerAuction = function (cardIds, startBid, delayMinutes) {
+    const mk = ensureState();
+    if (!Array.isArray(cardIds) || cardIds.length < 1 || cardIds.length > 4) {
+      return { ok: false, err: L('Selecione entre 1 e 4 cartas para o lote.', 'Select between 1 and 4 cards for the lot.') };
+    }
+    const counts = {};
+    cardIds.forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
+    for (const id in counts) {
+      if (G.Prog.own(id) < counts[id]) return { ok: false, err: L(`Cópias insuficientes de ${G.L(G.CARDS[id].name)}.`, `Not enough copies of ${G.L(G.CARDS[id].name)}.`) };
+    }
+
+    const fairTotal = cardIds.reduce((s, id) => s + M.quote(id).price, 0);
+    startBid = Math.max(25, Math.round(Number(startBid) || round5(fairTotal * 0.65)));
+    delayMinutes = G.clamp(Number(delayMinutes) || 2, 1, 240);
+
+    // Retém cartas do lote em custódia
+    cardIds.forEach((id) => G.Prog.removeCard(id, 1));
+    const now = Date.now();
+    const startsAt = now + delayMinutes * MIN;
+    const endsAt = startsAt + 12 * MIN; // 12 min ao vivo
+    const rng = G.rng((now ^ 0x5f3759df) >>> 0);
+    // IAs interessadas pagarão até 88%–118% do valor justo do lote
+    const aiCeiling = round5(fairTotal * (0.88 + rng() * 0.30));
+
+    const auc = {
+      id: 'pauc_' + now.toString(36) + '_' + Math.floor(Math.random() * 999),
+      title: L(`Leilão de ${G.Prog.d.name || 'Você'} (${cardIds.length} carta${cardIds.length > 1 ? 's' : ''})`, `${G.Prog.d.name || 'Your'} Auction (${cardIds.length} card${cardIds.length > 1 ? 's' : ''})`),
+      host: { id: 'you', name: G.Prog.d.name || L('Você', 'You'), avatar: G.Prog.d.avatar },
+      isPlayer: true,
+      cards: cardIds.slice(),
+      fairTotal,
+      startBid,
+      minStep: round5(Math.max(25, fairTotal * 0.04)),
+      currentBid: 0,
+      highestBidder: null,
+      playerEscrow: 0,
+      startsAt,
+      endsAt,
+      aiCeiling,
+      nextAiBidAt: startsAt + 9000,
+      reminded: true,
+      notifiedLive: false,
+      settled: false,
+      bids: []
+    };
+    mk.auctions.unshift(auc);
+    mk.auctions.sort((a, b) => a.startsAt - b.startsAt);
+    G.Prog.save();
+    return { ok: true, auction: auc };
+  };
+
+  M.cancelPlayerAuction = function (aucId) {
+    const mk = ensureState();
+    const a = mk.auctions.find((x) => x.id === aucId && x.isPlayer && M.auctionStatus(x) === 'scheduled');
+    if (!a) return false;
+    a.cards.forEach((id) => G.Prog.addCard(id, 1));
+    mk.auctions = mk.auctions.filter((x) => x.id !== aucId);
+    G.Prog.save();
+    return true;
+  };
+
+  function tickAuctions(mk, now, rng, notify) {
+    let changed = false;
+    (mk.auctions || []).forEach((a) => {
+      if (a.settled) return;
+      const st = M.auctionStatus(a, now);
+
+      // Aviso quando leilão lembrado ou do jogador entra AO VIVO
+      if (st === 'live' && !a.notifiedLive && (a.reminded || a.isPlayer)) {
+        a.notifiedLive = true;
+        changed = true;
+        notify({
+          cat: 'market', icon: 'gavel',
+          title: L(`Leilão AO VIVO: ${a.title}!`, `Auction LIVE: ${a.title}!`),
+          body: L(`O pregão começou agora (${a.cards.length} carta(s) no lote). Entre na sala para acompanhar!`, `Bidding is open now (${a.cards.length} card(s) in lot). Enter the room!`),
+          nav: ['market', 'auctions']
+        });
+      }
+
+      // Lances orgânicos das IAs durante o pregão ao vivo
+      if (st === 'live' && now >= (a.nextAiBidAt || 0)) {
+        const nextMin = a.currentBid > 0 ? a.currentBid + a.minStep : a.startBid;
+        if (nextMin <= a.aiCeiling) {
+          // Quanto mais próximo do teto, menor a chance de outra IA cobrir
+          const heat = 1 - ((nextMin - a.startBid) / Math.max(1, a.aiCeiling - a.startBid + a.minStep));
+          const bidChance = a.currentBid === 0 ? 0.78 : G.clamp(0.22 + heat * 0.58, 0.14, 0.80);
+          if (rng() < bidChance) {
+            const bidder = pickFake(rng);
+            if (!a.highestBidder || a.highestBidder.id !== bidder.id) {
+              // Se o jogador estava na frente, devolve a custódia imediatamente e avisa!
+              const outbidPlayer = !!(a.highestBidder && a.highestBidder.isYou);
+              if (outbidPlayer && a.playerEscrow > 0) {
+                G.Prog.d.crowns = (G.Prog.d.crowns || 0) + a.playerEscrow;
+                a.playerEscrow = 0;
+              }
+              const jump = rng() < 0.22 ? nextMin + a.minStep : nextMin;
+              const amt = Math.min(a.aiCeiling, round5(jump));
+              a.currentBid = amt;
+              a.highestBidder = { id: bidder.id, name: bidder.name, avatar: bidder.avatar, isYou: false };
+              a.bids.unshift({ bidder: bidder.name, amount: amt, at: now, isYou: false });
+              a.bids = a.bids.slice(0, 30);
+              if (a.endsAt - now < 25000) a.endsAt = now + 20000;
+              changed = true;
+              if (outbidPlayer) {
+                notify({
+                  cat: 'market', icon: 'gavel',
+                  title: L(`Seu lance foi superado em ${a.title}`, `Outbid on ${a.title}`),
+                  body: L(`${bidder.name} deu lance de ${G.fmtN(amt)} Coroas. Suas Coroas foram devolvidas.`, `${bidder.name} bid ${G.fmtN(amt)} Crowns. Your Crowns were refunded.`),
+                  nav: ['market', 'auctions']
+                });
+              }
+            }
+          }
+        }
+        a.nextAiBidAt = now + (10 + rng.int(18)) * 1000;
+        changed = true;
+      }
+
+      // Liquidação quando o martelo bate (ended)
+      if (st === 'ended' && !a.settled) {
+        a.settled = true;
+        changed = true;
+        if (a.isPlayer) {
+          if (a.currentBid > 0 && a.highestBidder) {
+            const net = Math.max(1, Math.round(a.currentBid * (1 - FEE)));
+            G.Prog.d.crowns = (G.Prog.d.crowns || 0) + net;
+            mk.history.unshift({ type: 'auction_sell', cards: a.cards, price: a.currentBid, net, other: a.highestBidder.name, at: now });
+            notify({
+              cat: 'market', icon: 'gavel',
+              title: L(`Lote arrematado: ${a.title}!`, `Lot sold: ${a.title}!`),
+              body: L(`${a.highestBidder.name} venceu por ${G.fmtN(a.currentBid)} Coroas (+${G.fmtN(net)} líquido).`, `${a.highestBidder.name} won for ${G.fmtN(a.currentBid)} Crowns (+${G.fmtN(net)} net).`),
+              nav: ['market', 'auctions']
+            });
+          } else {
+            // Sem lances: devolve as cartas ao jogador
+            a.cards.forEach((id) => G.Prog.addCard(id, 1));
+            notify({
+              cat: 'market', icon: 'gavel',
+              title: L(`Leilão encerrado sem lances`, `Auction ended with no bids`),
+              body: L(`As cartas de "${a.title}" foram devolvidas à sua coleção.`, `Cards from "${a.title}" were returned to your collection.`),
+              nav: ['market', 'auctions']
+            });
+          }
+        } else if (a.highestBidder && a.highestBidder.isYou) {
+          // Jogador venceu o leilão!
+          let dustBonus = 0;
+          a.cards.forEach((id) => {
+            const c = G.CARDS[id];
+            if (G.Prog.own(id) < G.copyLimit(c)) G.Prog.addCard(id, 1);
+            else { const d = G.Prog.DUST[c.rarity] || 5; G.Prog.d.shards += d; dustBonus += d; }
+          });
+          a.playerEscrow = 0;
+          mk.history.unshift({ type: 'auction_buy', cards: a.cards, price: a.currentBid, other: a.host.name, at: now });
+          notify({
+            cat: 'market', icon: 'gavel',
+            title: L(`Você arrematou: ${a.title}!`, `You won: ${a.title}!`),
+            body: L(`${a.cards.length} carta(s) adicionada(s) à coleção por ${G.fmtN(a.currentBid)} Coroas!` + (dustBonus ? ` (+${dustBonus} Essência por excedente)` : ''), `${a.cards.length} card(s) added for ${G.fmtN(a.currentBid)} Crowns!`),
+            nav: ['market', 'auctions']
+          });
+        } else if (a.playerEscrow > 0) {
+          G.Prog.d.crowns = (G.Prog.d.crowns || 0) + a.playerEscrow;
+          a.playerEscrow = 0;
+        }
+        mk.history = mk.history.slice(0, 40);
+      }
+    });
+    return changed;
+  }
+
+  // ---------- 8. Tick periódico da economia viva ----------
   M.tick = function () {
     if (!G.Prog.d || !G.Prog.d.onboarded) return false;
     const mk = ensureState();
@@ -680,7 +987,7 @@
     const rng = G.rng((now ^ (Math.random() * 1e9)) >>> 0);
     const notify = (o) => { if (G.Notif && G.Notif.push) G.Notif.push(o); };
 
-    // A) Respostas de vendedores IA às ofertas de compra do jogador (myBids)
+    // A) Respostas linha-dura de vendedores IA (myBids)
     (mk.myBids || []).forEach((bid) => {
       if (bid.status !== 'waiting' || now < (bid.nextReplyAt || 0)) return;
       changed = true;
@@ -688,13 +995,12 @@
       const cname = G.L(c.name);
       const ratio = bid.myPrice / Math.max(1, bid.minPrice);
 
-      if (bid.myPrice >= bid.minPrice && (bid.myPrice >= bid.askPrice * 0.93 || bid.round >= 2 || bid.mood === 'urgent' || rng() < 0.65)) {
-        // Vendedor aceita! (mas compra só conclui se jogador ainda tiver Essência e espaço)
-        if (G.Prog.d.shards >= bid.myPrice && G.Prog.own(bid.cardId) < G.copyLimit(c)) {
-          G.Prog.d.shards -= bid.myPrice;
+      if (bid.myPrice >= bid.minPrice && (bid.myPrice >= bid.askPrice * 0.96 || bid.round >= 2 || bid.mood === 'urgent' || rng() < 0.45)) {
+        if ((G.Prog.d.crowns || 0) >= bid.myPrice && G.Prog.own(bid.cardId) < G.copyLimit(c)) {
+          G.Prog.d.crowns -= bid.myPrice;
           G.Prog.addCard(bid.cardId, 1);
           bid.status = 'accepted';
-          bid.history.push({ who: 'seller', price: bid.myPrice, text: L(`Aceitei sua oferta de ${G.fmtN(bid.myPrice)} Essência! A carta já está na sua coleção.`, `Accepted your offer of ${G.fmtN(bid.myPrice)} Essence! Card delivered to your collection.`), at: now });
+          bid.history.push({ who: 'seller', price: bid.myPrice, text: L(`Fechado por ${G.fmtN(bid.myPrice)} Coroas. A carta já foi entregue!`, `Deal at ${G.fmtN(bid.myPrice)} Crowns. Card delivered!`), at: now });
           const l = mk.listings.find((x) => x.id === bid.listingId);
           if (l) l.sold = true;
           mk.history.unshift({ type: 'buy', cardId: bid.cardId, price: bid.myPrice, other: bid.seller.name, at: now });
@@ -702,45 +1008,44 @@
           notify({
             cat: 'market', icon: 'market',
             title: L(`Compra fechada: ${cname}!`, `Purchase completed: ${cname}!`),
-            body: L(`${bid.seller.name} aceitou sua oferta de ${G.fmtN(bid.myPrice)} Essência.`, `${bid.seller.name} accepted your offer of ${G.fmtN(bid.myPrice)} Essence.`),
+            body: L(`${bid.seller.name} aceitou sua oferta de ${G.fmtN(bid.myPrice)} Coroas.`, `${bid.seller.name} accepted your offer of ${G.fmtN(bid.myPrice)} Crowns.`),
             nav: ['market', 'sales']
           });
         } else {
           bid.status = 'counter';
           bid.sellerOffer = bid.myPrice;
-          bid.history.push({ who: 'seller', price: bid.myPrice, text: L(`Aceito por ${G.fmtN(bid.myPrice)} Essência, confirme quando tiver saldo/espaço.`, `I accept ${G.fmtN(bid.myPrice)} Essence, confirm when ready.`), at: now });
+          bid.history.push({ who: 'seller', price: bid.myPrice, text: L(`Aceito por ${G.fmtN(bid.myPrice)} Coroas — confirme quando tiver saldo.`, `I accept ${G.fmtN(bid.myPrice)} Crowns — confirm when ready.`), at: now });
         }
-      } else if (ratio >= 0.80 && (bid.round || 1) < 3) {
-        // Vendedor faz contraproposta
-        const target = round5((bid.myPrice + Math.max(bid.minPrice, bid.askPrice * 0.96)) / 2);
-        const counter = Math.max(bid.minPrice, Math.min(bid.askPrice - 5, target));
+      } else if (ratio >= 0.88 && (bid.round || 1) < 3) {
+        // Linha-dura: cede muito pouco (máx ~30% da distância até a sua oferta)
+        const baseTarget = bid.sellerOffer || bid.askPrice;
+        const counter = Math.max(bid.minPrice, round5(baseTarget - (baseTarget - bid.myPrice) * 0.30));
         bid.status = 'counter';
         bid.sellerOffer = counter;
         const phrasesPt = [
-          `Por ${G.fmtN(bid.myPrice)} fica apertado. Fecho por ${G.fmtN(counter)} Essência agora!`,
-          `Carta difícil de tirar em booster... consigo baixar até ${G.fmtN(counter)} Essência.`,
-          `Vamos fechar no meio-termo? ${G.fmtN(counter)} Essência e é sua.`
+          `Sem chance por ${G.fmtN(bid.myPrice)}. Essa carta é difícil demais — mínimo ${G.fmtN(counter)} Coroas.`,
+          `Não estou com pressa pra vender. Faço ${G.fmtN(counter)} Coroas e não baixo mais.`,
+          `Por ${G.fmtN(counter)} Coroas a gente fecha. Menos que isso prefiro guardar.`
         ];
         const phrasesEn = [
-          `${G.fmtN(bid.myPrice)} is too low. I can do ${G.fmtN(counter)} Essence right now!`,
-          `Tough booster pull... lowest I'll go is ${G.fmtN(counter)} Essence.`,
-          `Meet in the middle at ${G.fmtN(counter)} Essence?`
+          `No way at ${G.fmtN(bid.myPrice)}. Too rare — lowest is ${G.fmtN(counter)} Crowns.`,
+          `Not in a rush to sell. ${G.fmtN(counter)} Crowns firm.`,
+          `I'll do ${G.fmtN(counter)} Crowns. Below that I'm keeping it.`
         ];
         bid.history.push({ who: 'seller', price: counter, text: G.lang === 'en' ? phrasesEn[rng.int(phrasesEn.length)] : phrasesPt[rng.int(phrasesPt.length)], at: now });
         notify({
           cat: 'market', icon: 'market',
           title: L(`Contraproposta por ${cname}`, `Counter-offer for ${cname}`),
-          body: L(`${bid.seller.name} propôs ${G.fmtN(counter)} Essência.`, `${bid.seller.name} countered with ${G.fmtN(counter)} Essence.`),
+          body: L(`${bid.seller.name} manteve firme em ${G.fmtN(counter)} Coroas.`, `${bid.seller.name} countered firmly at ${G.fmtN(counter)} Crowns.`),
           nav: ['market', 'sales']
         });
       } else {
-        // Recusa
         bid.status = 'rejected';
-        bid.history.push({ who: 'seller', text: L('Obrigado pela oferta, mas não consigo baixar tanto nessa carta.', 'Thanks for the offer, but I cannot go that low on this card.'), at: now });
+        bid.history.push({ who: 'seller', text: L('Oferta muito abaixo do que vale. Encerrei a negociação.', 'Way below what it’s worth. Declining and closing.'), at: now });
         notify({
           cat: 'market', icon: 'market',
           title: L(`Oferta recusada: ${cname}`, `Offer declined: ${cname}`),
-          body: L(`${bid.seller.name} recusou sua proposta de ${G.fmtN(bid.myPrice)} Essência.`, `${bid.seller.name} declined your offer of ${G.fmtN(bid.myPrice)} Essence.`),
+          body: L(`${bid.seller.name} recusou ${G.fmtN(bid.myPrice)} Coroas.`, `${bid.seller.name} declined ${G.fmtN(bid.myPrice)} Crowns.`),
           nav: ['market', 'sales']
         });
       }
@@ -752,35 +1057,34 @@
       const c = G.CARDS[l.cardId];
       const cname = G.L(c.name);
 
-      // Primeiro resolve contrapropostas que o jogador enviou a compradores
       (l.offers || []).forEach((off) => {
         if (off.status !== 'waiting_buyer' || now < (off.nextReplyAt || 0)) return;
         changed = true;
         if (off.yourCounter <= off.buyerMax) {
           const net = Math.max(1, Math.round(off.yourCounter * (1 - FEE)));
-          G.Prog.d.shards += net;
+          G.Prog.d.crowns = (G.Prog.d.crowns || 0) + net;
           off.status = 'accepted';
           l.status = 'sold';
           l.soldPrice = off.yourCounter;
           l.soldNet = net;
           l.soldTo = off.buyer.name;
           l.soldAt = now;
-          off.history.push({ who: 'buyer', price: off.yourCounter, text: L(`Fechado por ${G.fmtN(off.yourCounter)}! Valeu!`, `Deal at ${G.fmtN(off.yourCounter)}! Thanks!`), at: now });
+          off.history.push({ who: 'buyer', price: off.yourCounter, text: L(`Tudo bem, fecho por ${G.fmtN(off.yourCounter)} Coroas.`, `Alright, deal at ${G.fmtN(off.yourCounter)} Crowns.`), at: now });
           mk.history.unshift({ type: 'sell', cardId: l.cardId, price: off.yourCounter, net, other: off.buyer.name, at: now });
           mk.history = mk.history.slice(0, 40);
           notify({
             cat: 'market', icon: 'market',
             title: L(`Vendida: ${cname}!`, `Sold: ${cname}!`),
-            body: L(`${off.buyer.name} aceitou sua contraproposta! +${G.fmtN(net)} Essência recebida.`, `${off.buyer.name} accepted your counter! +${G.fmtN(net)} Essence received.`),
+            body: L(`${off.buyer.name} aceitou sua contraproposta! +${G.fmtN(net)} Coroas.`, `${off.buyer.name} accepted your counter! +${G.fmtN(net)} Crowns.`),
             nav: ['market', 'mine']
           });
         } else {
           off.status = 'rejected';
-          off.history.push({ who: 'buyer', text: L(`Ficou acima do meu limite (${G.fmtN(off.buyerMax)}). Vou procurar outra oferta.`, `Above my budget (${G.fmtN(off.buyerMax)}). I'll look elsewhere.`), at: now });
+          off.history.push({ who: 'buyer', text: L(`Caro demais pra mim (meu teto era ${G.fmtN(off.buyerMax)} Coroas). Desisto.`, `Too pricey for me (my max was ${G.fmtN(off.buyerMax)} Crowns). Passing.`), at: now });
           notify({
             cat: 'market', icon: 'market',
             title: L(`Comprador desistiu: ${cname}`, `Buyer walked away: ${cname}`),
-            body: L(`${off.buyer.name} não aceitou ${G.fmtN(off.yourCounter)} Essência.`, `${off.buyer.name} declined ${G.fmtN(off.yourCounter)} Essence.`),
+            body: L(`${off.buyer.name} recusou ${G.fmtN(off.yourCounter)} Coroas.`, `${off.buyer.name} declined ${G.fmtN(off.yourCounter)} Crowns.`),
             nav: ['market', 'mine']
           });
         }
@@ -792,19 +1096,18 @@
       const ratio = l.price / Math.max(1, q.price);
       const pendingOffers = (l.offers || []).filter((o) => o.status === 'pending' || o.status === 'waiting_buyer').length;
 
-      // Chance de ação de um comprador fictício
-      const demandBoost = q.demand / 100; // 0.1..0.99
+      const demandBoost = q.demand / 100;
       let buyoutP = 0, offerP = 0;
-      if (ratio <= 0.92) { buyoutP = 0.62 + demandBoost * 0.25; offerP = 0.25; }
-      else if (ratio <= 1.06) { buyoutP = 0.30 + demandBoost * 0.22; offerP = 0.42; }
-      else if (ratio <= 1.22) { buyoutP = 0.08 + demandBoost * 0.10; offerP = 0.34; }
-      else { buyoutP = 0.01; offerP = 0.14; }
+      if (ratio <= 0.92) { buyoutP = 0.55 + demandBoost * 0.22; offerP = 0.25; }
+      else if (ratio <= 1.06) { buyoutP = 0.20 + demandBoost * 0.18; offerP = 0.44; }
+      else if (ratio <= 1.22) { buyoutP = 0.05 + demandBoost * 0.08; offerP = 0.30; }
+      else { buyoutP = 0.01; offerP = 0.12; }
 
       const roll = rng();
       if (roll < buyoutP) {
         const buyer = pickFake(rng);
         const net = Math.max(1, Math.round(l.price * (1 - FEE)));
-        G.Prog.d.shards += net;
+        G.Prog.d.crowns = (G.Prog.d.crowns || 0) + net;
         l.status = 'sold';
         l.soldPrice = l.price;
         l.soldNet = net;
@@ -815,39 +1118,28 @@
         notify({
           cat: 'market', icon: 'market',
           title: L(`Carta vendida: ${cname}!`, `Card sold: ${cname}!`),
-          body: L(`${buyer.name} comprou por ${G.fmtN(l.price)} Essência (+${G.fmtN(net)} líquido).`, `${buyer.name} bought for ${G.fmtN(l.price)} Essence (+${G.fmtN(net)} net).`),
+          body: L(`${buyer.name} comprou por ${G.fmtN(l.price)} Coroas (+${G.fmtN(net)} líquido).`, `${buyer.name} bought for ${G.fmtN(l.price)} Crowns (+${G.fmtN(net)} net).`),
           nav: ['market', 'mine']
         });
       } else if (roll < buyoutP + offerP && pendingOffers < 2) {
         const buyer = pickFake(rng);
-        const targetFair = Math.min(l.price, q.price * (0.94 + rng() * 0.14));
-        const offerPrice = round5(Math.max(15, Math.min(l.price - 5, targetFair * (0.84 + rng() * 0.11))));
-        const buyerMax = round5(Math.min(l.price, Math.max(offerPrice + 10, targetFair * (0.98 + rng() * 0.08))));
-        const msg = L(
-          `Olá! Aceita ${G.fmtN(offerPrice)} Essência à vista em ${cname}?`,
-          `Hi! Would you take ${G.fmtN(offerPrice)} Essence right now for ${cname}?`
-        );
+        const targetFair = Math.min(l.price, q.price * (0.92 + rng() * 0.12));
+        // Compradores IA também pechincham duro!
+        const offerPrice = round5(Math.max(25, Math.min(l.price - 10, targetFair * (0.80 + rng() * 0.12))));
+        const buyerMax = round5(Math.min(l.price, Math.max(offerPrice + 15, targetFair * (0.93 + rng() * 0.08))));
+        const msg = L(`Pago ${G.fmtN(offerPrice)} Coroas à vista em ${cname}. Fecha?`, `Offering ${G.fmtN(offerPrice)} Crowns cash for ${cname}. Deal?`);
         l.offers = l.offers || [];
-        l.offers.unshift({
-          id: 'bo_' + now.toString(36) + '_' + rng.int(999),
-          buyer,
-          price: offerPrice,
-          buyerMax,
-          status: 'pending',
-          at: now,
-          history: [{ who: 'buyer', price: offerPrice, text: msg, at: now }]
-        });
+        l.offers.unshift({ id: 'bo_' + now.toString(36) + '_' + rng.int(999), buyer, price: offerPrice, buyerMax, status: 'pending', at: now, history: [{ who: 'buyer', price: offerPrice, text: msg, at: now }] });
         notify({
           cat: 'market', icon: 'market',
           title: L(`Nova oferta por ${cname}`, `New offer for ${cname}`),
-          body: L(`${buyer.name} ofereceu ${G.fmtN(offerPrice)} Essência.`, `${buyer.name} offered ${G.fmtN(offerPrice)} Essence.`),
+          body: L(`${buyer.name} ofereceu ${G.fmtN(offerPrice)} Coroas.`, `${buyer.name} offered ${G.fmtN(offerPrice)} Crowns.`),
           nav: ['market', 'mine']
         });
       }
 
-      // Agenda próxima checagem
-      const nextStep = ratio <= 1.05 ? 45000 : ratio <= 1.25 ? 75000 : 120000;
-      l.nextCheckAt = now + nextStep + rng.int(40000);
+      const nextStep = ratio <= 1.05 ? (60 + rng.int(90)) * MIN : (140 + rng.int(180)) * MIN;
+      l.nextCheckAt = now + nextStep;
     });
 
     // C) Propostas em pedidos de troca do jogador (myTrades)
@@ -856,19 +1148,19 @@
       changed = true;
       const pending = (tr.proposals || []).filter((p) => p.status === 'pending').length;
       if (pending < 2) {
-        const vGive = (M.quote(tr.offerCards[0]).price) + (tr.offerEss || 0);
-        const vWant = (M.quote(tr.wantCards[0]).price) + (tr.wantEss || 0);
+        const vGive = (M.quote(tr.offerCards[0]).price) + (tr.offerCrowns || 0);
+        const vWant = (M.quote(tr.wantCards[0]).price) + (tr.wantCrowns || 0);
         const ratio = vGive / Math.max(1, vWant);
-        if (ratio >= 0.78 && rng() < (ratio >= 0.98 ? 0.65 : 0.38)) {
+        if (ratio >= 0.84 && rng() < (ratio >= 1.02 ? 0.58 : 0.30)) {
           const trader = pickFake(rng);
           const cname = G.L(G.CARDS[tr.wantCards[0]].name);
-          const askOfferEss = ratio >= 0.96 ? (tr.offerEss || 0) : round5((tr.offerEss || 0) + (vWant - vGive) * 0.85);
-          const giveEss = tr.wantEss || 0;
-          const msg = askOfferEss > (tr.offerEss || 0)
-            ? L(`Tenho ${cname}! Aceito trocar se você ajustar a volta para ${G.fmtN(askOfferEss)} Essência.`, `I have ${cname}! I'll trade if you adjust your Essence boot to ${G.fmtN(askOfferEss)}.`)
-            : L(`Tenho ${cname} sobrando e gostei da sua oferta! Podemos fechar agora.`, `I have a spare ${cname} and like your offer! Ready to trade.`);
+          const askOfferCrowns = ratio >= 1.00 ? (tr.offerCrowns || 0) : round5((tr.offerCrowns || 0) + (vWant - vGive) * 1.05);
+          const giveCrowns = tr.wantCrowns || 0;
+          const msg = askOfferCrowns > (tr.offerCrowns || 0)
+            ? L(`Tenho ${cname}, mas só troco se você subir a volta para ${G.fmtN(askOfferCrowns)} Coroas.`, `I have ${cname}, only trading if you raise your boot to ${G.fmtN(askOfferCrowns)} Crowns.`)
+            : L(`Tenho ${cname} sobrando e a proposta está boa. Podemos fechar!`, `I have a spare ${cname} and the offer is fair. Ready to trade!`);
           tr.proposals = tr.proposals || [];
-          tr.proposals.unshift({ id: 'tp_' + now.toString(36) + '_' + rng.int(999), trader, askOfferEss, giveEss, status: 'pending', msg, at: now });
+          tr.proposals.unshift({ id: 'tp_' + now.toString(36) + '_' + rng.int(999), trader, askOfferCrowns, giveCrowns, status: 'pending', msg, at: now });
           notify({
             cat: 'market', icon: 'swap',
             title: L(`Proposta de troca: ${cname}`, `Trade proposal: ${cname}`),
@@ -877,21 +1169,38 @@
           });
         }
       }
-      tr.nextCheckAt = now + 60000 + rng.int(50000);
+      tr.nextCheckAt = now + (90 + rng.int(120)) * MIN;
     });
+
+    // D) Leilões orgânicos ao vivo
+    if (tickAuctions(mk, now, rng, notify)) changed = true;
 
     if (changed) G.Prog.save();
     return changed;
   };
 
-  // ---------- 8. Conselheiro Mestre Aldous (dicas personalizadas sobre o inventário real) ----------
+  // ---------- 9. Conselheiro Mestre Aldous ----------
   M.advisorTips = function () {
     const tips = [];
     const mk = ensureState();
     const d = G.Prog.d;
     const ex = G.Prog.excessFragSummary();
+    const now = Date.now();
 
-    // 1. Negociações pendentes aguardando ação do jogador
+    const liveAuc = (mk.auctions || []).find((a) => M.auctionStatus(a, now) === 'live');
+    if (liveAuc) {
+      tips.push({
+        kind: 'urgent',
+        title: L(`Leilão AO VIVO agora!`, `Live Auction right now!`),
+        text: L(
+          `"${liveAuc.title}" está com o pregão aberto (${liveAuc.cards.length} carta(s), lance atual ${G.fmtN(liveAuc.currentBid || liveAuc.startBid)} Coroas). Entre antes que o martelo bata!`,
+          `"${liveAuc.title}" is live right now (${liveAuc.cards.length} card(s), current bid ${G.fmtN(liveAuc.currentBid || liveAuc.startBid)} Crowns). Join before the gavel falls!`
+        ),
+        cta: L('Entrar no Leilão', 'Enter Auction'),
+        go: () => G.App.go('market', 'auctions')
+      });
+    }
+
     const pendingCounters = (mk.myBids || []).filter((b) => b.status === 'counter');
     const pendingBuyerOffers = (mk.myListings || []).reduce((acc, l) => acc + (l.status === 'active' ? (l.offers || []).filter((o) => o.status === 'pending').length : 0), 0);
     if (pendingCounters.length || pendingBuyerOffers) {
@@ -899,48 +1208,31 @@
         kind: 'urgent',
         title: L('Negociações aguardando sua resposta!', 'Negotiations awaiting your reply!'),
         text: L(
-          `Você tem ${pendingCounters.length + pendingBuyerOffers} proposta(s) aberta(s) no Mercado. Nunca deixe um bom comprador esfriar — dê uma olhada antes que desistam.`,
-          `You have ${pendingCounters.length + pendingBuyerOffers} open offer(s) in the Market. Don’t let a warm buyer go cold — check them before they walk away.`
+          `Você tem ${pendingCounters.length + pendingBuyerOffers} proposta(s) aberta(s). Os mercadores aqui são linha-dura — responda enquanto ainda há interesse.`,
+          `You have ${pendingCounters.length + pendingBuyerOffers} open offer(s). Traders here drive a hard bargain — reply while interest is warm.`
         ),
         cta: L('Ver Negociações', 'View Negotiations'),
         go: () => G.App.go('market', pendingBuyerOffers ? 'mine' : 'sales')
       });
     }
 
-    // 2. Fragmentos excedentes parados
     if (ex.totalFrags > 0) {
       tips.push({
         kind: 'good',
-        title: L(`${G.fmtN(ex.totalEss)} Essência parada em fragmentos!`, `${G.fmtN(ex.totalEss)} Essence sitting in excess fragments!`),
+        title: L(`${G.fmtN(ex.totalCrowns)} Coroas (ou ${G.fmtN(ex.totalEss)} Essência) em fragmentos!`, `${G.fmtN(ex.totalCrowns)} Crowns (or ${G.fmtN(ex.totalEss)} Essence) in fragments!`),
         text: L(
-          `Encontrei ${G.fmtN(ex.totalFrags)} fragmentos excedentes de ${ex.items.length} carta(s) onde você já atingiu o limite (ou tem sobra). Converta tudo em Essência líquida agora mesmo.`,
-          `I found ${G.fmtN(ex.totalFrags)} surplus fragments across ${ex.items.length} maxed card(s). Convert them into liquid Essence right now.`
+          `Você tem ${G.fmtN(ex.totalFrags)} fragmentos excedentes parados. Converta em Coroas para o Mercado/Leilões ou em Essência para abrir mais boosters.`,
+          `You have ${G.fmtN(ex.totalFrags)} surplus fragments sitting idle. Convert them to Crowns for the Market/Auctions or Essence for boosters.`
         ),
         cta: L('Limpar Fragmentos', 'Clean Fragments'),
         go: () => G.App.go('market', 'clean')
       });
     }
 
-    // 3. Cartas prontas na Forja
-    const craftN = G.Prog.craftableCount();
-    if (craftN > 0) {
-      tips.push({
-        kind: 'info',
-        title: L(`${craftN} carta(s) pronta(s) na Forja`, `${craftN} card(s) ready in the Forge`),
-        text: L(
-          `Antes de gastar Essência no Mercado, lembre-se de que você já tem fragmentos suficientes para forjar ${craftN} carta(s) sem custo extra.`,
-          `Before spending Essence in the Market, remember you already have enough fragments to forge ${craftN} card(s) for free.`
-        ),
-        cta: L('Abrir Forja', 'Open Forge'),
-        go: () => G.App.go('shop', 'forge')
-      });
-    }
-
-    // 4. Carta valiosa parada fora dos decks (oportunidade de venda)
     const sellable = Object.keys(d.collection || {})
       .filter((id) => G.CARDS[id] && G.CARDS[id].kind !== 'charge' && G.Prog.own(id) > G.Prog.inDecksMax(id))
       .map((id) => ({ id, q: M.quote(id), free: G.Prog.own(id) - G.Prog.inDecksMax(id) }))
-      .filter((x) => x.q && x.q.price >= 180)
+      .filter((x) => x.q && x.q.price >= 500)
       .sort((a, b) => b.q.price - a.q.price);
 
     if (sellable.length) {
@@ -948,38 +1240,16 @@
       const cname = G.L(G.CARDS[top.id].name);
       tips.push({
         kind: 'gold',
-        title: L(`Oportunidade de venda: ${cname}`, `Selling opportunity: ${cname}`),
+        title: L(`Gere Coroas com ${cname}`, `Earn Crowns with ${cname}`),
         text: L(
-          `Você tem ${top.free} cópia(s) livre(s) de ${cname} fora dos seus decks. Hoje ela está cotada em ${G.fmtN(top.q.price)} Essência (demanda ${top.q.demand}/100) — ótimo momento para anunciar!`,
-          `You have ${top.free} spare copy(ies) of ${cname} unused in decks. It’s valued at ${G.fmtN(top.q.price)} Essence today (demand ${top.q.demand}/100) — great time to list!`
+          `Você tem ${top.free} cópia(s) livre(s) de ${cname} fora dos decks. Hoje vale ~${G.fmtN(top.q.price)} Coroas — anuncie ou monte um lote em Leilão!`,
+          `You have ${top.free} spare copy(ies) of ${cname}. Worth ~${G.fmtN(top.q.price)} Crowns today — list it or auction it in a lot!`
         ),
-        cta: L('Anunciar Carta', 'List Card'),
+        cta: L('Vender / Leiloar', 'Sell / Auction'),
         go: () => G.App.go('market', 'mine')
       });
     }
 
-    // 5. Pechincha no mercado para carta que o jogador ainda NÃO tem
-    const bargains = (mk.listings || [])
-      .filter((l) => !l.sold && G.Prog.own(l.cardId) === 0)
-      .map((l) => ({ l, q: M.quote(l.cardId), disc: 1 - l.askPrice / Math.max(1, M.quote(l.cardId).price) }))
-      .filter((x) => x.disc >= 0.05)
-      .sort((a, b) => b.disc - a.disc);
-    if (bargains.length) {
-      const b = bargains[0];
-      const cname = G.L(G.CARDS[b.l.cardId].name);
-      tips.push({
-        kind: 'good',
-        title: L(`Pechincha detectada: ${cname}`, `Bargain spotted: ${cname}`),
-        text: L(
-          `${b.l.seller.name} anunciou ${cname} por ${G.fmtN(b.l.askPrice)} Essência — ${Math.round(b.disc * 100)}% abaixo do valor justo (${G.fmtN(b.q.price)}). Você ainda não tem essa carta!`,
-          `${b.l.seller.name} listed ${cname} for ${G.fmtN(b.l.askPrice)} Essence — ${Math.round(b.disc * 100)}% below fair value (${G.fmtN(b.q.price)}). You don’t own it yet!`
-        ),
-        cta: L('Ver no Mercado', 'View in Market'),
-        go: () => G.App.go('market', 'sales')
-      });
-    }
-
-    // 6. Dica sobre Timmy ou carta difícil que falta na coleção
     const hardMissing = ['h5_08', 'h5_04', 'h5_07', 'h5_01']
       .concat(G.Prog.collectible().filter((id) => G.CARDS[id].rarity === 'E' || G.CARDS[id].rarity === 'L'))
       .find((id) => G.CARDS[id] && G.Prog.own(id) === 0);
@@ -991,43 +1261,26 @@
       const pct = o && o.bestPack ? (o.bestPack.prob * 100).toFixed(2).replace('.', G.lang === 'en' ? '.' : ',') : '0,5';
       tips.push({
         kind: 'info',
-        title: L(`Rota inteligente para ${cname}`, `Smart route for ${cname}`),
+        title: L(`Boosters vs. Mercado: ${cname}`, `Boosters vs. Market: ${cname}`),
         text: L(
-          `${cname} tem apenas ${pct}% de chance mesmo no melhor booster (${bestP ? G.L(bestP.name) : 'Santuário'}). Em vez de depender só da sorte, negocie no Mercado perto de ${G.fmtN(q.price)} Essência ou monte uma troca com volta.`,
-          `${cname} has only a ${pct}% drop chance even in its best pack (${bestP ? G.L(bestP.name) : 'Sanctum'}). Instead of pure luck, negotiate in the Market near ${G.fmtN(q.price)} Essence or post a trade.`
+          `${cname} tem ${pct}% no melhor selo (${bestP ? G.L(bestP.name) : 'Santuário'}) e custa ~${G.fmtN(q.price)} Coroas no Mercado. Abra boosters para acumular cartas e venda sobras para juntar Coroas!`,
+          `${cname} has ${pct}% in its best pack (${bestP ? G.L(bestP.name) : 'Sanctum'}) and costs ~${G.fmtN(q.price)} Crowns in the Market. Open boosters for value and sell spares to earn Crowns!`
         ),
         cta: L('Ver Painel', 'View Dashboard'),
         go: () => G.App.go('market', 'dash')
       });
     }
 
-    // 7. Anúncio do jogador caro demais
-    const overpriced = (mk.myListings || []).find((l) => l.status === 'active' && l.price > M.quote(l.cardId).price * 1.25);
-    if (overpriced) {
-      const cname = G.L(G.CARDS[overpriced.cardId].name);
-      const fair = M.quote(overpriced.cardId).price;
-      tips.push({
-        kind: 'warn',
-        title: L(`Seu anúncio de ${cname} está alto`, `Your ${cname} listing is priced high`),
-        text: L(
-          `Você pediu ${G.fmtN(overpriced.price)} Essência, mas o valor justo hoje gira em torno de ${G.fmtN(fair)}. Ajustar o preço acelera muito a venda.`,
-          `You asked ${G.fmtN(overpriced.price)} Essence, while fair value today is around ${G.fmtN(fair)}. Lowering it will speed up the sale.`
-        ),
-        cta: L('Ajustar Anúncio', 'Adjust Listing'),
-        go: () => G.App.go('market', 'mine')
-      });
-    }
-
     if (!tips.length) {
       tips.push({
         kind: 'info',
-        title: L('Seu inventário está bem equilibrado', 'Your inventory is well balanced'),
+        title: L('Estratégia do Avaliador', 'Appraiser’s Strategy'),
         text: L(
-          'Acompanhe o Painel do Mercado diariamente: compre cartas em baixa, negocie com paciência e use trocas com volta em Essência para fechar seus decks.',
-          'Check the Market Dashboard daily: buy dips, negotiate patiently, and use Essence-difference trades to finish your decks.'
+          'Use Essência nos boosters para expandir seu acervo e transforme suas cartas excedentes em Coroas no Mercado e nos Leilões ao vivo.',
+          'Spend Essence on boosters to grow your collection, and turn spare pulls into Crowns in the Market and live Auctions.'
         ),
-        cta: L('Explorar Trocas', 'Explore Trades'),
-        go: () => G.App.go('market', 'trades')
+        cta: L('Ver Leilões', 'View Auctions'),
+        go: () => G.App.go('market', 'auctions')
       });
     }
     return tips;
