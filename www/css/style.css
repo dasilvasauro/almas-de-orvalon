@@ -1748,3 +1748,22 @@ body.induel .bgglow{display:none}
 .mkt-news-card b{font-size:.86rem;line-height:1.2;color:var(--bone)}
 .mkt-pulse-strip{display:flex;gap:.35rem;flex-wrap:wrap;padding-top:.35rem;border-top:1px solid rgba(201,162,78,.16)}
 .mkt-pulse-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.18rem .5rem;border-radius:99px;background:rgba(255,255,255,.04);border:1px solid rgba(201,162,78,.22);font-family:var(--sc);font-size:.74rem}
+
+/* ---------- indicador rúnico uniforme (2D, 3D e Log) ---------- */
+.floatnum.rune{color:#f5d0fe!important;background:linear-gradient(90deg,rgba(88,28,135,.92),rgba(126,34,206,.92));border:1px solid #e879f9;border-radius:99px;padding:.18em .65em;font-family:var(--sc);font-size:.82rem!important;font-weight:700;letter-spacing:.02em;white-space:nowrap;box-shadow:0 0 18px rgba(192,132,252,.75),0 2px 10px rgba(0,0,0,.85);text-shadow:0 1px 3px #000}
+.le.rune{color:#e9d5ff;background:rgba(147,51,234,.16);border-left:3px solid #c084fc;padding:.22rem .45rem;border-radius:.3rem;font-weight:600}
+
+/* ---------- Grimório da Grande Roda dos Cinco (página com flip 3D) ---------- */
+.rbook{perspective:1500px;margin:.75rem 0}
+.rpage{background:linear-gradient(155deg,rgba(42,27,54,.94),rgba(19,11,28,.98));border:2px solid rgba(201,162,78,.58);border-radius:1rem;padding:.75rem;box-shadow:inset 0 0 42px rgba(201,162,78,.1),0 1em 2.5em rgba(0,0,0,.65);transform-style:preserve-3d;transform-origin:left center}
+.rpage.flip-next{animation:pageFlipNext .52s cubic-bezier(.22,.72,.24,1)}
+.rpage.flip-prev{animation:pageFlipPrev .52s cubic-bezier(.22,.72,.24,1)}
+@keyframes pageFlipNext{0%{transform:rotateY(74deg) scale(.95);opacity:.25;filter:brightness(1.2)}100%{transform:rotateY(0deg) scale(1);opacity:1;filter:none}}
+@keyframes pageFlipPrev{0%{transform:rotateY(-74deg) scale(.95);opacity:.25;filter:brightness(1.2)}100%{transform:rotateY(0deg) scale(1);opacity:1;filter:none}}
+.rwheel-vp{overflow:auto;max-height:66vh;border-radius:.8rem;background:radial-gradient(circle at 50% 50%,rgba(44,24,66,.55),rgba(10,6,16,.92));border:1px solid rgba(201,162,78,.28);padding:.5rem;display:grid;place-items:center}
+.rwheel.big{position:relative;flex:none;margin:0 auto;max-width:none}
+.rwheel.big .rnode{width:28px;height:28px;font-size:.82rem}
+.rwheel.big .rnode.t2{width:34px;height:34px;font-size:.96rem}
+.rwheel.big .rnode.t3{width:42px;height:42px;font-size:1.15rem}
+.rnode.req-lock{opacity:.38;filter:saturate(.4)}
+.rnode.on{box-shadow:0 0 16px #c084fc,0 0 0 2px #f0abfc!important;border-color:#f0abfc!important}

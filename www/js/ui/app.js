@@ -1134,16 +1134,32 @@
         el('div.row.wrap.deckacts',
           el('button.btn.small', { onclick: async () => { const arts = G.uniq(dk.cards.map((cid) => G.CARDS[cid] && G.CARDS[cid].art).filter(Boolean)).slice(0, 28); const uncached = arts.filter((a) => !G._imgCache[a]); if (uncached.length > 6) await App.loader(380, G.preloadArt(uncached)); App.go('deckEdit', dk.id); } }, t('edit')),
           el('button.btn.small.ghost', { onclick: () => { P().activeDeck = dk.id; G.Prog.save(); App.go('decks'); } }, t('deck.use')),
-          el('button.btn.small.ghost', { onclick: () => { const c = Object.assign({}, dk, { id: G.Prog.newDeckId(), name: dk.name + ' 2', cards: dk.cards.slice() }); G.Prog.saveDeck(c); App.go('decks'); } }, t('deck.dup')),
+          el('button.btn.small.ghost', { onclick: () => {
+            if (P().decks.length >= G.Prog.maxDeckSlots()) { G.ui.toast(G.lang === 'en' ? `Deck limit reached (${G.Prog.maxDeckSlots()}). Buy an extra slot!` : `Limite de ${G.Prog.maxDeckSlots()} decks atingido. Compre um slot extra!`); return; }
+            const c = Object.assign({}, dk, { id: G.Prog.newDeckId(), name: dk.name + ' 2', cards: dk.cards.slice() }); G.Prog.saveDeck(c); App.go('decks');
+          } }, t('deck.dup')),
           el('button.btn.small.ghost', { onclick: async () => { if (await G.ui.confirm(t('deck.delQ', { n: dk.name }))) { G.Prog.deleteDeck(dk.id); App.go('decks'); } } }, t('delete')))));
     });
+    const maxSlots = G.Prog.maxDeckSlots();
+    const atLimit = P().decks.length >= maxSlots;
+    const slotPrice = G.Prog.nextDeckSlotPrice();
     const newDeck = () => {
+      if (atLimit) { G.ui.toast(G.lang === 'en' ? `Deck limit reached (${maxSlots}). Buy an extra slot!` : `Limite de ${maxSlots} decks atingido. Compre um slot extra!`); return; }
       const body = el('div.col', el('p.muted', t('deck.newDesc')));
       let m; const mk = (aff) => { const cards = aff ? G.buildDeck({ aff, aff2: null, q: 0.75, seed: Date.now() % 100000, pool: Object.assign({}, P().collection) }) : []; const dk = { id: G.Prog.newDeckId(), name: aff ? t('deck.autoName', { a: G.L(G.AFF[aff]) }) : t('deck.newName'), cards, cover: cards.find((id) => G.CARDS[id].kind === 'creature') }; G.Prog.saveDeck(dk); m.close(); App.go('deckEdit', dk.id); };
       body.append(el('button.btn', { onclick: () => mk(null) }, t('deck.empty')), el('div.row.wrap', G.AFF_LIST.map((a) => el('button.chip', { onclick: () => mk(a) }, G.orb(a), t('deck.auto', { a: G.L(G.AFF[a]) })))));
       m = G.ui.modal(body, { title: t('deck.new'), narrow: true });
     };
-    return el('div.scr', top(t('nav.decks')), el('div.scroll', el('div.section', el('div.row', el('p.muted.grow', t('deck.intro')), el('button.btn.primary', { onclick: newDeck }, t('deck.new')))), list));
+    const buySlot = async () => {
+      if (await G.ui.confirm(G.lang === 'en' ? `Buy +1 permanent Deck slot for ${G.fmtN(slotPrice)} Essence?` : `Comprar +1 slot permanente de Deck por ${G.fmtN(slotPrice)} Essência?`)) {
+        const r = G.Prog.buyDeckSlot();
+        if (!r) { G.ui.toast(t('shop.noEss')); return; }
+        G.audio.play('coin'); G.ui.toast(G.lang === 'en' ? `Unlocked! Max decks: ${r.slots}` : `Desbloqueado! Limite de decks: ${r.slots}`); App.go('decks');
+      }
+    };
+    return el('div.scr', top(t('nav.decks')), el('div.scroll', el('div.section', el('div.row.wrap', el('p.muted.grow', t('deck.intro') + ` (${P().decks.length}/${maxSlots})`),
+      el('button.btn.small.gilded', { disabled: (P().shards || 0) < slotPrice, onclick: buySlot }, (G.lang === 'en' ? '+1 Slot · ' : '+1 Slot · ') + G.fmtN(slotPrice)),
+      el('button.btn.primary', { disabled: atLimit, onclick: newDeck }, t('deck.new')))), list));
   };
 
   // análise do deck (dicas de construção)
@@ -1746,26 +1762,127 @@
       el('div.row', { style: { justifyContent: 'space-between', alignItems: 'center' } }, el('button.btn.ghost', { onclick: () => { if (k > 0) { k--; draw(); } } }, '‹'), el('span.muted', (k + 1) + ' / 4'), el('button.btn.primary', { onclick: () => { if (k < 3) { k++; draw(); } else { P().runeIntro = true; G.Prog.save(); m.close(); } } }, k < 3 ? t('next') : t('rn.begin')))); };
     draw(); m = G.ui.modal(body, { title: t('rn.introT'), narrow: true, onClose: () => { P().runeIntro = true; G.Prog.save(); } }); };
   S.runes = function () {
-    const d = P(); const pages = G.Prog.pages(); let pi = App._rpi || 0; let sel = App._rsel || null; const root = el('div.scroll');
-    const ANG = { ign: -90, sac: -18, occ: 54, ene: 126, pri: 198 };
-    const pos = (r) => { if (r.branch === 'neu') { if (r.tier === 3) return [50, 50]; const a = (r.id === 'neu_m1' ? 150 : 30) * Math.PI / 180; return [50 + Math.cos(a) * 11, 50 + Math.sin(a) * 11]; }
-      const last = r.id.slice(-1); const sp = r.tier === 1 ? [21, last === '1' ? -12 : 12] : r.tier === 2 ? [33, last === '1' ? -9 : 9] : [44, 0]; const a = (ANG[r.branch] + sp[1]) * Math.PI / 180; return [50 + Math.cos(a) * sp[0], 50 + Math.sin(a) * sp[0]]; };
+    const d = P(); let pi = App._rpi || 0; let sel = App._rsel || 'neu_m1'; let zoom = App._rzoom || 1.0; const root = el('div.scroll');
     const col = (b) => b === 'neu' ? '#e7c873' : G.AFF[b].glow;
+    const ANG = { ign: -90, sac: -18, occ: 54, ene: 126, pri: 198 };
+    let flipDir = null;
+
+    const flipTo = (nextIdx) => {
+      const pages = G.Prog.pages();
+      if (nextIdx < 0 || nextIdx >= pages.length || nextIdx === pi) return;
+      flipDir = nextIdx > pi ? 'next' : 'prev';
+      pi = App._rpi = nextIdx;
+      G.audio.play('card');
+      draw();
+    };
+
     const draw = () => {
+      const pages = G.Prog.pages();
+      if (pi >= pages.length) pi = 0;
       const pg = pages[pi]; const cost = G.Prog.pageCost(pg); const decks = G.Prog.validDecks();
-      const head = el('div.rhead', el('div.stat', el('b', '✦ ' + (d.essences || 0)), el('span', t('rn.ess'))), el('div.stat', el('b', cost + ' / ' + G.RUNE_BUDGET), el('span', t('rn.points'))), el('button.btn.small', { onclick: () => App.runeIntro() }, t('rn.how')));
-      const tabs = el('div.row.wrap', { style: { alignItems: 'center' } }, pages.map((p2, i) => el('button.chip' + (i === pi ? '.on' : ''), { onclick: () => { pi = App._rpi = i; draw(); } }, t('rn.page') + ' ' + p2.name)),
-        App.dd(t('rn.deck'), [['', t('rn.noDeck')]].concat(decks.map((x) => [x.id, x.name])), pg.deckId || '', (v) => { pages.forEach((q) => { if (v && q.deckId === v) q.deckId = null; }); pg.deckId = v || null; G.Prog.save(); draw(); }, true));
-      const lines = Object.keys(ANG).map((b) => { const a = ANG[b] * Math.PI / 180; return `<line x1="50" y1="50" x2="${50 + Math.cos(a) * 44}" y2="${50 + Math.sin(a) * 44}" stroke="${col(b)}" stroke-opacity=".35" stroke-width=".5"/><text x="${50 + Math.cos(a) * 49.5}" y="${50 + Math.sin(a) * 49.5 + 1}" fill="${col(b)}" font-size="2.6" text-anchor="middle" font-family="Alegreya SC,serif">${G.L(G.RUNE_BRANCH[b].god)}</text>`; }).join('');
-      const svg = `<svg viewBox="0 0 100 100" class="rwsvg"><defs><radialGradient id="rwg"><stop offset="0" stop-color="#3a1f55"/><stop offset="1" stop-color="#0c0614"/></radialGradient></defs><circle cx="50" cy="50" r="47" fill="url(#rwg)" stroke="#c9a24e" stroke-width=".6"/><circle cx="50" cy="50" r="45.5" fill="none" stroke="#c9a24e" stroke-opacity=".35" stroke-width=".3"/>${[11, 21, 33, 44].map((r) => `<circle cx="50" cy="50" r="${r}" fill="none" stroke="#c9a24e" stroke-opacity=".2" stroke-width=".35" stroke-dasharray="1 1.2"/>`).join('')}${lines}</svg>`;
-      const wheel = el('div.rwheel', { html: svg });
-      G.RUNE_LIST.forEach((r) => { const [x, y] = pos(r); const own = G.Prog.runeOwned(r.id), on = pg.runes.includes(r.id);
-        wheel.appendChild(el('button.rnode.t' + r.tier + (own ? '.own' : '') + (on ? '.on' : '') + (sel === r.id ? '.sel' : ''), { style: { left: x + '%', top: y + '%', '--rc': col(r.branch) }, title: G.L(r.name), onclick: () => { sel = App._rsel = r.id; G.click(); draw(); } }, r.tier === 3 ? '❖' : r.tier === 2 ? '✦' : '◆')); });
+      const qCount = pg.runes.filter((x) => G.RUNES[x] && G.RUNES[x].tier === 3).length;
+      const nextPageCost = G.Prog.nextRunePagePrice();
+      const canBuyPage = pages.length < G.Prog.MAX_RUNE_PAGES;
+
+      const head = el('div.rhead',
+        el('div.stat', el('b', '✦ ' + (d.essences || 0)), el('span', t('rn.ess'))),
+        el('div.stat', el('b', cost + ' / ' + G.RUNE_BUDGET), el('span', t('rn.points') + ` · ${qCount}/2 Q`)),
+        el('div.stat', el('b', String(G.RUNE_LIST.length)), el('span', G.lang === 'en' ? 'Total Runes' : 'Runas na Roda')),
+        el('button.btn.small', { onclick: () => App.runeIntro() }, t('rn.how'))
+      );
+
+      const tabs = el('div.row.wrap', { style: { alignItems: 'center', justifyContent: 'space-between', gap: '.45rem' } },
+        el('div.row.wrap', { style: { gap: '.3rem' } },
+          el('button.btn.small.ghost', { disabled: pi <= 0, onclick: () => flipTo(pi - 1) }, '‹'),
+          pages.map((p2, i) => el('button.chip' + (i === pi ? '.on' : ''), { onclick: () => flipTo(i) }, t('rn.page') + ' ' + p2.name)),
+          el('button.btn.small.ghost', { disabled: pi >= pages.length - 1, onclick: () => flipTo(pi + 1) }, '›'),
+          canBuyPage ? el('button.btn.small.gilded', {
+            disabled: (d.shards || 0) < nextPageCost,
+            onclick: async () => {
+              if (await G.ui.confirm(G.lang === 'en' ? `Buy new Rune Page (${pages.length + 1}) for ${G.fmtN(nextPageCost)} Essence?` : `Comprar nova Página de Runas (${pages.length + 1}) por ${G.fmtN(nextPageCost)} Essência?`)) {
+                const r = G.Prog.buyRunePage();
+                if (!r.ok) { G.ui.toast(t('shop.noEss')); return; }
+                G.audio.play('rare'); G.ui.toast(G.lang === 'en' ? 'New Rune Page unlocked!' : 'Nova Página de Runas desbloqueada!');
+                flipTo(r.idx);
+              }
+            }
+          }, (G.lang === 'en' ? '+ Page · ' : '+ Página · ') + G.fmtN(nextPageCost)) : null
+        ),
+        App.dd(t('rn.deck'), [['', t('rn.noDeck')]].concat(decks.map((x) => [x.id, x.name])), pg.deckId || '', (v) => { pages.forEach((q) => { if (v && q.deckId === v) q.deckId = null; }); pg.deckId = v || null; G.Prog.save(); draw(); }, true)
+      );
+
+      // SVG da Grande Roda dos Cinco (1000x1000) com conexões de dependência estilo Path of Exile
+      const edges = [];
+      G.RUNE_LIST.forEach((r) => {
+        (r.req || []).forEach((pid) => {
+          const pr = G.RUNES[pid]; if (!pr) return;
+          const bothOn = pg.runes.includes(r.id) && pg.runes.includes(pid);
+          const reachable = pg.runes.includes(pid);
+          const stroke = bothOn ? G.RUNE_COLOR : reachable ? col(r.branch) : '#6d5c7a';
+          const op = bothOn ? '0.95' : reachable ? '0.52' : '0.22';
+          const sw = bothOn ? '3.4' : reachable ? '2.2' : '1.4';
+          const dash = bothOn ? '' : reachable ? '' : 'stroke-dasharray="5 5"';
+          edges.push(`<line x1="${pr.x}" y1="${pr.y}" x2="${r.x}" y2="${r.y}" stroke="${stroke}" stroke-opacity="${op}" stroke-width="${sw}" ${dash}/>`);
+        });
+      });
+      const labels = Object.keys(ANG).map((b) => {
+        const a = ANG[b] * Math.PI / 180;
+        const lx = 500 + Math.cos(a) * 474, ly = 500 + Math.sin(a) * 474 + 6;
+        return `<text x="${lx}" y="${ly}" fill="${col(b)}" font-size="22" font-weight="700" text-anchor="middle" font-family="Alegreya Sans SC,serif">${G.L(G.RUNE_BRANCH[b].god)}</text>`;
+      }).join('');
+      const rings = [72, 128, 192, 265, 342, 425].map((rad) => `<circle cx="500" cy="500" r="${rad}" fill="none" stroke="#c9a24e" stroke-opacity=".14" stroke-width="1.4" stroke-dasharray="6 8"/>`).join('');
+      const svg = `<svg viewBox="0 0 1000 1000" class="rwsvg"><defs><radialGradient id="rwg"><stop offset="0" stop-color="#351b4d"/><stop offset="65%" stop-color="#150c20"/><stop offset="100%" stop-color="#0b0611"/></radialGradient></defs><circle cx="500" cy="500" r="490" fill="url(#rwg)" stroke="#c9a24e" stroke-width="3.2"/><circle cx="500" cy="500" r="480" fill="none" stroke="#c9a24e" stroke-opacity=".3" stroke-width="1.4"/>${rings}${edges.join('')}${labels}</svg>`;
+
+      const canvas = el('div.rwheel.big', { html: svg, style: { width: Math.round(760 * zoom) + 'px', height: Math.round(760 * zoom) + 'px' } });
+      G.RUNE_LIST.forEach((r) => {
+        const own = G.Prog.runeOwned(r.id);
+        const on = pg.runes.includes(r.id);
+        const reqOk = G.Prog.runeReqMet(pg, r.id);
+        canvas.appendChild(el('button.rnode.t' + r.tier + (own ? '.own' : '') + (on ? '.on' : '') + (reqOk ? '.reach' : '.req-lock') + (sel === r.id ? '.sel' : ''), {
+          style: { left: (r.x / 10) + '%', top: (r.y / 10) + '%', '--rc': col(r.branch) },
+          title: G.L(r.name),
+          onclick: () => { sel = App._rsel = r.id; G.click(); draw(); }
+        }, r.tier === 3 ? '❖' : r.tier === 2 ? '✦' : '◆'));
+      });
+
+      const zoomBar = el('div.row', { style: { justifyContent: 'space-between', alignItems: 'center', marginBottom: '.4rem' } },
+        el('b.gold', t('rn.page') + ' ' + pg.name + (pg.deckId && decks.find((x) => x.id === pg.deckId) ? ' · ' + decks.find((x) => x.id === pg.deckId).name : '')),
+        el('div.row', { style: { gap: '.3rem' } },
+          el('button.btn.small.ghost', { onclick: () => { zoom = App._rzoom = Math.max(0.65, +(zoom - 0.15).toFixed(2)); draw(); } }, '−'),
+          el('small.muted', Math.round(zoom * 100) + '%'),
+          el('button.btn.small.ghost', { onclick: () => { zoom = App._rzoom = Math.min(1.5, +(zoom + 0.15).toFixed(2)); draw(); } }, '+')
+        )
+      );
+
+      const pageSheet = el('div.rpage' + (flipDir ? '.flip-' + flipDir : ''),
+        zoomBar,
+        el('div.rwheel-vp', canvas)
+      );
+      flipDir = null;
+      const book = el('div.rbook', pageSheet);
+
       const r = sel && G.RUNES[sel];
-      const det = r ? el('div.rdet', { style: { '--rc': col(r.branch) } }, el('div', el('b', G.L(r.name)), el('small.muted', '  ' + G.L(G.RUNE_BRANCH[r.branch].god) + ' · ' + t('rn.t' + r.tier) + ' · ' + r.cost + ' ' + t('rn.pt'))), el('p', G.L(r.desc)),
-        el('div.row.wrap', !G.Prog.runeOwned(r.id) ? el('button.btn.primary', { onclick: () => { const x = G.Prog.unlockRune(r.id); if (x === 'ok') { G.audio.play('rare'); G.ui.toast(t('rn.unlocked')); } else G.ui.toast(t('rn.' + x)); draw(); } }, t('rn.unlock', { n: r.cost }))
-          : el('button.btn' + (pg.runes.includes(r.id) ? '' : '.primary'), { onclick: () => { const x = G.Prog.toggleRune(pi, r.id); if (x !== 'on' && x !== 'off') G.ui.toast(t('rn.' + x)); else G.audio.play(x === 'on' ? 'charge' : 'card'); draw(); } }, pg.runes.includes(r.id) ? t('rn.remove') : t('rn.equip')))) : el('div.rdet', el('p.muted', t('rn.pick')));
-      G.fill(root, head, tabs, wheel, det, el('div.section', el('h3', t('rn.active')), pg.runes.length ? el('div.row.wrap', pg.runes.map((id) => el('span.chip', G.L(G.RUNES[id].name)))) : el('p.muted', t('rn.empty')), el('small.muted', t('rn.note'))));
+      const reqEl = r && r.req && r.req.length
+        ? el('div.row.wrap', { style: { gap: '.3rem', marginTop: '.25rem' } },
+          el('small.muted', G.lang === 'en' ? 'Requires one of:' : 'Requer uma de:'),
+          r.req.map((pid) => {
+            const pr = G.RUNES[pid]; if (!pr) return null;
+            return el('button.chip' + (pg.runes.includes(pid) ? '.on' : ''), { onclick: () => { sel = App._rsel = pid; draw(); } }, G.L(pr.name));
+          })
+        ) : null;
+
+      const det = r ? el('div.rdet', { style: { '--rc': col(r.branch) } },
+        el('div', el('b', G.L(r.name)), el('small.muted', '  ' + G.L(G.RUNE_BRANCH[r.branch].god) + ' · ' + t('rn.t' + r.tier) + ' · ' + r.cost + ' ' + t('rn.pt'))),
+        el('p', G.L(r.desc)),
+        reqEl,
+        el('div.row.wrap', { style: { marginTop: '.4rem' } },
+          !G.Prog.runeOwned(r.id)
+            ? el('button.btn.primary', { onclick: () => { const x = G.Prog.unlockRune(r.id); if (x === 'ok') { G.audio.play('rare'); G.ui.toast(t('rn.unlocked')); } else G.ui.toast(t('rn.' + x)); draw(); } }, t('rn.unlock', { n: r.cost }))
+            : el('button.btn' + (pg.runes.includes(r.id) ? '' : '.primary'), { onclick: () => { const x = G.Prog.toggleRune(pi, r.id); if (x !== 'on' && x !== 'off') G.ui.toast(t('rn.' + x)); else G.audio.play(x === 'on' ? 'charge' : 'card'); draw(); } }, pg.runes.includes(r.id) ? t('rn.remove') : t('rn.equip'))
+        )
+      ) : el('div.rdet', el('p.muted', t('rn.pick')));
+
+      G.fill(root, el('div.section', head, tabs, book, det, el('h3', { style: { marginTop: '.8rem' } }, t('rn.active')), pg.runes.length ? el('div.row.wrap', pg.runes.map((id) => el('span.chip', { onclick: () => { sel = App._rsel = id; draw(); } }, '✦ ' + G.L(G.RUNES[id].name)))) : el('p.muted', t('rn.empty')), el('small.muted', t('rn.note'))));
     };
     draw(); if (!d.runeIntro) setTimeout(() => App.runeIntro(), 350);
     return el('div.scr', top(t('mode.runes')), root);
@@ -1794,7 +1911,7 @@
     const mine = c && c.id === ci.idx;
     if (!mine) {
       kids.push(el('div.section', el('p', t('cup.yourTier', { r: rank.label, p: info.pos, t: tierName(info.tier) })), el('div.tierbar', ['pro', 'mid', 'bot'].map((x) => el('span' + (info.tier === x ? '.on' : ''), t('cup.' + x) + ' · ' + t('cup.range.' + x)))),
-        ci.reg ? (info.tier ? el('button.btn.primary', { onclick: () => { const r2 = G.Prog.cupEnroll(); G.ui.toast(t('cup.e.' + r2)); App.go('cup'); } }, t('cup.enroll')) : el('p.muted', t('cup.unq'))) : el('p.muted', t('cup.closed'))));
+        ci.reg ? (info.tier ? el('button.btn.primary', { onclick: () => { const r2 = G.Prog.cupEnroll(); G.ui.toast(t('cup.e.' + r2)); App.go('cup'); } }, t('cup.enroll') + ` · ${G.fmtN(G.Prog.CUP_FEE)} ${t('shards')}`) : el('p.muted', t('cup.unq'))) : el('p.muted', t('cup.closed'))));
     } else if (c.done) {
       kids.push(el('div.section.cupdone', App.cupIcon(c.place === 1 ? 'gold' : c.place === 2 ? 'silver' : 'bronze'), el('h3', t('cup.place', { n: c.place })), c.reward ? el('p', t('cup.rw', { e: G.fmtN(c.reward.ess), p: c.reward.prim })) : el('p.muted', t('cup.noRw'))));
     } else {

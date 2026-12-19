@@ -288,21 +288,41 @@
       if (this.contsOf(this.inst[u].owner, 'condWard').length) return true;
       return false;
     }
-    // ---- runas (Quintessências) ----
+    // ---- runas (Quintessências — A Grande Roda dos Cinco) ----
     rk(p, k) { const r = this.P[p].runes; return r ? r[k] || 0 : 0; }
     rs(p) { return this.P[p].rs || (this.P[p].rs = {}); }
-    runeTick(p, kind) { if (kind === 'burn') { if (this.rk(p, 'burnAll')) return 10; if (this.rk(p, 'burnFirst') && !this.rs(p).burn1) { this.rs(p).burn1 = 1; return 10; } } if (kind === 'poison' && this.rk(p, 'poisonFirst') && !this.rs(p).poison1) { this.rs(p).poison1 = 1; return 10; } return 0; }
-    async runePrize(q) { const o = 1 - q; const Sq = this.rs(q), So = this.rs(o);
-      if (this.rk(q, 'harvest') && !Sq.harvest) { Sq.harvest = 1; await this.draw(q, 1); }
-      if (this.rk(o, 'lossDraw') && !So.lossDraw) { So.lossDraw = 1; await this.draw(o, 1); }
-      const a = this.P[o].active; if (this.rk(o, 'grace') && !So.grace && a) { So.grace = 1; const h = this.heal(a, 20); if (h) await this.emit('heal', { u: a, v: h }); } }
+    async triggerRune(p, k, detail, u) {
+      const rid = this.rk(p, k);
+      if (!rid) return;
+      const r = G.RUNES && G.RUNES[rid];
+      this.addLog('rune', { p, id: rid, detail: detail || '' });
+      await this.emit('rune', { p, id: rid, name: r ? r.name : null, detail: detail || '', u: u != null ? u : this.P[p].active });
+    }
+    runeTick(p, kind) {
+      if (kind === 'burn') {
+        if (this.rk(p, 'burnAll')) return 10;
+        if (this.rk(p, 'burnFirst') && !this.rs(p).burn1) { this.rs(p).burn1 = 1; return 10; }
+      }
+      if (kind === 'poison') {
+        if (this.rk(p, 'plagueLord')) return 10;
+        if (this.rk(p, 'poisonFirst') && !this.rs(p).poison1) { this.rs(p).poison1 = 1; return 10; }
+      }
+      return 0;
+    }
+    async runePrize(q) {
+      const o = 1 - q; const Sq = this.rs(q), So = this.rs(o);
+      if (this.rk(q, 'harvest') && !Sq.harvest) { Sq.harvest = 1; await this.triggerRune(q, 'harvest', '+1 carta'); await this.draw(q, 1); }
+      if (this.rk(o, 'lossDraw') && !So.lossDraw) { So.lossDraw = 1; await this.triggerRune(o, 'lossDraw', '+1 carta'); await this.draw(o, 1); }
+      const a = this.P[o].active;
+      if (this.rk(o, 'grace') && !So.grace && a) { So.grace = 1; const h = this.heal(a, 20); if (h) { await this.triggerRune(o, 'grace', '+' + h + ' PV', a); await this.emit('heal', { u: a, v: h }); } }
+    }
     canBeHealed(u) { const r = this.relic(u); return !(r && r.noHeal); }
 
     retreatCost(u) {
       const c = this.c(u); const r = this.relic(u); const ow = this.inst[u].owner;
       if (this.rk(ow, 'freeRetreat') && !this.rs(ow).retreated) return 0;
       if (r && r.freeRetreat) return 0;
-      let v = c.ret - (r && r.retreatDown ? r.retreatDown : 0);
+      let v = c.ret - (r && r.retreatDown ? r.retreatDown : 0) - (this.rk(ow, 'nyxFlow') ? 1 : 0);
       if (this.isActive(u) && this.contsOf(this.inst[u].owner, 'retreatDown').length) v -= 1;
       return Math.max(0, v);
     }
@@ -512,9 +532,14 @@
       if (!pl.deck.length) { await this.fatigue(p); if (this.over) return; }
       else await this.draw(p, 1);
       if (this.contsOf(p, 'drawExtra').length) await this.draw(p, 1);
-      if (this.rk(p, 'spark') && pl.st.turns === 1) await this.draw(p, 1);
-      if (this.rk(p, 'surge') && pl.st.turns === 2) await this.draw(p, 1);
-      { const a = pl.active; if (a && (this.inst[a].dmg || 0) > 0) { let hv = 0; if (this.rk(p, 'prayer') && pl.st.turns === 2) hv += 10; if (this.rk(p, 'dawn') && (this.inst[a].dmg || 0) >= 50 && (this.rs(p).dawn || 0) < 2) { this.rs(p).dawn = (this.rs(p).dawn || 0) + 1; hv += 10; } if (hv) { const h = this.heal(a, hv); if (h) await this.emit('heal', { u: a, v: h }); } } }
+      if (this.rk(p, 'spark') && pl.st.turns === 1) { await this.triggerRune(p, 'spark', '+1 carta'); await this.draw(p, 1); }
+      if (this.rk(p, 'surge') && pl.st.turns === 2) { await this.triggerRune(p, 'surge', '+1 carta'); await this.draw(p, 1); }
+      if (this.rk(p, 'arcDraw') && pl.st.turns === 3) { await this.triggerRune(p, 'arcDraw', '+1 carta'); await this.draw(p, 1); }
+      { const a = pl.active; if (a && (this.inst[a].dmg || 0) > 0) {
+        if (this.rk(p, 'prayer') && pl.st.turns === 2) { const h = this.heal(a, 10); if (h) { await this.triggerRune(p, 'prayer', '+' + h + ' PV', a); await this.emit('heal', { u: a, v: h }); } }
+        if (this.rk(p, 'sanctuary') && pl.st.turns === 3) { const h = this.heal(a, 10); if (h) { await this.triggerRune(p, 'sanctuary', '+' + h + ' PV', a); await this.emit('heal', { u: a, v: h }); } }
+        if (this.rk(p, 'dawn') && (this.inst[a].dmg || 0) >= 50 && (this.rs(p).dawn || 0) < 2) { this.rs(p).dawn = (this.rs(p).dawn || 0) + 1; const h = this.heal(a, 10); if (h) { await this.triggerRune(p, 'dawn', '+' + h + ' PV', a); await this.emit('heal', { u: a, v: h }); } }
+      } }
       await this.resolveMarkers();
       if (pl.god) await this.emit('godPassive', { p, god: this.c(pl.god).god, u: pl.god, passive: true });
       await this.sync();
@@ -1270,9 +1295,32 @@
       if (this.P[p].bench.some((x) => { const r = this.relic(x); return r && r.benchAura; })) d += 10;
       d -= this.effMax(att, 'feeble');
       { const R = (k) => this.rk(p, k); const S = this.rs(p); const nch = (this.inst[att].att || []).length; const nb = this.P[p].bench.length;
-        if (R('firstStrike') && !S.struck) d += 10; if (R('vsBurn') && this.hasCond(def, 'burn')) d += 10; if (R('veng') && S.veng === 1) d += 20;
-        if (R('charged') && nch >= 4 && !S.charged) d += 20; if (R('storm') && nch >= 5) d += 10;
-        if (R('pack') && nb > this.P[1 - p].bench.length) d += 10; }
+        const addR = (k, v) => { d += v; if (ctx) { ctx.runesAtk = ctx.runesAtk || []; ctx.runesAtk.push([k, '+' + v]); } };
+        if (R('firstStrike') && !S.struck) addR('firstStrike', 10);
+        if (R('ignTempo') && this.P[p].st.turns === 2) addR('ignTempo', 10);
+        if (R('vsBurn') && this.hasCond(def, 'burn')) addR('vsBurn', 10);
+        if (R('venomBite') && this.hasCond(def, 'poison')) addR('venomBite', 10);
+        if (R('dread') && !S.dread && this.hasCond(def, 'poison')) addR('dread', 10);
+        if (R('cataclysm') && Object.keys(this.inst[def].conds || {}).length > 0) addR('cataclysm', 20);
+        if (R('veng') && S.veng === 1) addR('veng', 20);
+        if (R('phoenixAsh') && S.phoenixReady === 1) addR('phoenixAsh', 20);
+        if (R('bloodlust') && (this.inst[def].dmg || 0) > 0 && S.bloodTurn !== this.turn) addR('bloodlust', 10);
+        if (R('berserkLow') && (this.inst[att].dmg || 0) >= 60) addR('berserkLow', 10);
+        if (R('ignCrit') && base >= 70) addR('ignCrit', 10);
+        if (R('lastStand') && this.P[op].prizes.length <= 2) addR('lastStand', 10);
+        if (R('charged') && nch >= 4 && !S.charged) addR('charged', 20);
+        if (R('storm') && nch >= 5) addR('storm', 10);
+        if (R('supernova') && nch >= 4 && (S.supernova || 0) < 2) addR('supernova', 10);
+        if (R('overclock') && nch <= 2 && this.P[p].hand.length >= 4) addR('overclock', 10);
+        if (R('wither') && this.P[op].hand.length >= 3 && (S.wither || 0) < 2) addR('wither', 10);
+        if (R('pack') && nb > this.P[1 - p].bench.length) addR('pack', 10);
+        if (R('alphaRoar') && nb >= 4) addR('alphaRoar', 10);
+        if (R('primalWrath') && nb >= 2) addR('primalWrath', Math.floor(nb / 2) * 10);
+        if (R('claw') && ac.aff === 'pri' && this.P[p].st.turns === 3) addR('claw', 10);
+        if (R('legendHunter') && dc.legend) addR('legendHunter', 10);
+        if (R('godFavor') && this.P[p].god) addR('godFavor', 10);
+        if (R('equilibrium') && this.P[p].prizes.length > this.P[op].prizes.length) addR('equilibrium', 10);
+        if (R('relicEdge') && ar && !this.inst[att].relicEdged) addR('relicEdge', 10); }
       let weak = false, res = false;
       if (G.WEAK[dc.aff] === ac.aff) { d += 30; weak = true; }
       const ignore = (ar && ar.ignoreReduce) || (ac.ab && ac.ab.k === 'cyberSight');
@@ -1286,8 +1334,18 @@
         d -= this.effSum(def, 'guard');
         if (this.hasEff(def, 'aegis')) { d -= 30; if (ctx) ctx.useAegis = true; }
         { const q = this.inst[def].owner; const R = (k) => this.rk(q, k); const nb = this.P[q].bench.length;
-          if (R('shieldFirst') && !this.rs(q).shielded) d -= 10; if (R('veil') && !(this.inst[def].dmg || 0)) d -= 10;
-          }
+          const subR = (k, v) => { d -= v; if (ctx) { ctx.runesDef = ctx.runesDef || []; ctx.runesDef.push([k, '−' + v]); } };
+          if (R('shieldFirst') && !this.rs(q).shielded) subR('shieldFirst', 10);
+          if (R('openingGuard') && this.P[q].st.turns <= 1) subR('openingGuard', 10);
+          if (R('veil') && !(this.inst[def].dmg || 0)) subR('veil', 10);
+          if (R('seraphWall') && !(this.inst[def].dmg || 0)) subR('seraphWall', 20);
+          if (R('bastion') && (this.inst[def].att || []).length >= 3) subR('bastion', 10);
+          if (R('aegisWard') && dr) subR('aegisWard', 10);
+          if (R('heatShield') && dc.aff === 'ign' && base >= 60) subR('heatShield', 10);
+          if (R('fluxGuard') && this.P[q].hand.length >= 5) subR('fluxGuard', 10);
+          if (R('canopy') && nb >= 3) subR('canopy', 10);
+          if (R('worldTree') && nb >= 4) subR('worldTree', 10);
+          if (R('equilibrium') && this.P[q].prizes.length > this.P[1 - q].prizes.length) subR('equilibrium', 10); }
       }
       if (dr && dr.takeMore) d += dr.takeMore;
       d += this.effMax(def, 'expose');
@@ -1357,6 +1415,12 @@
           const r = this.finalDamage(att, target, base, ctx);
           if (ctx.godAtk === 'kragmor' && pl.god) await this.emit('godPassive', { p, god: 'kragmor', u: pl.god, target: att });
           if (ctx.godDef === 'sylvarok' && op.god) await this.emit('godPassive', { p: 1 - p, god: 'sylvarok', u: op.god, target });
+          if (ctx.runesAtk && ctx.runesAtk.length) {
+            for (const [rk2, det] of ctx.runesAtk) await this.triggerRune(p, rk2, det, att);
+          }
+          if (ctx.runesDef && ctx.runesDef.length) {
+            for (const [rk2, det] of ctx.runesDef) await this.triggerRune(1 - p, rk2, det, target);
+          }
           dealt = r.dmg;
           if (ctx.useForce) this.inst[att].effs = this.inst[att].effs.filter((e) => e.k !== 'force');
           if (ctx.useAegis) this.inst[target].effs = this.inst[target].effs.filter((e) => e.k !== 'aegis');
@@ -1365,7 +1429,7 @@
             if (tr.triggered && tr.dmg != null) dealt = tr.dmg;
           }
           await this.emit('hit', { from: att, to: target, v: dealt, weak: r.weak, res: r.res, aff: this.c(att).aff, base, atkIdx: i });
-          { const S = this.rs(p); S.struck = 1; if (S.veng === 1) S.veng = 2; if (this.rk(p, 'charged') && (this.inst[att].att || []).length >= 4) S.charged = 1; if (dealt > 0) this.rs(this.inst[target].owner).shielded = 1; }
+          { const S = this.rs(p); S.struck = 1; if (S.veng === 1) S.veng = 2; if (S.phoenixReady === 1) S.phoenixReady = 2; if (this.rk(p, 'charged') && (this.inst[att].att || []).length >= 4) S.charged = 1; if (this.rk(p, 'dread') && this.hasCond(target, 'poison')) S.dread = 1; if (this.rk(p, 'bloodlust') && (this.inst[target].dmg || 0) > 0) S.bloodTurn = this.turn; if (this.rk(p, 'supernova') && (this.inst[att].att || []).length >= 4 && (S.supernova || 0) < 2) { S.supernova = (S.supernova || 0) + 1; await this.draw(p, 1); } if (this.rk(p, 'wither') && this.P[1 - p].hand.length >= 3 && (S.wither || 0) < 2) S.wither = (S.wither || 0) + 1; if (this.relic(att) && this.rk(p, 'relicEdge')) this.inst[att].relicEdged = 1; if (dealt > 0) this.rs(this.inst[target].owner).shielded = 1; }
           if (dealt > 0) this.placeDamage(target, dealt);
           this.addLog('dmg', { id: this.inst[target].id, v: dealt, weak: r.weak, res: r.res });
           pl.st.dmg += dealt; pl.st.maxHit = Math.max(pl.st.maxHit, dealt);
@@ -1510,8 +1574,19 @@
           claims[other] += Math.max(0, n);
           if (byAtk) { const so = this.P[other].st; so.killsBy = so.killsBy || {}; const aid = this.inst[ctx.attacker].id; so.killsBy[aid] = (so.killsBy[aid] || 0) + 1; }
           { const sw = this.P[owner].st; sw.fallen = sw.fallen || {}; sw.fallen[I.id] = (sw.fallen[I.id] || 0) + 1; }
-          if (byAtk) { if (this.rk(other, 'pact')) this.heal(ctx.attacker, 20); if (this.rk(other, 'reap')) pending.push({ draw: other, n: 1 }); if (this.rk(other, 'crown') && c.legend) pending.push({ draw: other, n: 2 }); }
-          if (this.rk(owner, 'veng') && !this.rs(owner).veng) this.rs(owner).veng = 1;
+          if (byAtk) {
+            if (this.rk(other, 'pact')) { this.heal(ctx.attacker, 20); await this.triggerRune(other, 'pact', '+20 PV', ctx.attacker); }
+            if (this.rk(other, 'worldTree') && this.P[other].bench.length >= 4) { this.heal(ctx.attacker, 10); await this.triggerRune(other, 'worldTree', '+10 PV', ctx.attacker); }
+            if (this.rk(other, 'reap')) { await this.triggerRune(other, 'reap', '+1 carta', ctx.attacker); pending.push({ draw: other, n: 1 }); }
+            if (this.rk(other, 'crown') && c.legend) { await this.triggerRune(other, 'crown', '+2 cartas', ctx.attacker); pending.push({ draw: other, n: 2 }); }
+            if (this.rk(other, 'koBurn') && this.P[owner].bench.length) { await this.triggerRune(other, 'koBurn', '10 Reserva', this.P[owner].bench[0]); pending.push({ t: this.P[owner].bench[0], v: 10 }); }
+            if (this.rk(other, 'abyssPact')) { this.heal(ctx.attacker, 20); await this.triggerRune(other, 'abyssPact', '+20 PV', ctx.attacker); if (this.P[owner].bench.length) pending.push({ t: this.P[owner].bench[0], v: 10 }); }
+            if (this.rk(other, 'soulLeech') && (c.aff === 'occ' || c.aff === 'sac')) { this.heal(ctx.attacker, 20); await this.triggerRune(other, 'soulLeech', '+20 PV, +1 carta', ctx.attacker); pending.push({ draw: other, n: 1 }); }
+          }
+          if (this.rk(owner, 'veng') && !this.rs(owner).veng) { this.rs(owner).veng = 1; await this.triggerRune(owner, 'veng', 'próx. +20'); }
+          if (this.rk(owner, 'phoenixAsh') && !this.rs(owner).phoenixDone) { this.rs(owner).phoenixDone = 1; this.rs(owner).phoenixReady = 1; await this.triggerRune(owner, 'phoenixAsh', '+2 cartas, próx. +20'); pending.push({ draw: owner, n: 2 }); }
+          if (this.rk(owner, 'darkTax') && !this.rs(owner).darkTax && byAtk && this.isInPlay(ctx.attacker)) { this.rs(owner).darkTax = 1; await this.triggerRune(owner, 'darkTax', '10 contra-dano', ctx.attacker); pending.push({ t: ctx.attacker, v: 10 }); }
+          if (this.rk(owner, 'martyr') && this.P[owner].bench.length) { this.P[owner].bench.forEach((bu) => this.heal(bu, 10)); await this.triggerRune(owner, 'martyr', '+10 Reserva'); }
           const st = this.P[other].st; st.kos++; st.kosAff[c.aff] = (st.kosAff[c.aff] || 0) + 1; if (c.legend) st.legendKos++;
           // ao sair: cargas, relíquia, base
           const att = (I.att || []).slice();

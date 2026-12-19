@@ -80,11 +80,11 @@
     const inp = el('input', { type: 'number', min: 20, step: 20, value: '200' });
     const prev = el('div.mkt-sellhint');
     const upd = () => {
-      const v = Math.max(0, Math.floor(Number(inp.value) || 0));
-      const got = Math.floor(v * G.Prog.EXCHANGE_RATE);
+      const b = G.Prog.exchangeBreakdown(Number(inp.value) || 0);
       G.fill(prev,
-        el('b.gold', `${G.fmtN(v)} ${ES()}  →  ${G.fmtN(got)} ${CR()}`),
-        el('small.muted', L(`Ágio bancário pesado: 40% (100 ${ES()} = 60 ${CR()}). Na maioria dos casos, compensa muito mais abrir boosters com ${ES()} e vender sobras no Mercado!`, `Heavy banking spread: 40% (100 ${ES()} = 60 ${CR()}). Opening boosters with ${ES()} and selling spares is usually much better value!`))
+        el('b.gold', `${G.fmtN(b.gross)} ${ES()}  →  ${G.fmtN(b.net)} ${CR()}`),
+        el('small.muted', L(`Juros bancários (32%): −${G.fmtN(b.interest)} · Imp. Territorial (10%): −${G.fmtN(b.taxTerr)} · Imp. Federal (8%): −${G.fmtN(b.taxFed)}`, `Bank interest (32%): −${G.fmtN(b.interest)} · Territorial Tax (10%): −${G.fmtN(b.taxTerr)} · Federal Tax (8%): −${G.fmtN(b.taxFed)}`)),
+        el('small.muted', L(`Total retido: 50%. Na maioria dos casos compensa muito mais abrir boosters com ${ES()}!`, `Total withheld: 50%. Opening boosters with ${ES()} is almost always better value!`))
       );
     };
     inp.addEventListener('input', upd);
@@ -489,16 +489,17 @@
           el('small.muted', L('Abertura do pregão (duração de 12 min ao vivo):', 'Auction start time (12 min live session):')),
           el('div.row.wrap', { style: { gap: '.35rem' } }, delays.map(([min, lb]) => el('button.chip' + (delayMin === min ? '.on' : ''), { onclick: () => { delayMin = min; draw(); } }, lb)))
         ),
+        el('small.muted', L(`Taxa de abertura: ${G.fmtN(G.Market.AUCTION_OPEN_FEE_ESS)} ${ES()} · Sobre o arremate: Imp. Territorial (4%) + Imp. Federal (3%).`, `Opening fee: ${G.fmtN(G.Market.AUCTION_OPEN_FEE_ESS)} ${ES()} · On sale: Territorial Tax (4%) + Federal Tax (3%).`)),
         el('button.btn.primary', {
-          disabled: !selected.length,
+          disabled: !selected.length || (G.Prog.d.shards || 0) < G.Market.AUCTION_OPEN_FEE_ESS,
           onclick: () => {
             const r = G.Market.createPlayerAuction(selected, Number(pInp.value), delayMin);
             if (!r.ok) { G.ui.toast(r.err); return; }
             G.audio.play('card');
-            G.ui.toast(L(`Leilão agendado para ${fmtTime(r.auction.startsAt)}! Você será notificado quando abrir.`, `Auction scheduled for ${fmtTime(r.auction.startsAt)}! You’ll be notified when live.`), null, 3600);
+            G.ui.toast(L(`Leilão agendado para ${fmtTime(r.auction.startsAt)}! Taxa de ${G.fmtN(G.Market.AUCTION_OPEN_FEE_ESS)} ${ES()} paga.`, `Auction scheduled for ${fmtTime(r.auction.startsAt)}!`), null, 3600);
             m.close(); if (_redrawCur) _redrawCur();
           }
-        }, L('Agendar Leilão', 'Schedule Auction'))
+        }, L(`Agendar Leilão (${G.fmtN(G.Market.AUCTION_OPEN_FEE_ESS)} ${ES()})`, `Schedule Auction (${G.fmtN(G.Market.AUCTION_OPEN_FEE_ESS)} ${ES()})`))
       );
     };
     draw();
@@ -697,6 +698,7 @@
         const diffPct = Math.round(((l.askPrice - q.price) / Math.max(1, q.price)) * 100);
         const tag = diffPct <= -5 ? el('span.mkt-deal.good', diffPct + '%') : diffPct >= 14 ? el('span.mkt-deal.hi', '+' + diffPct + '%') : el('span.mkt-deal.fair', L('Justo', 'Fair'));
         const existingBid = (mk.myBids || []).find((b) => b.listingId === l.id && (b.status === 'waiting' || b.status === 'counter'));
+        const tx = G.Market.taxBreakdown(l.askPrice);
         return el('div.mkt-lcard',
           el('div.mkt-ltop',
             el('div.thumb.lg', { style: { backgroundImage: `url(${G.artUrl(c.art)})` }, onclick: () => MUI.openCardIntel(l.cardId) }),
@@ -706,20 +708,20 @@
               el('div.row', { style: { gap: '.4rem', marginTop: '.2rem', flexWrap: 'wrap' } },
                 el('b.gold.mkt-pbig', G.fmtN(l.askPrice) + ' 👑'),
                 tag,
-                el('small.muted', '(' + L('ref. ', 'fair ') + G.fmtN(q.price) + ')')
+                el('small.muted', L(`+imp. ${G.fmtN(tx.totalTax)} (T 4% + F 3%) = ${G.fmtN(tx.buyerTotal)}`, `+tax ${G.fmtN(tx.totalTax)} (T 4% + F 3%) = ${G.fmtN(tx.buyerTotal)}`))
               )
             )
           ),
           el('div.row', { style: { gap: '.4rem', marginTop: '.5rem' } },
             el('button.btn.small.gilded.grow', {
-              disabled: full || (G.Prog.d.crowns || 0) < l.askPrice,
+              disabled: full || (G.Prog.d.crowns || 0) < tx.buyerTotal,
               onclick: () => {
                 const r = G.Market.buyNow(l.id);
                 if (!r.ok) { G.ui.toast(r.err); return; }
-                G.audio.play('coin'); G.ui.toast(L(`Comprou ${G.L(c.name)}!`, `Bought ${G.L(c.name)}!`));
+                G.audio.play('coin'); G.ui.toast(L(`Comprou ${G.L(c.name)} (${G.fmtN(r.price)} ${CR()} c/ impostos)!`, `Bought ${G.L(c.name)} (${G.fmtN(r.price)} ${CR()} incl. tax)!`));
                 if (_redrawCur) _redrawCur();
               }
-            }, full ? L('Estoque cheio', 'Max copies') : L('Comprar', 'Buy')),
+            }, full ? L('Estoque cheio', 'Max copies') : L(`Comprar (${G.fmtN(tx.buyerTotal)})`, `Buy (${G.fmtN(tx.buyerTotal)})`)),
             el('button.btn.small.grow', {
               disabled: full,
               onclick: () => MUI.openBuyNegotiate(l, existingBid)
@@ -755,7 +757,7 @@
       const hint = el('div.mkt-sellhint');
       const updHint = () => {
         const p = Math.max(25, Number(pInp.value) || q.price);
-        const net = Math.max(1, Math.round(p * (1 - G.Market.FEE)));
+        const tx = G.Market.taxBreakdown(p);
         const r = p / Math.max(1, q.price);
         const spd = r <= 0.92 ? L('⚡ Alta liquidez (costuma atrair interessados em ~35–90 min)', '⚡ High liquidity (~35–90 min)')
           : r <= 1.08 ? L('🟢 Preço justo (interessados em 1h–3h)', '🟢 Fair price (buyers in 1h–3h)')
@@ -763,7 +765,8 @@
               : L('🔴 Muito caro (raras ofertas)', '🔴 Overpriced (rare offers)');
         G.fill(hint,
           el('div', spd),
-          el('small.muted', L(`Você recebe ${G.fmtN(net)} ${CR()} líquidas (taxa 5%). Faixa sugerida: ${G.fmtN(q.resaleMin)}–${G.fmtN(q.resaleMax)} ${CR()}.`, `You receive ${G.fmtN(net)} net ${CR()} (5% fee). Range: ${G.fmtN(q.resaleMin)}–${G.fmtN(q.resaleMax)}.`))
+          el('small.muted', L(`Imp. Territorial (4%): −${G.fmtN(tx.taxTerr)} · Imp. Federal (3%): −${G.fmtN(tx.taxFed)} · Líquido: ${G.fmtN(tx.sellerNet)} ${CR()}.`, `Territorial Tax (4%): −${G.fmtN(tx.taxTerr)} · Federal Tax (3%): −${G.fmtN(tx.taxFed)} · Net: ${G.fmtN(tx.sellerNet)} ${CR()}.`)),
+          el('small.muted', L(`Faixa sugerida: ${G.fmtN(q.resaleMin)}–${G.fmtN(q.resaleMax)} ${CR()}.`, `Suggested range: ${G.fmtN(q.resaleMin)}–${G.fmtN(q.resaleMax)} ${CR()}.`))
         );
       };
       pInp.addEventListener('input', updHint);
@@ -1195,11 +1198,16 @@
     amtInp.addEventListener('change', () => { _loanCrowns = Math.max(200, Number(amtInp.value) || 200); if (_redrawCur) _redrawCur(); });
 
     const exInp = el('input', { type: 'number', min: 20, step: 20, value: '200', style: { maxWidth: '140px' } });
-    const exOut = el('b.gold', `${G.fmtN(Math.floor(200 * G.Prog.EXCHANGE_RATE))} ${CR()}`);
-    exInp.addEventListener('input', () => {
-      const v = Math.max(0, Math.floor(Number(exInp.value) || 0));
-      exOut.textContent = `${G.fmtN(Math.floor(v * G.Prog.EXCHANGE_RATE))} ${CR()}`;
-    });
+    const exDetail = el('div.mkt-sellhint', { style: { marginTop: '.45rem' } });
+    const updEx = () => {
+      const b = G.Prog.exchangeBreakdown(Number(exInp.value) || 0);
+      G.fill(exDetail,
+        el('b.gold', `${G.fmtN(b.gross)} ${ES()}  →  ${G.fmtN(b.net)} ${CR()} ` + L('líquidas', 'net')),
+        el('small.muted', L(`Juros (32%): −${G.fmtN(b.interest)} · Imposto Territorial (10%): −${G.fmtN(b.taxTerr)} · Imposto Federal (8%): −${G.fmtN(b.taxFed)}`, `Interest (32%): −${G.fmtN(b.interest)} · Territorial Tax (10%): −${G.fmtN(b.taxTerr)} · Federal Tax (8%): −${G.fmtN(b.taxFed)}`))
+      );
+    };
+    exInp.addEventListener('input', updEx);
+    updEx();
 
     return el('div.col', { style: { gap: '.85rem' } },
       bk.restricted ? el('div.tip.bad', L('⚠️ CONTA RESTRITA: Há parcela(s) em atraso. Leilões e novos créditos estão bloqueados; após 48h de atraso o Banco executa e vende as cartas em garantia!', '⚠️ ACCOUNT RESTRICTED: Overdue installment(s). Auctions and new credit are blocked; after 48h overdue the Bank seizes and sells collateral cards!')) : null,
@@ -1308,11 +1316,9 @@
       // Câmbio Bancário Desfavorável (Essência -> Coroas)
       el('div.mkt-box',
         el('h3', '👑 ' + L(`Compra Emergencial de ${CR()} (com Ágio Bancário)`, `Emergency ${CR()} Purchase (High Spread)`)),
-        el('p.muted', { style: { fontSize: '.86rem', margin: '0 0 .5rem' } }, L(`Taxa do Banco: 40% de ágio (100 ${ES()} → 60 ${CR()}). Normalmente NÃO compensa frente a abrir boosters com ${ES()} e vender cartas no Mercado — use apenas em emergências!`, `Bank rate: 40% spread (100 ${ES()} → 60 ${CR()}). Usually NOT worth it compared to opening boosters with ${ES()} — emergency use only!`)),
+        el('p.muted', { style: { fontSize: '.86rem', margin: '0 0 .5rem' } }, L(`Câmbio bancário com juros pesados (32%) + Imposto Territorial (10%) + Imposto Federal (8%) = 50% retido. Quase sempre compensa mais abrir boosters com ${ES()}!`, `Heavy banking interest (32%) + Territorial Tax (10%) + Federal Tax (8%) = 50% withheld. Opening boosters with ${ES()} is almost always better!`)),
         el('div.row.wrap', { style: { gap: '.6rem', alignItems: 'center' } },
           el('div.field', exInp),
-          el('span.muted', '→'),
-          exOut,
           el('button.btn.small.gilded', {
             onclick: () => {
               const r = G.Prog.exchangeShardsToCrowns(Number(exInp.value));
@@ -1321,7 +1327,8 @@
               if (_redrawCur) _redrawCur();
             }
           }, L(`Comprar ${CR()}`, `Buy ${CR()}`))
-        )
+        ),
+        exDetail
       )
     );
   }

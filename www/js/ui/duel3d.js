@@ -140,6 +140,10 @@
       case 'win': return a.p == null ? t('log.draw') : t('log.win', { name: nm(a.p) });
       case 'lose': P.r = t('reason.' + a.reason); break;
       case 'overheatTick': P.h = a.h; P.max = a.max; break;
+      case 'rune': {
+        const rn = G.RUNES && G.RUNES[a.id];
+        return '✦ ' + nm(a.p) + ' · ' + (rn ? G.L(rn.name) : a.id) + (a.detail ? ' (' + a.detail + ')' : '');
+      }
     }
     return t('log.' + e.k, P);
   };
@@ -3796,7 +3800,7 @@
 
     onLog(e) {
       const s = G.logText(e, this.g); if (!s) return;
-      this.logEl.appendChild(el('div.le.' + (e.a.p != null ? 'p' + e.a.p : 'sys'), s));
+      this.logEl.appendChild(el('div.le.' + (e.k === 'rune' ? 'rune' : (e.a.p != null ? 'p' + e.a.p : 'sys')), s));
       this.logEl.scrollTop = 1e6;
     }
 
@@ -4062,6 +4066,17 @@
           this.fx3.ring(pos, '#6fe3a8', 0.8, 3.6, 560);
           this.floatAtUid(d.u, '+' + d.v, 'heal'); G.audio.play('heal');
           return this.wait(360);
+        }
+        case 'rune': {
+          const rc = G.RUNE_COLOR || '#c084fc';
+          const u = d.u != null ? d.u : (g.P[d.p] && g.P[d.p].active);
+          const pos = u != null ? this.worldPosOf(u) : new THREE.Vector3(0, 0.2, d.p === this.viewP ? 2.6 : -2.6);
+          const label = '✦ ' + (d.name ? G.L(d.name) : 'Runa') + (d.detail ? ' · ' + d.detail : '');
+          this.fx3.burst(pos, { n: 24, colors: [rc, '#f0abfc', '#ffffff'], spd: 2.4, up: 4.0, grav: -1.2, dur: 620 });
+          this.fx3.ring(pos, rc, 0.8, 4.2, 620);
+          if (u != null) { this.pulseCard(u, rc); this.floatAtUid(u, label, 'rune', -24); }
+          G.audio.play('charge');
+          return this.wait(300);
         }
         case 'cond': {
           this.render(); G.audio.play('cond');
