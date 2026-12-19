@@ -108,6 +108,74 @@
   };
   M.oddsOf = (id) => M.computeOdds()[id] || null;
 
+  // ---------- 1B. Notícias Econômicas do Mundo dos Invocadores (afetam cotações reais!) ----------
+  const WORLD_EVENTS = [
+    { id: 'ign_surge', sector: 'ign', mult: 1.18, test: (c) => c.aff === 'ign', title: { pt: 'Escassez nas Forjas de Brasaforja', en: 'Emberforge Supply Shortage' }, desc: { pt: 'Criaturas e feitiços Ígneos sobem +18% após onda competitiva no Coliseu.', en: 'Ember cards surge +18% following a Coliseum meta wave.' } },
+    { id: 'sac_boom', sector: 'sac', mult: 1.14, test: (c) => c.aff === 'sac', title: { pt: 'Peregrinação à Catedral de Solênia', en: 'Solenne Cathedral Pilgrimage' }, desc: { pt: 'Cartas Sagradas valorizam +14% com forte procura de colecionadores.', en: 'Sacred cards climb +14% on strong collector demand.' } },
+    { id: 'occ_spike', sector: 'occ', mult: 1.16, test: (c) => c.aff === 'occ', title: { pt: 'Ritual na Necrópole de Umbravel', en: 'Umbravel Necropolis Ritual' }, desc: { pt: 'Mercado Oculto dispara +16% antes do próximo torneio.', en: 'Occult market jumps +16% ahead of the next tournament.' } },
+    { id: 'ene_dip', sector: 'ene', mult: 0.88, test: (c) => c.aff === 'ene', title: { pt: 'Excesso de Remessas em Vórtica', en: 'Vortica Surplus Shipment' }, desc: { pt: 'Cartas Energéticas recuam −12% com grande volume de vendas.', en: 'Storm cards dip −12% on heavy selling volume.' } },
+    { id: 'pri_rise', sector: 'pri', mult: 1.13, test: (c) => c.aff === 'pri', title: { pt: 'Despertar do Bosque de Sylvanor', en: 'Sylvanor Grove Awakening' }, desc: { pt: 'Baralhos Primordiais ganham espaço e elevam cartas Primordiais em +13%.', en: 'Primal decks gain share, lifting Primal cards +13%.' } },
+    { id: 'neu_hot', sector: 'neu', mult: 1.19, test: (c) => c.aff === 'neu', title: { pt: 'Febre dos Sem-Bandeira', en: 'Bannerless Craze' }, desc: { pt: 'Criaturas Neutras sobem +19% por encaixarem em qualquer deck.', en: 'Neutral creatures rally +19% for fitting every archetype.' } },
+    { id: 'trap_meta', sector: 'trap', mult: 1.17, test: (c) => c.kind === 'trap', title: { pt: 'Era dos Selos Ocultos', en: 'Age of Hidden Seals' }, desc: { pt: 'Armadilhas valorizam +17% após dominarem as finais da semana.', en: 'Traps rally +17% after dominating this week’s finals.' } },
+    { id: 'relic_dip', sector: 'relic', mult: 0.89, test: (c) => c.kind === 'relic', title: { pt: 'Liquidação no Arsenal de Valcoroa', en: 'Valcrown Armory Liquidation' }, desc: { pt: 'Relíquias caem −11% com leilões volumosos de veteranos.', en: 'Relics fall −11% amid heavy veteran auctions.' } },
+    { id: 'var_craze', sector: 'variant', mult: 1.15, test: (c) => !!c.variantOf, title: { pt: 'Caça às Variantes de Coleção', en: 'Variant Collector Rush' }, desc: { pt: 'Cartas Variantes sobem +15% no mercado secundário.', en: 'Variant cards rise +15% on the secondary market.' } },
+    { id: 'cre_dip', sector: 'creature', mult: 0.94, test: (c) => c.kind === 'creature', title: { pt: 'Abertura em Massa de Selos de Hoste', en: 'Mass Host Seal Openings' }, desc: { pt: 'Criaturas têm leve correção de −6% por aumento de oferta.', en: 'Creatures see a mild −6% pullback on higher supply.' } },
+    { id: 'leg_rally', sector: 'legend', mult: 1.12, test: (c) => c.rarity === 'L', title: { pt: 'Corrida pelas Lendas do Coliseu', en: 'Coliseum Legend Rush' }, desc: { pt: 'Cartas Lendárias valorizam +12% com liquidez dos campeonatos.', en: 'Legendary cards climb +12% on championship liquidity.' } },
+    { id: 'mkt_bull', sector: 'all', mult: 1.07, test: () => true, title: { pt: 'Euforia Pré-Campeonato em Valcoroa', en: 'Pre-Championship Euphoria' }, desc: { pt: 'Índice geral do Mercado avança +7% com Invocadores reforçando decks.', en: 'Overall Market index advances +7% as Summoners upgrade decks.' } },
+    { id: 'mkt_bear', sector: 'all', mult: 0.94, test: () => true, title: { pt: 'Realização de Lucros na Capital', en: 'Profit-Taking in the Capital' }, desc: { pt: 'Mercado geral recua −6% — bom momento para caçar oportunidades.', en: 'Broad market cools −6% — solid window to hunt bargains.' } }
+  ];
+
+  M.worldNews = function (day) {
+    day = day != null ? day : (G.Prog.dayNow ? G.Prog.dayNow() : G.dayIndex());
+    const rng = G.rng((day * 7919 + 42421) >>> 0);
+    const pool = WORLD_EVENTS.slice();
+    const out = [];
+    // Escolhe 3 notícias distintas para o dia (1 ampla/geral + 2 setoriais)
+    for (let i = 0; i < 3 && pool.length; i++) {
+      const idx = rng.int(pool.length);
+      out.push(pool.splice(idx, 1)[0]);
+    }
+    return out;
+  };
+
+  M.newsMultiplier = function (c, day) {
+    if (!c) return 1;
+    const evs = M.worldNews(day);
+    let m = 1;
+    for (let i = 0; i < evs.length; i++) {
+      if (evs[i].test(c)) m *= evs[i].mult;
+    }
+    return G.clamp(m, 0.78, 1.38);
+  };
+
+  M.recordVolume = function (cardId, delta) {
+    const mk = G.Prog.d && G.Prog.d.market;
+    if (!mk || !cardId) return;
+    mk.volume = mk.volume || {};
+    mk.volume[cardId] = G.clamp((mk.volume[cardId] || 0) + (delta || 1), -8, 12);
+  };
+
+  M.sectorPulse = function () {
+    const today = G.Prog.dayNow ? G.Prog.dayNow() : G.dayIndex();
+    const sectors = [
+      ['all', L('Índice Orvalon', 'Orvalon Index'), () => true],
+      ['ign', G.L(G.AFF.ign), (c) => c.aff === 'ign'],
+      ['sac', G.L(G.AFF.sac), (c) => c.aff === 'sac'],
+      ['occ', G.L(G.AFF.occ), (c) => c.aff === 'occ'],
+      ['ene', G.L(G.AFF.ene), (c) => c.aff === 'ene'],
+      ['pri', G.L(G.AFF.pri), (c) => c.aff === 'pri'],
+      ['neu', G.L(G.AFF.neu), (c) => c.aff === 'neu'],
+      ['trap', G.L(G.KIND.trap), (c) => c.kind === 'trap'],
+      ['relic', G.L(G.KIND.relic), (c) => c.kind === 'relic']
+    ];
+    const all = G.Prog.collectible().map((id) => ({ c: G.CARDS[id], q: M.quote(id) })).filter((x) => x.q);
+    return sectors.map(([key, label, fn]) => {
+      const sub = all.filter((x) => fn(x.c));
+      const avg = sub.length ? sub.reduce((s, x) => s + x.q.deltaPct, 0) / sub.length : 0;
+      return { key, label, deltaPct: +avg.toFixed(1), count: sub.length };
+    });
+  };
+
   // ---------- 2. Precificação justa em Coroas, oferta, demanda e histórico 7 dias ----------
   function cardPowerFactor(c) {
     if (!c) return 1;
@@ -136,12 +204,15 @@
     const diffMult = G.clamp(Math.pow(cost / typ, 0.44), 0.78, 2.35);
     const hotMult = RECENT_HOT.has(id) ? (id.startsWith('h5_08') ? 1.26 : 1.15) : 1.0;
     const pwr = cardPowerFactor(c);
+    const newsMult = M.newsMultiplier(c, day);
+    const vol = (G.Prog.d && G.Prog.d.market && G.Prog.d.market.volume && G.Prog.d.market.volume[id]) || 0;
+    const volMult = day === (G.Prog.dayNow ? G.Prog.dayNow() : G.dayIndex()) ? (1 + vol * 0.012) : 1;
 
     const h = G.hash('mkt:' + id);
-    const wave = Math.sin(day * (0.28 + (h % 19) * 0.015) + (h % 314) / 50) * 0.055;
-    const noise = (((G.hash(day + ':' + id) % 1000) / 500) - 1) * 0.035;
+    const wave = Math.sin(day * (0.28 + (h % 19) * 0.015) + (h % 314) / 50) * 0.045;
+    const noise = (((G.hash(day + ':' + id) % 1000) / 500) - 1) * 0.03;
 
-    const raw = anchor * diffMult * pwr * hotMult * (1 + wave + noise);
+    const raw = anchor * diffMult * pwr * hotMult * newsMult * volMult * (1 + wave + noise);
     return round5(raw);
   }
 
@@ -429,7 +500,7 @@
     const mk = ensureState();
     const c = G.CARDS[cardId];
     if (!c || c.kind === 'charge') return { ok: false, err: L('Carta inválida.', 'Invalid card.') };
-    if (G.Prog.own(cardId) < 1) return { ok: false, err: L('Você não possui cópias desta carta.', 'You do not own copies of this card.') };
+    if (M.freeOwned(cardId) < 1) return { ok: false, err: L('Você não possui cópias livres desta carta (pode estar penhorada no Banco).', 'No free copies of this card (may be pledged at the Bank).') };
     price = Math.max(25, Math.round(price));
     const q = M.quote(cardId);
     const ratio = price / q.price;
@@ -782,6 +853,7 @@
     if (M.auctionStatus(a, now) !== 'live') return { ok: false, err: L('Este leilão não está ao vivo no momento.', 'This auction is not live right now.') };
     if (a.isPlayer) return { ok: false, err: L('Você não pode dar lance no seu próprio leilão.', 'You cannot bid on your own auction.') };
 
+    if (M.isRestricted()) return { ok: false, err: L('Conta com restrição bancária por empréstimo em atraso. Regularize no Banco primeiro!', 'Account restricted due to overdue bank loan. Settle it in the Bank first!') };
     const minReq = a.currentBid > 0 ? a.currentBid + a.minStep : a.startBid;
     amount = Math.round(Number(amount) || 0);
     if (amount < minReq) return { ok: false, err: L(`Lance mínimo atual: ${G.fmtN(minReq)} Coroas.`, `Minimum bid right now: ${G.fmtN(minReq)} Crowns.`) };
@@ -1175,9 +1247,243 @@
     // D) Leilões orgânicos ao vivo
     if (tickAuctions(mk, now, rng, notify)) changed = true;
 
+    // E) Banco de Valcoroa (vencimentos, atrasos, restrições e execução de garantias)
+    if (tickBank(mk, now, notify)) changed = true;
+
     if (changed) G.Prog.save();
     return changed;
   };
+
+  // ---------- 8B. BANCO DE VALCOROA (Empréstimos de Coroas com Garantia, Parcelamento em Essência e Restrições) ----------
+  const DAY_MS = 24 * 60 * MIN;
+  M.LOAN_TERMS = { 2: 0.18, 3: 0.26, 4: 0.35, 6: 0.48 };
+
+  M.bankState = function () {
+    const mk = ensureState();
+    if (!mk.bank || typeof mk.bank !== 'object') {
+      mk.bank = { creditScore: 680, loans: [], history: [], restricted: false };
+    }
+    mk.bank.loans = mk.bank.loans || [];
+    mk.bank.history = mk.bank.history || [];
+    if (typeof mk.bank.creditScore !== 'number') mk.bank.creditScore = 680;
+    mk.bank.restricted = mk.bank.loans.some((ln) => ln.status === 'late' || ln.status === 'defaulted');
+    return mk.bank;
+  };
+
+  M.collateralCount = function (cardId) {
+    const bk = M.bankState();
+    let cnt = 0;
+    bk.loans.forEach((ln) => {
+      if (ln.status === 'paid' || ln.status === 'liquidated') return;
+      (ln.collateral || []).forEach((id) => { if (id === cardId) cnt++; });
+    });
+    return cnt;
+  };
+
+  M.freeOwned = function (cardId) {
+    return Math.max(0, G.Prog.own(cardId) - M.collateralCount(cardId));
+  };
+
+  M.isRestricted = function () {
+    return !!M.bankState().restricted;
+  };
+
+  M.loanQuote = function (collateralIds, crownsReq, installments) {
+    const bk = M.bankState();
+    const collVal = (collateralIds || []).reduce((s, id) => s + (M.quote(id) ? M.quote(id).price : 0), 0);
+    const maxLoan = Math.floor((collVal * 0.70) / 10) * 10;
+    const baseRate = M.LOAN_TERMS[installments] || 0.26;
+    const scoreAdj = bk.creditScore >= 780 ? -0.04 : bk.creditScore < 550 ? 0.06 : 0;
+    const rate = Math.max(0.10, +(baseRate + scoreAdj).toFixed(2));
+    // Conversão para pagamento em Essência (1 Coroa = 1 / 0.60 Essência base + juros do empréstimo)
+    const essBase = crownsReq / G.Prog.EXCHANGE_RATE;
+    const totalEss = Math.max(50, Math.ceil((essBase * (1 + rate)) / 5) * 5);
+    const perInstallment = Math.ceil(totalEss / installments);
+    return { collVal, maxLoan, rate, totalEss, perInstallment };
+  };
+
+  M.takeLoan = function (collateralIds, crownsReq, installments) {
+    const bk = M.bankState();
+    if (bk.restricted) return { ok: false, err: L('Crédito restrito! Regularize seus empréstimos em atraso primeiro.', 'Credit restricted! Settle overdue loans first.') };
+    if (bk.loans.filter((l) => l.status === 'active' || l.status === 'late').length >= 2) {
+      return { ok: false, err: L('Limite máximo de 2 empréstimos ativos simultâneos.', 'Maximum of 2 active loans at once.') };
+    }
+    if (!Array.isArray(collateralIds) || collateralIds.length < 1 || collateralIds.length > 4) {
+      return { ok: false, err: L('Selecione de 1 a 4 cartas da sua coleção como garantia.', 'Select 1 to 4 cards as collateral.') };
+    }
+    const counts = {};
+    collateralIds.forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
+    for (const id in counts) {
+      if (M.freeOwned(id) < counts[id]) return { ok: false, err: L(`Cópias livres insuficientes de ${G.L(G.CARDS[id].name)} para garantia.`, `Not enough free copies of ${G.L(G.CARDS[id].name)} for collateral.`) };
+    }
+    crownsReq = Math.round(Number(crownsReq) || 0);
+    installments = M.LOAN_TERMS[installments] ? installments : 3;
+    const q = M.loanQuote(collateralIds, crownsReq, installments);
+    if (crownsReq < 200) return { ok: false, err: L('Valor mínimo do empréstimo: 200 Coroas.', 'Minimum loan: 200 Crowns.') };
+    if (crownsReq > q.maxLoan) return { ok: false, err: L(`Com essas garantias, o limite máximo é ${G.fmtN(q.maxLoan)} Coroas (70% da cotação).`, `With this collateral, max loan is ${G.fmtN(q.maxLoan)} Crowns (70% LTV).`) };
+
+    const now = Date.now();
+    const loan = {
+      id: 'ln_' + now.toString(36) + '_' + Math.floor(Math.random() * 999),
+      crownsPrincipal: crownsReq,
+      totalEss: q.totalEss,
+      remainingEss: q.totalEss,
+      perInstallment: q.perInstallment,
+      installments,
+      paidCount: 0,
+      rate: q.rate,
+      collateral: collateralIds.slice(),
+      createdAt: now,
+      nextDueAt: now + DAY_MS,
+      status: 'active', // active | late | paid | liquidated
+      remindedDue: false,
+      penalizedStep: -1
+    };
+    bk.loans.unshift(loan);
+    G.Prog.d.crowns = (G.Prog.d.crowns || 0) + crownsReq;
+    G.Prog.save();
+    if (G.Notif && G.Notif.push) {
+      G.Notif.push({
+        cat: 'market', icon: 'crown',
+        title: L(`Empréstimo aprovado: +${G.fmtN(crownsReq)} Coroas`, `Loan approved: +${G.fmtN(crownsReq)} Crowns`),
+        body: L(`${installments}× de ${G.fmtN(q.perInstallment)} Essência (1ª parcela em 24h). ${collateralIds.length} carta(s) em garantia.`, `${installments}× of ${G.fmtN(q.perInstallment)} Essence (1st due in 24h). ${collateralIds.length} collateral card(s).`),
+        nav: ['market', 'bank']
+      });
+    }
+    return { ok: true, loan };
+  };
+
+  M.payLoanInstallment = function (loanId) {
+    const bk = M.bankState();
+    const ln = bk.loans.find((x) => x.id === loanId && (x.status === 'active' || x.status === 'late'));
+    if (!ln) return { ok: false, err: L('Empréstimo não encontrado.', 'Loan not found.') };
+    const due = Math.min(ln.remainingEss, ln.perInstallment);
+    if ((G.Prog.d.shards || 0) < due) return { ok: false, err: L(`Essência insuficiente (necessário ${G.fmtN(due)}).`, `Not enough Essence (need ${G.fmtN(due)}).`) };
+
+    G.Prog.d.shards -= due;
+    ln.remainingEss = Math.max(0, ln.remainingEss - due);
+    ln.paidCount++;
+    ln.remindedDue = false;
+    bk.creditScore = G.clamp(bk.creditScore + (ln.status === 'late' ? 6 : 14), 300, 950);
+
+    if (ln.remainingEss <= 0 || ln.paidCount >= ln.installments) {
+      ln.remainingEss = 0;
+      ln.status = 'paid';
+      ln.paidAt = Date.now();
+      bk.history.unshift({ type: 'paid', crowns: ln.crownsPrincipal, ess: ln.totalEss, at: Date.now() });
+      bk.history = bk.history.slice(0, 30);
+    } else {
+      ln.status = 'active';
+      ln.nextDueAt = Math.max(Date.now(), ln.nextDueAt) + DAY_MS;
+    }
+    bk.restricted = bk.loans.some((x) => x.status === 'late' || x.status === 'defaulted');
+    G.Prog.save();
+    return { ok: true, paid: due, finished: ln.status === 'paid' };
+  };
+
+  M.payOffLoan = function (loanId) {
+    const bk = M.bankState();
+    const ln = bk.loans.find((x) => x.id === loanId && (x.status === 'active' || x.status === 'late'));
+    if (!ln) return { ok: false, err: L('Empréstimo não encontrado.', 'Loan not found.') };
+    const discounted = Math.max(10, Math.round(ln.remainingEss * 0.90));
+    if ((G.Prog.d.shards || 0) < discounted) return { ok: false, err: L(`Essência insuficiente (quitação com 10% desc.: ${G.fmtN(discounted)}).`, `Not enough Essence (payoff with 10% off: ${G.fmtN(discounted)}).`) };
+
+    G.Prog.d.shards -= discounted;
+    ln.remainingEss = 0;
+    ln.status = 'paid';
+    ln.paidAt = Date.now();
+    bk.creditScore = G.clamp(bk.creditScore + 22, 300, 950);
+    bk.restricted = bk.loans.some((x) => x.status === 'late' || x.status === 'defaulted');
+    bk.history.unshift({ type: 'payoff', crowns: ln.crownsPrincipal, ess: discounted, at: Date.now() });
+    bk.history = bk.history.slice(0, 30);
+    G.Prog.save();
+    return { ok: true, paid: discounted };
+  };
+
+  M.liquidateCollateral = function (loanId, idx) {
+    const bk = M.bankState();
+    const ln = bk.loans.find((x) => x.id === loanId && (x.status === 'active' || x.status === 'late'));
+    if (!ln || !ln.collateral || !ln.collateral[idx]) return { ok: false, err: L('Garantia não encontrada.', 'Collateral not found.') };
+    const cardId = ln.collateral.splice(idx, 1)[0];
+    G.Prog.removeCard(cardId, 1);
+    const crownVal = M.quote(cardId).price * 0.85;
+    const essCredit = Math.round(crownVal / G.Prog.EXCHANGE_RATE);
+    ln.remainingEss = Math.max(0, ln.remainingEss - essCredit);
+    M.recordVolume(cardId, -1);
+    if (ln.remainingEss <= 0) {
+      ln.status = 'paid';
+      ln.paidAt = Date.now();
+    } else {
+      ln.status = 'active';
+      ln.nextDueAt = Date.now() + DAY_MS;
+    }
+    bk.restricted = bk.loans.some((x) => x.status === 'late' || x.status === 'defaulted');
+    G.Prog.save();
+    return { ok: true, cardId, essCredit, finished: ln.status === 'paid' };
+  };
+
+  function tickBank(mk, now, notify) {
+    const bk = M.bankState();
+    let changed = false;
+    bk.loans.forEach((ln) => {
+      if (ln.status === 'paid' || ln.status === 'liquidated') return;
+      const msLeft = ln.nextDueAt - now;
+
+      // Lembrete 6h antes do vencimento
+      if (msLeft > 0 && msLeft <= 6 * 60 * MIN && !ln.remindedDue) {
+        ln.remindedDue = true;
+        changed = true;
+        notify({
+          cat: 'market', icon: 'crown',
+          title: L('Parcela do Banco vence em breve!', 'Bank installment due soon!'),
+          body: L(`Pague ${G.fmtN(Math.min(ln.remainingEss, ln.perInstallment))} Essência no Banco de Valcoroa para evitar multa e restrições.`, `Pay ${G.fmtN(Math.min(ln.remainingEss, ln.perInstallment))} Essence at Valcrown Bank to avoid penalty and restrictions.`),
+          nav: ['market', 'bank']
+        });
+      }
+
+      // Em atraso (passou do vencimento)
+      if (msLeft < 0 && ln.penalizedStep < ln.paidCount) {
+        ln.status = 'late';
+        ln.penalizedStep = ln.paidCount;
+        const fine = Math.max(15, Math.round(ln.perInstallment * 0.10));
+        ln.remainingEss += fine;
+        bk.creditScore = G.clamp(bk.creditScore - 25, 300, 950);
+        bk.restricted = true;
+        changed = true;
+        notify({
+          cat: 'market', icon: 'crown',
+          title: L('⚠️ Parcela em atraso — Restrição bancária ativa!', '⚠️ Overdue installment — Bank restriction active!'),
+          body: L(`Multa de +${G.fmtN(fine)} Essência aplicada. Leilões e novos créditos bloqueados até regularização (48h antes de execução de garantia).`, `+${G.fmtN(fine)} Essence penalty applied. Auctions & new credit blocked until settled (48h before collateral seizure).`),
+          nav: ['market', 'bank']
+        });
+      }
+
+      // 48h de atraso -> Execução automática de garantia (venda forçada de carta penhorada!)
+      if (msLeft <= -2 * DAY_MS) {
+        changed = true;
+        const seized = [];
+        while (ln.remainingEss > 0 && ln.collateral && ln.collateral.length) {
+          const cid = ln.collateral.shift();
+          if (G.Prog.own(cid) > 0) G.Prog.removeCard(cid, 1);
+          const essVal = Math.round((M.quote(cid).price * 0.85) / G.Prog.EXCHANGE_RATE);
+          ln.remainingEss = Math.max(0, ln.remainingEss - essVal);
+          seized.push(G.L(G.CARDS[cid].name));
+        }
+        ln.status = ln.remainingEss <= 0 ? 'liquidated' : 'active';
+        if (ln.status === 'active') ln.nextDueAt = now + DAY_MS;
+        bk.creditScore = G.clamp(bk.creditScore - 55, 300, 950);
+        bk.restricted = bk.loans.some((x) => x.status === 'late' || x.status === 'defaulted');
+        bk.history.unshift({ type: 'seized', cards: seized, at: now });
+        notify({
+          cat: 'market', icon: 'crown',
+          title: L('🏛️ Garantia executada pelo Banco de Valcoroa', '🏛️ Collateral seized by Valcrown Bank'),
+          body: L(`Por inadimplência, o Banco vendeu: ${seized.join(', ') || 'garantias'} para abater sua dívida.`, `Due to default, the Bank sold: ${seized.join(', ') || 'collateral'} to cover your debt.`),
+          nav: ['market', 'bank']
+        });
+      }
+    });
+    return changed;
+  }
 
   // ---------- 9. Conselheiro Mestre Aldous ----------
   M.advisorTips = function () {

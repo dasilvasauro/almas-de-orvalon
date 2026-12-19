@@ -84,7 +84,7 @@
       const got = Math.floor(v * G.Prog.EXCHANGE_RATE);
       G.fill(prev,
         el('b.gold', `${G.fmtN(v)} ${ES()}  →  ${G.fmtN(got)} ${CR()}`),
-        el('small.muted', L(`Taxa bancária: 15% (100 ${ES()} = 85 ${CR()}). Boosters continuam exclusivos em ${ES()}!`, `Banking spread: 15% (100 ${ES()} = 85 ${CR()}). Boosters remain exclusive to ${ES()}!`))
+        el('small.muted', L(`Ágio bancário pesado: 40% (100 ${ES()} = 60 ${CR()}). Na maioria dos casos, compensa muito mais abrir boosters com ${ES()} e vender sobras no Mercado!`, `Heavy banking spread: 40% (100 ${ES()} = 60 ${CR()}). Opening boosters with ${ES()} and selling spares is usually much better value!`))
       );
     };
     inp.addEventListener('input', upd);
@@ -279,18 +279,49 @@
       }))
     );
 
-    return el('div.col', { style: { gap: '.9rem' } },
+    const news = G.Market.worldNews();
+    const pulse = G.Market.sectorPulse();
+    const bk = G.Market.bankState();
+    const debtEss = bk.loans.filter((l) => l.status === 'active' || l.status === 'late').reduce((s, l) => s + (l.remainingEss || 0), 0);
+
+    const newsStrip = el('div.mkt-news-box',
+      el('div.row', { style: { justifyContent: 'space-between', marginBottom: '.4rem' } },
+        el('b.gold', '📰 ' + L('Boletim Econômico do Mundo dos Invocadores', 'Summoners’ World Economic Bulletin')),
+        el('small.muted', L('Impacta a cotação atual do Mercado', 'Impacts today’s live Market quotes'))
+      ),
+      el('div.mkt-news-grid', news.map((ev) => {
+        const pct = Math.round((ev.mult - 1) * 100);
+        const cls = pct >= 0 ? 'up' : 'dn';
+        return el('div.mkt-news-card',
+          el('div.row', { style: { justifyContent: 'space-between', gap: '.4rem' } },
+            el('b', G.L(ev.title)),
+            el('span.mkt-delta.' + cls, (pct >= 0 ? '+' : '') + pct + '%')
+          ),
+          el('small.muted', G.L(ev.desc))
+        );
+      })),
+      el('div.mkt-pulse-strip', pulse.map((p) => el('span.mkt-pulse-chip',
+        el('span', p.label),
+        deltaBadge(p.deltaPct)
+      )))
+    );
+
+    return el('div.col', { style: { gap: '.85rem' } },
+      bk.restricted ? el('div.tip.bad', L('⚠️ Sua conta possui restrição bancária por empréstimo em atraso. Acesse a aba Banco para regularizar.', '⚠️ Account restricted due to overdue bank loan. Open the Bank tab to settle.')) : null,
       el('div.stats',
-        el('div.stat', el('b', G.fmtN(G.Prog.d.crowns || 0)), el('span', CR() + ' ' + L('(moeda do Mercado)', '(Market currency)'))),
-        el('div.stat', el('b', G.fmtN(spareVal)), el('span', L(`Patrimônio livre (${spareCount} cartas)`, `Spare equity (${spareCount} cards)`))),
+        el('div.stat', el('b', G.fmtN(G.Prog.d.crowns || 0)), el('span', CR() + ' ' + L('(Mercado)', '(Market)'))),
+        el('div.stat', el('b', G.fmtN(spareVal)), el('span', L(`Patrimônio livre (${spareCount})`, `Spare equity (${spareCount})`))),
+        el('div.stat', el('b', String(bk.creditScore)), el('span', debtEss ? L(`Score · Dívida ${G.fmtN(debtEss)} Ess.`, `Score · Debt ${G.fmtN(debtEss)} Ess.`) : L('Score Bancário (Em dia)', 'Bank Score (Good)'))),
         el('div.stat', el('b', String(liveAucCount)), el('span', L('Leilões ao vivo agora', 'Live auctions now'))),
         el('div.stat', el('b', String(activeSales)), el('span', L('Meus anúncios ativos', 'My active listings')))
       ),
+      newsStrip,
       el('div.mkt-lookup', el('div.field', qInp), qRes),
       el('div.mkt-boards-grid',
         makeBoard(L('🔥 Mais Procuradas', '🔥 Most Wanted'), L('Maior demanda hoje (valores em Coroas)', 'Highest demand today (in Crowns)'), dash.mostWanted, 'wanted'),
         makeBoard(L('💎 Mais Caras & Difíceis', '💎 Most Expensive & Scarce'), L('Ancorado ao custo real em boosters', 'Anchored to real booster pull cost'), dash.mostExpensive, 'expensive'),
-        makeBoard(L('📦 Em Maior Quantidade', '📦 Highest Supply'), L('Abundantes e fáceis de negociar', 'Abundant and easy to trade'), dash.highestSupply, 'supply')
+        makeBoard(L('📦 Em Maior Quantidade', '📦 Highest Supply'), L('Abundantes e fáceis de negociar', 'Abundant and easy to trade'), dash.highestSupply, 'supply'),
+        makeBoard(L('📈 Maiores Altas de Hoje', '📈 Top Gainers Today'), L('Impulsionadas pelas notícias do dia', 'Driven by today’s world events'), dash.moversUp, 'wanted')
       )
     );
   }
@@ -1133,6 +1164,336 @@
     );
   }
 
+  // ---------- ABA 7: BANCO DE VALCOROA (Empréstimos com Garantia, Parcelamento em Essência & Câmbio) ----------
+  let _loanColl = [];
+  let _loanCrowns = 500;
+  let _loanInst = 3;
+
+  function renderBank() {
+    const bk = G.Market.bankState();
+    const activeLoans = bk.loans.filter((l) => l.status === 'active' || l.status === 'late');
+    const totalDebt = activeLoans.reduce((s, l) => s + (l.remainingEss || 0), 0);
+    const pledgedTotal = activeLoans.reduce((s, l) => s + (l.collateral || []).length, 0);
+    const scorePct = Math.round(((bk.creditScore - 300) / 650) * 100);
+    const scoreLabel = bk.creditScore >= 780 ? L('Excelente (−4% juros)', 'Excellent (−4% rate)')
+      : bk.creditScore >= 600 ? L('Regular', 'Good')
+        : L('Baixo (+6% juros)', 'Low (+6% rate)');
+
+    // Filtra cartas livres para garantia
+    const freeCards = G.Prog.collectible().filter((id) => G.Market.freeOwned(id) > 0);
+    const selCounts = {};
+    _loanColl = _loanColl.filter((id) => {
+      selCounts[id] = (selCounts[id] || 0) + 1;
+      return G.Market.freeOwned(id) >= selCounts[id];
+    });
+    const availForColl = freeCards.filter((id) => G.Market.freeOwned(id) > (_loanColl.filter((x) => x === id).length));
+    const qLoan = G.Market.loanQuote(_loanColl, _loanCrowns, _loanInst);
+    if (qLoan.maxLoan >= 200 && _loanCrowns > qLoan.maxLoan) _loanCrowns = qLoan.maxLoan;
+
+    const addSel = el('select', availForColl.map((id) => el('option', { value: id }, `${G.L(G.CARDS[id].name)} (${G.L(G.RARITY[G.CARDS[id].rarity])}) · ~${G.fmtN(G.Market.quote(id).price)} 👑`)));
+    const amtInp = el('input', { type: 'number', min: 200, max: Math.max(200, qLoan.maxLoan), step: 10, value: String(Math.max(200, Math.min(_loanCrowns, Math.max(200, qLoan.maxLoan)))) });
+    amtInp.addEventListener('change', () => { _loanCrowns = Math.max(200, Number(amtInp.value) || 200); if (_redrawCur) _redrawCur(); });
+
+    const exInp = el('input', { type: 'number', min: 20, step: 20, value: '200', style: { maxWidth: '140px' } });
+    const exOut = el('b.gold', `${G.fmtN(Math.floor(200 * G.Prog.EXCHANGE_RATE))} ${CR()}`);
+    exInp.addEventListener('input', () => {
+      const v = Math.max(0, Math.floor(Number(exInp.value) || 0));
+      exOut.textContent = `${G.fmtN(Math.floor(v * G.Prog.EXCHANGE_RATE))} ${CR()}`;
+    });
+
+    return el('div.col', { style: { gap: '.85rem' } },
+      bk.restricted ? el('div.tip.bad', L('⚠️ CONTA RESTRITA: Há parcela(s) em atraso. Leilões e novos créditos estão bloqueados; após 48h de atraso o Banco executa e vende as cartas em garantia!', '⚠️ ACCOUNT RESTRICTED: Overdue installment(s). Auctions and new credit are blocked; after 48h overdue the Bank seizes and sells collateral cards!')) : null,
+      el('div.stats',
+        el('div.stat', el('b', String(bk.creditScore)), el('span', L('Score · ', 'Score · ') + scoreLabel)),
+        el('div.stat', el('b', G.fmtN(totalDebt)), el('span', L(`Dívida total (${ES()})`, `Total debt (${ES()})`))),
+        el('div.stat', el('b', String(activeLoans.length) + '/2'), el('span', L('Empréstimos ativos', 'Active loans'))),
+        el('div.stat', el('b', String(pledgedTotal)), el('span', L('Cartas penhoradas', 'Pledged cards')))
+      ),
+      el('div.bar', el('i', { style: { width: scorePct + '%' } })),
+
+      // Empréstimos ativos
+      el('div.mkt-box',
+        el('h3', '🏛️ ' + L('Gestão de Empréstimos Ativos', 'Active Loans Management')),
+        activeLoans.length
+          ? el('div.col', { style: { gap: '.6rem' } }, activeLoans.map((ln) => {
+            const late = ln.status === 'late';
+            const nextPay = Math.min(ln.remainingEss, ln.perInstallment);
+            const payoff = Math.max(10, Math.round(ln.remainingEss * 0.90));
+            return el('div.mkt-lcard' + (late ? '.auc-card.live' : ''),
+              el('div.row', { style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: '.4rem' } },
+                el('b', L(`Contrato de ${G.fmtN(ln.crownsPrincipal)} ${CR()}`, `Loan of ${G.fmtN(ln.crownsPrincipal)} ${CR()}`)),
+                el('span.mkt-deal.' + (late ? 'hi' : 'fair'), late ? L('EM ATRASO (+10% multa)', 'OVERDUE (+10% fine)') : L(`Vence ${fmtTime(ln.nextDueAt)}`, `Due ${fmtTime(ln.nextDueAt)}`))
+              ),
+              el('small.muted', L(`Parcelas: ${ln.paidCount}/${ln.installments} · Saldo devedor: ${G.fmtN(ln.remainingEss)} ${ES()} · Próxima parcela: ${G.fmtN(nextPay)} ${ES()}`, `Installments: ${ln.paidCount}/${ln.installments} · Balance: ${G.fmtN(ln.remainingEss)} ${ES()} · Next: ${G.fmtN(nextPay)} ${ES()}`)),
+              ln.collateral && ln.collateral.length ? el('div.auc-thumbs', ln.collateral.map((cid, idx) => el('div.auc-th', { title: L('Clique para liquidar esta garantia e abater dívida', 'Tap to liquidate collateral and reduce debt') },
+                el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(G.CARDS[cid].art)})` } }),
+                el('small', G.L(G.CARDS[cid].name)),
+                el('button.btn.small.ghost', {
+                  style: { minHeight: '24px', padding: '0 .35em', fontSize: '.7rem' },
+                  onclick: async () => {
+                    if (await G.ui.confirm(L(`Vender ${G.L(G.CARDS[cid].name)} ao Banco (85% da cotação) para abater a dívida?`, `Sell ${G.L(G.CARDS[cid].name)} to Bank (85% value) to pay down debt?`))) {
+                      const r = G.Market.liquidateCollateral(ln.id, idx);
+                      if (r.ok) { G.audio.play('coin'); G.ui.toast(L(`Garantia liquidada! −${G.fmtN(r.essCredit)} ${ES()} na dívida.`, `Collateral sold! −${G.fmtN(r.essCredit)} ${ES()} debt.`)); if (_redrawCur) _redrawCur(); }
+                    }
+                  }
+                }, L('Vender', 'Sell'))
+              ))) : null,
+              el('div.row.wrap', { style: { gap: '.4rem', marginTop: '.55rem' } },
+                el('button.btn.small.gilded.grow', {
+                  disabled: (G.Prog.d.shards || 0) < nextPay,
+                  onclick: () => {
+                    const r = G.Market.payLoanInstallment(ln.id);
+                    if (!r.ok) { G.ui.toast(r.err); return; }
+                    G.audio.play('coin');
+                    G.ui.toast(r.finished ? L('Empréstimo quitado! Garantias liberadas.', 'Loan paid off! Collateral released.') : L(`Parcela paga (−${G.fmtN(r.paid)} ${ES()})!`, `Installment paid (−${G.fmtN(r.paid)} ${ES()})!`));
+                    if (_redrawCur) _redrawCur();
+                  }
+                }, L(`Pagar Parcela (${G.fmtN(nextPay)} ${ES()})`, `Pay Installment (${G.fmtN(nextPay)} ${ES()})`)),
+                el('button.btn.small.grow', {
+                  disabled: (G.Prog.d.shards || 0) < payoff,
+                  onclick: () => {
+                    const r = G.Market.payOffLoan(ln.id);
+                    if (!r.ok) { G.ui.toast(r.err); return; }
+                    G.audio.play('coin'); G.ui.toast(L(`Contrato quitado com 10% de desconto! Garantias liberadas.`, `Paid off with 10% discount! Collateral released.`));
+                    if (_redrawCur) _redrawCur();
+                  }
+                }, L(`Quitar Tudo (${G.fmtN(payoff)} ${ES()})`, `Pay Off All (${G.fmtN(payoff)} ${ES()})`))
+              )
+            );
+          }))
+          : el('small.muted', L('Nenhum empréstimo ativo no momento. Seu nome está limpo em Valcoroa.', 'No active loans right now. Your credit is clean in Valcrown.'))
+      ),
+
+      // Solicitar novo empréstimo
+      el('div.mkt-box',
+        el('h3', '📜 ' + L('Solicitar Empréstimo de Coroas (com Garantia)', 'Request Crowns Loan (Collateralized)')),
+        el('p.muted', { style: { fontSize: '.86rem', margin: '0 0 .5rem' } }, L('Receba Coroas na hora deixando 1 a 4 cartas como garantia. O pagamento é parcelado em Essência (1 parcela por dia). Em caso de não pagamento, há multa, restrição e venda forçada das garantias.', 'Receive Crowns immediately by pledging 1–4 cards. Repay in Essence installments (1 per day). Non-payment triggers fines, restrictions, and forced collateral sale.')),
+        el('div.row', { style: { gap: '.4rem', marginBottom: '.45rem' } },
+          el('div.field.grow', addSel),
+          el('button.btn.small.gilded', {
+            disabled: _loanColl.length >= 4 || !availForColl.length,
+            onclick: () => { if (addSel.value && _loanColl.length < 4) { _loanColl.push(addSel.value); if (_redrawCur) _redrawCur(); } }
+          }, '+ ' + L('Penhorar', 'Pledge'))
+        ),
+        _loanColl.length ? el('div.auc-thumbs', { style: { marginBottom: '.5rem' } }, _loanColl.map((id, idx) => el('div.auc-th',
+          el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(G.CARDS[id].art)})` } }),
+          el('small', G.L(G.CARDS[id].name) + ' (~' + G.fmtN(G.Market.quote(id).price) + ')'),
+          el('button.btn.small.ghost', { style: { minHeight: '22px', padding: '0 .3em' }, onclick: () => { _loanColl.splice(idx, 1); if (_redrawCur) _redrawCur(); } }, '✕')
+        ))) : el('small.muted', L('Adicione cartas em garantia para liberar seu limite (até 70% da cotação).', 'Add collateral cards to unlock your credit limit (up to 70% of value).')),
+        el('div.row.wrap', { style: { gap: '.6rem', alignItems: 'flex-end', marginTop: '.4rem' } },
+          el('div.field', el('label', L(`Valor desejado em ${CR()} (máx. ${G.fmtN(qLoan.maxLoan)})`, `Loan amount in ${CR()} (max ${G.fmtN(qLoan.maxLoan)})`)), amtInp),
+          el('div.col', { style: { gap: '.25rem' } },
+            el('small.muted', L(`Parcelamento em ${ES()}:`, `Installments in ${ES()}:`)),
+            el('div.row', { style: { gap: '.3rem' } }, [2, 3, 4, 6].map((n) => el('button.chip' + (_loanInst === n ? '.on' : ''), { onclick: () => { _loanInst = n; if (_redrawCur) _redrawCur(); } }, `${n}×`)))
+          )
+        ),
+        _loanColl.length && qLoan.maxLoan >= 200 ? el('div.mkt-sellhint', { style: { marginTop: '.5rem' } },
+          el('b.gold', L(`Simulação: ${_loanInst}× de ${G.fmtN(qLoan.perInstallment)} ${ES()} (Total: ${G.fmtN(qLoan.totalEss)} ${ES()} · juros ${Math.round(qLoan.rate * 100)}%)`, `Preview: ${_loanInst}× of ${G.fmtN(qLoan.perInstallment)} ${ES()} (Total: ${G.fmtN(qLoan.totalEss)} ${ES()} · ${Math.round(qLoan.rate * 100)}% interest)`)),
+          el('small.muted', L('As cartas penhoradas ficam bloqueadas para venda/troca até a quitação total.', 'Pledged cards cannot be sold or traded until fully repaid.'))
+        ) : null,
+        el('button.btn.primary', {
+          style: { marginTop: '.55rem' },
+          disabled: bk.restricted || !_loanColl.length || qLoan.maxLoan < 200,
+          onclick: () => {
+            const r = G.Market.takeLoan(_loanColl, Number(amtInp.value), _loanInst);
+            if (!r.ok) { G.ui.toast(r.err); return; }
+            _loanColl = [];
+            G.audio.play('coin');
+            G.ui.toast(L(`Empréstimo de +${G.fmtN(r.loan.crownsPrincipal)} ${CR()} creditado!`, `Loan of +${G.fmtN(r.loan.crownsPrincipal)} ${CR()} credited!`));
+            if (_redrawCur) _redrawCur();
+          }
+        }, L('Contratar Empréstimo', 'Take Loan'))
+      ),
+
+      // Câmbio Bancário Desfavorável (Essência -> Coroas)
+      el('div.mkt-box',
+        el('h3', '👑 ' + L(`Compra Emergencial de ${CR()} (com Ágio Bancário)`, `Emergency ${CR()} Purchase (High Spread)`)),
+        el('p.muted', { style: { fontSize: '.86rem', margin: '0 0 .5rem' } }, L(`Taxa do Banco: 40% de ágio (100 ${ES()} → 60 ${CR()}). Normalmente NÃO compensa frente a abrir boosters com ${ES()} e vender cartas no Mercado — use apenas em emergências!`, `Bank rate: 40% spread (100 ${ES()} → 60 ${CR()}). Usually NOT worth it compared to opening boosters with ${ES()} — emergency use only!`)),
+        el('div.row.wrap', { style: { gap: '.6rem', alignItems: 'center' } },
+          el('div.field', exInp),
+          el('span.muted', '→'),
+          exOut,
+          el('button.btn.small.gilded', {
+            onclick: () => {
+              const r = G.Prog.exchangeShardsToCrowns(Number(exInp.value));
+              if (!r) { G.ui.toast(L('Essência insuficiente (mínimo 20).', 'Not enough Essence (min 20).')); return; }
+              G.audio.play('coin'); G.ui.toast(L(`+${G.fmtN(r.got)} ${CR()} creditadas!`, `+${G.fmtN(r.got)} ${CR()} credited!`));
+              if (_redrawCur) _redrawCur();
+            }
+          }, L(`Comprar ${CR()}`, `Buy ${CR()}`))
+        )
+      )
+    );
+  }
+
+  // ---------- ABA 8: NEGOCIAÇÃO ONLINE AO VIVO (P2P POR CÓDIGO) ----------
+  let _p2pCollTab = 'mine'; // 'mine' | 'peer'
+  let _p2pSearch = '';
+  let _p2pJoinCode = '';
+
+  function renderOnline() {
+    const sess = G.TradeRoom && G.TradeRoom.current;
+    if (!sess || sess.state === 'closed') {
+      const inp = el('input', { maxlength: 6, value: _p2pJoinCode, placeholder: L('Código de 6 dígitos (ex.: E4K9P2)', '6-char code (e.g. E4K9P2)'), style: { textTransform: 'uppercase', letterSpacing: '.12em', fontWeight: '700' } });
+      inp.addEventListener('input', () => { _p2pJoinCode = inp.value.toUpperCase(); });
+      return el('div.col', { style: { gap: '.85rem' } },
+        el('div.mkt-clean-hero',
+          el('div.col.grow', { style: { gap: '.25rem' } },
+            el('h3', '🌐 ' + L('Bancada de Negociação Online ao Vivo', 'Live Online Trading Bench')),
+            el('p.muted', L('Conecte-se em tempo real com outro Invocador usando um código de sala! Vocês entram na mesma bancada para trocar, doar ou vender cartas, ver a coleção um do outro e acompanhar a cotação atual do Mercado.', 'Connect live with another real Summoner using a room code! Enter a shared bench to trade, gift or sell cards, inspect each other’s collections, and see live Market quotes.'))
+          )
+        ),
+        el('div.mkt-trade-cols',
+          el('div.mkt-box',
+            el('h3', L('Criar Bancada (Host)', 'Create Bench (Host)')),
+            el('p.muted', { style: { fontSize: '.86rem' } }, L('Gera um código único de 6 caracteres para passar ao outro jogador.', 'Generates a unique 6-character code to share with another player.')),
+            el('button.btn.primary', {
+              onclick: async () => {
+                const s = G.TradeRoom.create();
+                s.on(() => { if (_redrawCur && G.App.cur === 'market' && _tab === 'online') _redrawCur(); });
+                try { await s.createRoom(); } catch (e) { G.ui.toast(L('Falha ao conectar ao servidor online.', 'Failed to connect online.')); s.close(false); }
+                if (_redrawCur) _redrawCur();
+              }
+            }, L('Criar Sala de Negociação', 'Create Trade Room'))
+          ),
+          el('div.mkt-box',
+            el('h3', L('Entrar por Código', 'Join by Code')),
+            el('div.field', inp),
+            el('button.btn.gilded', {
+              style: { marginTop: '.5rem' },
+              onclick: async () => {
+                const s = G.TradeRoom.create();
+                s.on(() => { if (_redrawCur && G.App.cur === 'market' && _tab === 'online') _redrawCur(); });
+                try { await s.joinRoom(_p2pJoinCode); } catch (e) { G.ui.toast(e.message || L('Não foi possível entrar na sala.', 'Could not join room.')); s.close(false); }
+                if (_redrawCur) _redrawCur();
+              }
+            }, L('Conectar à Bancada', 'Connect to Bench'))
+          )
+        )
+      );
+    }
+
+    if (sess.state === 'connecting' || sess.state === 'waiting') {
+      return el('div.mkt-box', { style: { textAlign: 'center', padding: '1.6rem 1rem' } },
+        el('h3', sess.state === 'connecting' ? L('Conectando...', 'Connecting...') : L('Aguardando o outro Invocador...', 'Waiting for the other Summoner...')),
+        sess.code ? el('div', { style: { fontSize: '2.2rem', fontFamily: 'var(--disp)', letterSpacing: '.18em', color: 'var(--gold2)', margin: '.6rem 0' } }, sess.code) : null,
+        el('div.row', { style: { justifyContent: 'center', gap: '.5rem' } },
+          sess.code ? el('button.btn.small.gilded', {
+            onclick: async () => { try { await navigator.clipboard.writeText(sess.code); G.ui.toast(L('Código copiado!', 'Code copied!')); } catch (e) { G.ui.toast(sess.code); } }
+          }, L('Copiar Código', 'Copy Code')) : null,
+          el('button.btn.small.ghost', { onclick: () => { G.TradeRoom.closeCurrent(true); if (_redrawCur) _redrawCur(); } }, L('Cancelar', 'Cancel'))
+        )
+      );
+    }
+
+    // Conectado AO VIVO na Bancada!
+    const valOf = (ids) => (ids || []).reduce((s, id) => s + (G.Market.quote(id) ? G.Market.quote(id).price : 0), 0);
+    const myVal = valOf(sess.myOffer.cards) + (sess.myOffer.crowns || 0);
+    const peerVal = valOf(sess.peerOffer.cards) + (sess.peerOffer.crowns || 0);
+    const curHash = sess.benchHash();
+    const iConfirmed = sess.myConfirmHash === curHash;
+    const peerConfirmed = sess.peerConfirmHash === curHash;
+    const dealType = (sess.myOffer.cards.length && !sess.peerOffer.cards.length && !sess.peerOffer.crowns) ? L('🎁 Doação (você doa)', '🎁 Gift (you give)')
+      : (!sess.myOffer.cards.length && !sess.myOffer.crowns && sess.peerOffer.cards.length) ? L('🎁 Doação recebida', '🎁 Incoming gift')
+        : (sess.myOffer.cards.length && !sess.peerOffer.cards.length && sess.peerOffer.crowns > 0) ? L('💰 Venda (você vende)', '💰 Sale (you sell)')
+          : (!sess.myOffer.cards.length && sess.myOffer.crowns > 0 && sess.peerOffer.cards.length) ? L('💰 Compra (você compra)', '💰 Purchase (you buy)')
+            : L('⇄ Troca na Bancada', '⇄ Live Bench Trade');
+
+    const crInp = el('input', { type: 'number', min: 0, max: G.Prog.d.crowns || 0, step: 5, value: String(sess.myOffer.crowns || 0), style: { maxWidth: '130px' } });
+    crInp.addEventListener('change', () => { sess.setMyOffer(sess.myOffer.cards, Number(crInp.value) || 0); });
+
+    const chatInp = el('input', { placeholder: L('Mensagem rápida na bancada...', 'Quick message on the bench...') });
+    const sendChatNow = () => { if (chatInp.value.trim()) { sess.sendChat(chatInp.value); chatInp.value = ''; } };
+    chatInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChatNow(); });
+
+    // Coleção (minha ou do outro jogador)
+    const sInp = el('input', { value: _p2pSearch, placeholder: L('Filtrar cartas por nome...', 'Filter cards by name...') });
+    sInp.addEventListener('input', () => { _p2pSearch = sInp.value; drawColl(); });
+    const collGrid = el('div.mkt-lgrid');
+    const drawColl = () => {
+      const qStr = _p2pSearch.trim().toLowerCase();
+      const src = _p2pCollTab === 'mine'
+        ? G.Prog.collectible().filter((id) => G.Market.freeOwned(id) > 0).map((id) => ({ id, n: G.Market.freeOwned(id) }))
+        : Object.keys(sess.peerColl || {}).filter((id) => G.CARDS[id] && sess.peerColl[id] > 0).map((id) => ({ id, n: sess.peerColl[id] }));
+      const filtered = src.filter((x) => !qStr || G.L(G.CARDS[x.id].name).toLowerCase().includes(qStr))
+        .sort((a, b) => G.Market.quote(b.id).price - G.Market.quote(a.id).price)
+        .slice(0, 40);
+      if (!filtered.length) { G.fill(collGrid, el('small.muted', L('Nenhuma carta encontrada.', 'No cards found.'))); return; }
+      G.fill(collGrid, ...filtered.map((x) => {
+        const c = G.CARDS[x.id]; const q = G.Market.quote(x.id);
+        const usedInOffer = sess.myOffer.cards.filter((id) => id === x.id).length;
+        return el('div.mkt-neg-row',
+          el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` }, onclick: () => MUI.openCardIntel(x.id) }),
+          el('div.grow',
+            el('div.row', { style: { gap: '.25rem' } }, el('i.rar.' + c.rarity), el('b', G.L(c.name))),
+            el('small.muted', `×${x.n} · ` + L('Cotação: ', 'Quote: ') + G.fmtN(q.price) + ' 👑')
+          ),
+          _p2pCollTab === 'mine'
+            ? el('button.btn.small.gilded', {
+              disabled: sess.myOffer.cards.length >= 6 || usedInOffer >= x.n,
+              onclick: () => sess.setMyOffer(sess.myOffer.cards.concat([x.id]), sess.myOffer.crowns)
+            }, '+ ' + L('Bancada', 'Bench'))
+            : el('button.btn.small', {
+              onclick: () => sess.sendChat(L(`Tenho interesse em ${G.L(c.name)} (cotação ~${G.fmtN(q.price)} Coroas)!`, `I'm interested in ${G.L(c.name)} (quote ~${G.fmtN(q.price)} Crowns)!`))
+            }, L('Pedir', 'Ask'))
+        );
+      }));
+    };
+    drawColl();
+
+    return el('div.col', { style: { gap: '.75rem' } },
+      el('div.auc-live-bar',
+        el('span.auc-dot'),
+        el('b', L(`Bancada Online · Sala ${sess.code}`, `Live Bench · Room ${sess.code}`)),
+        el('span.grow'),
+        el('small', (sess.peer && sess.peer.name) || 'Invocador'),
+        el('button.btn.small.ghost', { onclick: () => { G.TradeRoom.closeCurrent(true); if (_redrawCur) _redrawCur(); } }, L('Sair', 'Leave'))
+      ),
+      el('div.mkt-trade-cols',
+        el('div.mkt-tside',
+          el('div.row', { style: { justifyContent: 'space-between' } }, el('h4', L('Você coloca na bancada', 'Your side of bench')), iConfirmed ? el('span.mkt-deal.good', '✓ ' + L('Confirmado', 'Confirmed')) : null),
+          sess.myOffer.cards.length ? el('div.auc-thumbs', sess.myOffer.cards.map((id, idx) => el('div.auc-th',
+            el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(G.CARDS[id].art)})` } }),
+            el('small', G.L(G.CARDS[id].name) + ' (' + G.fmtN(G.Market.quote(id).price) + ')'),
+            el('button.btn.small.ghost', { style: { minHeight: '22px', padding: '0 .3em' }, onclick: () => { const cp = sess.myOffer.cards.slice(); cp.splice(idx, 1); sess.setMyOffer(cp, sess.myOffer.crowns); } }, '✕')
+          ))) : el('small.muted', L('Nenhuma carta adicionada (pode doar/comprar só com Coroas).', 'No cards added yet.')),
+          el('div.row', { style: { gap: '.4rem', alignItems: 'center' } }, el('small.muted', CR() + ':'), crInp),
+          el('b.gold', L('Total cotado: ', 'Quoted total: ') + G.fmtN(myVal) + ' 👑')
+        ),
+        el('div.mkt-tside',
+          el('div.row', { style: { justifyContent: 'space-between' } }, el('h4', (sess.peer ? sess.peer.name : 'Invocador')), peerConfirmed ? el('span.mkt-deal.good', '✓ ' + L('Confirmado', 'Confirmed')) : null),
+          sess.peerOffer.cards.length ? el('div.auc-thumbs', sess.peerOffer.cards.map((id) => el('div.auc-th', { onclick: () => MUI.openCardIntel(id) },
+            el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(G.CARDS[id].art)})` } }),
+            el('small', G.L(G.CARDS[id].name) + ' (' + G.fmtN(G.Market.quote(id).price) + ')')
+          ))) : el('small.muted', L('Nenhuma carta colocada pelo outro jogador.', 'No cards placed by peer.')),
+          el('small.muted', CR() + ': ' + G.fmtN(sess.peerOffer.crowns || 0) + ' 👑'),
+          el('b.gold', L('Total cotado: ', 'Quoted total: ') + G.fmtN(peerVal) + ' 👑')
+        )
+      ),
+      el('div.row.wrap', { style: { justifyContent: 'space-between', alignItems: 'center', padding: '.5rem .7rem', borderRadius: '.65rem', background: 'rgba(0,0,0,.28)', border: '1px solid var(--line)' } },
+        el('div.col', { style: { gap: '.1rem' } },
+          el('b', dealType),
+          el('small.muted', L(`Diferença de cotação: ${G.fmtN(Math.abs(myVal - peerVal))} ${CR()}`, `Quote difference: ${G.fmtN(Math.abs(myVal - peerVal))} ${CR()}`))
+        ),
+        el('button.btn.' + (iConfirmed ? 'gilded' : 'primary'), { onclick: () => sess.toggleConfirm() }, iConfirmed ? L('Aguardando outro jogador... (Cancelar)', 'Waiting for peer... (Cancel)') : L('Confirmar Negócio', 'Confirm Deal'))
+      ),
+      el('div.mkt-box',
+        el('div.mkt-chat', sess.chat.length ? sess.chat.map((m) => el('div.mkt-msg.' + (m.who === 'you' ? 'you' : 'seller'), el('small.muted', m.name || 'Sistema'), el('div', m.text))) : el('small.muted', L('Chat ao vivo da bancada aberto.', 'Live bench chat ready.'))),
+        el('div.row', { style: { gap: '.4rem', marginTop: '.4rem' } }, el('div.field.grow', chatInp), el('button.btn.small', { onclick: sendChatNow }, L('Enviar', 'Send')))
+      ),
+      el('div.mkt-box',
+        el('div.row.wrap', { style: { justifyContent: 'space-between', marginBottom: '.45rem' } },
+          el('div.row', { style: { gap: '.35rem' } },
+            el('button.chip' + (_p2pCollTab === 'mine' ? '.on' : ''), { onclick: () => { _p2pCollTab = 'mine'; drawColl(); if (_redrawCur) _redrawCur(); } }, L('Minha Coleção', 'My Collection')),
+            el('button.chip' + (_p2pCollTab === 'peer' ? '.on' : ''), { onclick: () => { _p2pCollTab = 'peer'; drawColl(); if (_redrawCur) _redrawCur(); } }, L('Coleção de ', 'Collection of ') + (sess.peer ? sess.peer.name : 'Peer'))
+          ),
+          el('div.field', { style: { minWidth: '180px' } }, sInp)
+        ),
+        collGrid
+      )
+    );
+  }
+
   // ---------- Tela Principal do Mercado ----------
   MUI.screen = function (tabArg) {
     if (tabArg) _tab = tabArg;
@@ -1142,11 +1503,13 @@
     const draw = () => {
       const mk = G.Market.state();
       const ex = G.Prog.excessFragSummary();
+      const bk = G.Market.bankState();
       const now = Date.now();
       const liveAuc = (mk.auctions || []).filter((a) => G.Market.auctionStatus(a, now) === 'live').length;
       const pendingMine = (mk.myListings || []).reduce((acc, l) => acc + (l.status === 'active' ? (l.offers || []).filter((o) => o.status === 'pending').length : 0), 0);
       const pendingBids = (mk.myBids || []).filter((b) => b.status === 'counter').length;
       const pendingTr = (mk.myTrades || []).reduce((acc, t) => acc + (t.status === 'active' ? (t.proposals || []).filter((p) => p.status === 'pending').length : 0), 0);
+      const lateLoans = bk.loans.filter((l) => l.status === 'late').length;
 
       const tabsDef = [
         ['dash', L('Painel', 'Dashboard'), 0],
@@ -1154,6 +1517,8 @@
         ['sales', L('Comprar', 'Buy'), pendingBids],
         ['mine', L('Vender', 'Sell'), pendingMine],
         ['trades', L('Trocas', 'Trades'), pendingTr],
+        ['online', L('Online P2P', 'Online P2P'), (G.TradeRoom && G.TradeRoom.current && G.TradeRoom.current.state === 'live') ? 1 : 0],
+        ['bank', L('Banco', 'Bank'), lateLoans],
         ['clean', L('Limpar', 'Clean'), ex.items.length]
       ];
       const topBar = el('div.topbar',
@@ -1173,6 +1538,8 @@
       else if (_tab === 'sales') body = renderSales();
       else if (_tab === 'mine') body = renderMine();
       else if (_tab === 'trades') body = renderTrades();
+      else if (_tab === 'online') body = renderOnline();
+      else if (_tab === 'bank') body = renderBank();
       else body = renderClean();
 
       const layout = el('div.mkt-layout',
