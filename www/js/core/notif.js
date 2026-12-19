@@ -95,7 +95,25 @@
       });
     }
 
-    // 5. Fragmentos excedentes prontos para conversão
+    // 5. Leilão ao vivo agora
+    try {
+      if (G.Market && G.Market.state) {
+        const mk = G.Market.state();
+        const now = Date.now();
+        const live = (mk.auctions || []).find((a) => G.Market.auctionStatus(a, now) === 'live');
+        if (live) {
+          const id = 'dyn_auc_' + live.id;
+          out.push({
+            id, dyn: true, cat: 'market', icon: 'gavel', read: !!read[id], at: live.startsAt,
+            title: L(`Leilão AO VIVO: ${live.title}`, `Auction LIVE: ${live.title}`),
+            body: L(`Lote com ${live.cards.length} carta(s) · lance atual ${G.fmtN(live.currentBid || live.startBid)} Coroas.`, `${live.cards.length}-card lot · current bid ${G.fmtN(live.currentBid || live.startBid)} Crowns.`),
+            nav: ['market', 'auctions']
+          });
+        }
+      }
+    } catch (e) { }
+
+    // 6. Fragmentos excedentes prontos para conversão
     const ex = G.Prog.excessFragSummary ? G.Prog.excessFragSummary() : { totalFrags: 0, totalEss: 0 };
     if (ex.totalEss >= 15) {
       const id = 'dyn_exfrag_' + today + '_' + Math.floor(ex.totalEss / 15);

@@ -5,7 +5,7 @@
   G.fmtN = (n, l) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, (l || G.lang) === 'en' ? ',' : '.');
   const L = (pt, en) => ({ pt, en });
   P.defaults = () => ({
-    v: 1, created: Date.now(), name: '', lang: null, avatar: 'h3_11', level: 1, xp: 0, shards: 300, boosters: 0, pity: 0, packs: {}, frags: {},
+    v: 1, created: Date.now(), name: '', lang: null, avatar: 'h3_11', level: 1, xp: 0, shards: 300, crowns: 250, boosters: 0, pity: 0, packs: {}, frags: {},
     collection: {}, decks: [], mastery: {}, calendar: { day: 0, last: null, cycle: 1 }, essences: 0, runesOwned: {}, runePages: [], runeIntro: false, cup: null, cupHistory: [], trophies: [], activeDeck: null, mmr: 900, peak: 900, skill: 0.42, rep: 60, streak: 0, mmrHist: [900],
     stats: { matches: 0, wins: 0, losses: 0, draws: 0, rankedWins: 0, rankedMatches: 0, quickWins: 0, advWins: 0, trainMatches: 0, spectated: 0, kos: 0, kosAff: {}, dmg: 0, maxHit: 0, prizes: 0, perfect: 0, comebacks: 0, winReasons: {}, ascends: 0, conds: {}, heals: 0, effects: 0, relics: 0, actions: 0, gods: {}, played: {}, boosters: 0, legendsPulled: 0, decksBuilt: 0, bestStreak: 0, fastWin: 999, legendKos: 0, winsAff: {}, abilities: 0, retreats: 0, markers: 0, turns: 0, concedes: 0, attacks: 0 },
     ach: {}, history: [], daily: null, lastSeenNews: null, market: null, notifs: [], notifRead: {}, settings: { music: 0.55, sfx: 0.85, speed: 1, particles: 'high', gore: true, privacy: true, confirmEnd: true, fullscreen: false }, tutorialDone: false, starter: null, inMatch: null, onboarded: false
@@ -27,6 +27,8 @@
   P.DUST = { C: 2, U: 5, R: 12, E: 30, L: 60 };          // Essência por cópia acima do limite
   P.CRAFT = { C: 5, U: 10, R: 20, E: 40, L: 80 };        // fragmentos para forjar
   P.FRAG_ESS = { C: 1, U: 2, R: 4, E: 8, L: 15 };        // Essência por fragmento excedente
+  P.FRAG_CROWN = { C: 2, U: 5, R: 12, E: 25, L: 50 };    // Coroas por fragmento excedente (Mercado)
+  P.EXCHANGE_RATE = 0.85;                                // Câmbio Essência -> Coroas (15% spread bancário)
   P.FRAG_AMT = { C: [5, 10], U: [4, 8], R: [4, 8], E: [3, 7], L: [3, 6] };
   P.PITY = 150; // rede de segurança oculta (não é exibida)
   const RORD = P.RORD = ['C', 'U', 'R', 'E', 'L'];
@@ -117,36 +119,51 @@
     return P.excessFrags(id) * (P.FRAG_ESS[c.rarity] || 1);
   };
   P.excessFragSummary = () => {
-    const items = []; let totalFrags = 0, totalEss = 0;
+    const items = []; let totalFrags = 0, totalEss = 0, totalCrowns = 0;
     Object.keys(P.d.frags || {}).forEach((id) => {
       const c = G.CARDS[id]; if (!c) return;
       const ex = P.excessFrags(id); if (ex <= 0) return;
       const ess = ex * (P.FRAG_ESS[c.rarity] || 1);
-      items.push({ id, excess: ex, have: P.d.frags[id], ess, full: P.own(id) >= G.copyLimit(c), rate: P.FRAG_ESS[c.rarity] || 1 });
-      totalFrags += ex; totalEss += ess;
+      const crowns = ex * (P.FRAG_CROWN[c.rarity] || 2);
+      items.push({ id, excess: ex, have: P.d.frags[id], ess, crowns, full: P.own(id) >= G.copyLimit(c), rate: P.FRAG_ESS[c.rarity] || 1, crownRate: P.FRAG_CROWN[c.rarity] || 2 });
+      totalFrags += ex; totalEss += ess; totalCrowns += crowns;
     });
     items.sort((a, b) => b.ess - a.ess || b.excess - a.excess);
-    return { items, totalFrags, totalEss };
+    return { items, totalFrags, totalEss, totalCrowns };
   };
-  P.convertExcessFrags = (id) => {
+  P.convertExcessFrags = (id, target) => {
     const ex = P.excessFrags(id); if (ex <= 0) return null;
-    const c = G.CARDS[id]; const ess = ex * (P.FRAG_ESS[c.rarity] || 1);
+    const c = G.CARDS[id];
+    const toCrowns = target === 'crowns';
+    const amt = ex * ((toCrowns ? P.FRAG_CROWN : P.FRAG_ESS)[c.rarity] || 1);
     P.d.frags[id] -= ex; if (P.d.frags[id] <= 0) delete P.d.frags[id];
-    P.d.shards += ess;
+    if (toCrowns) P.d.crowns = (P.d.crowns || 0) + amt;
+    else P.d.shards += amt;
     P.d.stats.fragsConverted = (P.d.stats.fragsConverted || 0) + ex;
     P.save();
-    return { id, frags: ex, ess };
+    return { id, frags: ex, ess: toCrowns ? 0 : amt, crowns: toCrowns ? amt : 0, target: toCrowns ? 'crowns' : 'shards' };
   };
-  P.convertAllExcessFrags = () => {
+  P.convertAllExcessFrags = (target) => {
     const sum = P.excessFragSummary(); if (!sum.totalFrags) return null;
+    const toCrowns = target === 'crowns';
     sum.items.forEach((it) => {
       P.d.frags[it.id] -= it.excess;
       if (P.d.frags[it.id] <= 0) delete P.d.frags[it.id];
     });
-    P.d.shards += sum.totalEss;
+    if (toCrowns) P.d.crowns = (P.d.crowns || 0) + sum.totalCrowns;
+    else P.d.shards += sum.totalEss;
     P.d.stats.fragsConverted = (P.d.stats.fragsConverted || 0) + sum.totalFrags;
     P.save();
-    return { cards: sum.items.length, frags: sum.totalFrags, ess: sum.totalEss };
+    return { cards: sum.items.length, frags: sum.totalFrags, ess: toCrowns ? 0 : sum.totalEss, crowns: toCrowns ? sum.totalCrowns : 0, target: toCrowns ? 'crowns' : 'shards' };
+  };
+  P.exchangeShardsToCrowns = (shardsAmt) => {
+    shardsAmt = Math.floor(Number(shardsAmt) || 0);
+    if (shardsAmt < 20 || (P.d.shards || 0) < shardsAmt) return null;
+    const got = Math.max(1, Math.floor(shardsAmt * P.EXCHANGE_RATE));
+    P.d.shards -= shardsAmt;
+    P.d.crowns = (P.d.crowns || 0) + got;
+    P.save();
+    return { spent: shardsAmt, got };
   };
 
   // ---------- decks ----------
@@ -280,7 +297,7 @@
   const rf = (rng) => rng.int(1000000) / 1000000;
   P.dayNow = () => G.dayIndex() + (+G.store.get('orvDayShift', 0) || 0);
   P.CUP_NAMES = [L('Torneio da Lua Sangrenta', 'Blood Moon Tournament'), L('Copa do Eclipse', 'Eclipse Cup'), L('Torneio Ancestral', 'Ancestral Tournament'), L('Copa Espectral', 'Spectral Cup')];
-  P.CUP_REWARDS = { 1: { ess: 2000, prim: 5, trophy: 'gold' }, 2: { ess: 1000, prim: 3, trophy: 'silver' }, 3: { ess: 500, prim: 2 }, 5: { ess: 250, prim: 1 } };
+  P.CUP_REWARDS = { 1: { ess: 2000, crowns: 2500, prim: 5, trophy: 'gold' }, 2: { ess: 1000, crowns: 1200, prim: 3, trophy: 'silver' }, 3: { ess: 500, crowns: 600, prim: 2 }, 5: { ess: 250, crowns: 300, prim: 1 } };
   // ranking de cada Elo: 240 Invocadores fictícios EXCLUSIVOS daquele Elo + você (Pro 1–64, Mid 65–128, Bottom 129–192)
   P.eloBoard = (ti) => { const T = P.TIERS[ti], nx = P.TIERS[ti + 1]; const lo = ti === 0 ? 800 : T.min, hi = nx ? nx.min - 1 : T.min + 600; const rng = G.rng((ti + 1) * 7919 + P.dayNow() * 31);
     const myLow = (P.d.name || '').trim().toLowerCase();
@@ -310,7 +327,7 @@
   }
   function cupFinish(c, place) {
     const d = P.d; c.done = true; c.place = place; const rw = P.CUP_REWARDS[place]; c.reward = rw || null;
-    if (rw) { d.shards += rw.ess; d.essences = (d.essences || 0) + rw.prim; if (rw.trophy) d.trophies.unshift({ id: 'c' + c.id, cup: c.name, place, kind: rw.trophy, tier: c.tier, rank: c.rank, cycle: c.id, deck: c.lastDeck || [], date: Date.now() }); }
+    if (rw) { d.shards += rw.ess; d.crowns = (d.crowns || 0) + (rw.crowns || 0); d.essences = (d.essences || 0) + rw.prim; if (rw.trophy) d.trophies.unshift({ id: 'c' + c.id, cup: c.name, place, kind: rw.trophy, tier: c.tier, rank: c.rank, cycle: c.id, deck: c.lastDeck || [], date: Date.now() }); }
     d.cupHistory.unshift({ id: c.id, name: c.name, tier: c.tier, rank: c.rank, place }); d.cupHistory = d.cupHistory.slice(0, 30);
   }
   // dia do embate atual (1..6); rodadas que passaram sem jogar viram W.O.

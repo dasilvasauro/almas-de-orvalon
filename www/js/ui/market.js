@@ -1,4 +1,4 @@
-/* Almas de Orvalon — Interface do Mercado (Painel, Vendas/Negociação, Meus Anúncios, Trocas ao Vivo, Limpar Fragmentos & Mestre Aldous) */
+/* Almas de Orvalon — Interface do Mercado (Painel, Leilões ao Vivo, Vendas/Negociação, Meus Anúncios, Trocas, Limpar/Câmbio & Mestre Aldous) */
 (function (root) {
   const G = root.G;
   const el = G.el;
@@ -14,11 +14,42 @@
   let _salesSort = 'hot';
   let _tradeSearchWant = '';
   let _tradeSearchOffer = '';
+  let _liveRoomTimer = null;
+
+  const CR = () => G.t('crowns');
+  const ES = () => G.t('shards');
 
   function fmtPct(p) {
     const v = p * 100;
     const s = v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(3);
     return (G.lang === 'en' ? s : s.replace('.', ',')) + '%';
+  }
+
+  function fmtTime(ts) {
+    const dt = new Date(ts);
+    const sameDay = dt.toDateString() === new Date().toDateString();
+    const hm = dt.toLocaleTimeString(G.lang === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (sameDay) return (G.lang === 'en' ? 'Today, ' : 'Hoje, ') + hm;
+    const dm = dt.toLocaleDateString(G.lang === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short' });
+    return dm + ' · ' + hm;
+  }
+
+  function fmtCountdown(ms) {
+    if (ms <= 0) return '00:00';
+    const sec = Math.floor(ms / 1000);
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const p2 = (n) => (n < 10 ? '0' : '') + n;
+    return h > 0 ? `${h}h ${p2(m)}m` : `${p2(m)}:${p2(s)}`;
+  }
+
+  function fmtEta(ts) {
+    const ms = Math.max(0, (ts || 0) - Date.now());
+    const min = Math.max(1, Math.ceil(ms / 60000));
+    if (min < 60) return L(`~${min} min`, `~${min}m`);
+    const h = Math.floor(min / 60), rm = min % 60;
+    return rm ? L(`~${h}h ${rm}m`, `~${h}h ${rm}m`) : L(`~${h}h`, `~${h}h`);
   }
 
   function deltaBadge(d) {
@@ -40,12 +71,47 @@
     }).join(' ');
     const up = vals[vals.length - 1] >= vals[0];
     const col = up ? '#58e07a' : '#e05a65';
-    return el('div.mkt-spark', {
-      html: `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><polyline fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>`
-    });
+    return el('div.mkt-spark', { html: `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><polyline fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>` });
   }
 
-  // ---------- Ficha Econômica Completa da Carta (Chances em Boosters + Valor + Histórico) ----------
+  // ---------- Modal de Câmbio do Banco de Mestre Aldous (Essência -> Coroas) ----------
+  MUI.openExchangeModal = function () {
+    let m;
+    const inp = el('input', { type: 'number', min: 20, step: 20, value: '200' });
+    const prev = el('div.mkt-sellhint');
+    const upd = () => {
+      const v = Math.max(0, Math.floor(Number(inp.value) || 0));
+      const got = Math.floor(v * G.Prog.EXCHANGE_RATE);
+      G.fill(prev,
+        el('b.gold', `${G.fmtN(v)} ${ES()}  →  ${G.fmtN(got)} ${CR()}`),
+        el('small.muted', L(`Taxa bancária: 15% (100 ${ES()} = 85 ${CR()}). Boosters continuam exclusivos em ${ES()}!`, `Banking spread: 15% (100 ${ES()} = 85 ${CR()}). Boosters remain exclusive to ${ES()}!`))
+      );
+    };
+    inp.addEventListener('input', upd);
+    upd();
+
+    const body = el('div.col',
+      el('p.muted', L('Converta Essência em Coroas quando precisar reforçar seu caixa no Mercado ou em Leilões. Você também ganha Coroas vendendo cartas, vencendo campeonatos ou convertendo fragmentos excedentes.', 'Convert Essence into Crowns when you need Market or Auction liquidity. You also earn Crowns by selling cards, winning championships, or converting surplus fragments.')),
+      el('div.row', { style: { justifyContent: 'space-between' } },
+        el('small.muted', L('Seu saldo: ', 'Your balance: ') + G.fmtN(G.Prog.d.shards) + ' ' + ES()),
+        el('small.gold', G.fmtN(G.Prog.d.crowns || 0) + ' ' + CR())
+      ),
+      el('div.field', el('label', L('Quantidade de Essência para trocar (mín. 20)', 'Essence to exchange (min. 20)')), inp),
+      prev,
+      el('button.btn.gilded', {
+        onclick: () => {
+          const r = G.Prog.exchangeShardsToCrowns(Number(inp.value));
+          if (!r) { G.ui.toast(L('Essência insuficiente (mínimo 20).', 'Not enough Essence (min 20).')); return; }
+          G.audio.play('coin');
+          G.ui.toast(L(`Câmbio realizado: +${G.fmtN(r.got)} ${CR()}!`, `Exchanged: +${G.fmtN(r.got)} ${CR()}!`));
+          m.close(); if (_redrawCur) _redrawCur();
+        }
+      }, L('Confirmar Câmbio', 'Confirm Exchange'))
+    );
+    m = G.ui.modal(body, { title: L('Câmbio de Mestre Aldous', 'Master Aldous’s Exchange'), narrow: true });
+  };
+
+  // ---------- Ficha Econômica Completa da Carta ----------
   MUI.openCardIntel = function (cardId) {
     const c = G.CARDS[cardId];
     const q = G.Market.quote(cardId);
@@ -59,10 +125,7 @@
         const p = G.Prog.packById(pk.packId);
         if (!p) return null;
         return el('div.mkt-odds-row',
-          el('div.grow',
-            el('b', G.L(p.name)),
-            el('small.muted', ' · ' + G.fmtN(p.price) + ' ' + G.t('shards') + (p.lvl > 1 ? ' · Nv.' + p.lvl : ''))
-          ),
+          el('div.grow', el('b', G.L(p.name)), el('small.muted', ' · ' + G.fmtN(p.price) + ' ' + ES() + (p.lvl > 1 ? ' · Nv.' + p.lvl : ''))),
           el('b.gold', fmtPct(pk.prob))
         );
       }))
@@ -72,14 +135,9 @@
       el('div.mkt-intel-top',
         el('div', { onclick: () => G.ui.zoom(cardId) }, G.ui.card(cardId, { w: 146 })),
         el('div.col.grow',
-          el('div.row.wrap',
-            el('i.rar.' + c.rarity),
-            el('b', G.L(G.RARITY[c.rarity])),
-            el('span.muted', '·'),
-            el('small.muted', L(`Você tem ${own}/${lim}`, `You own ${own}/${lim}`))
-          ),
+          el('div.row.wrap', el('i.rar.' + c.rarity), el('b', G.L(G.RARITY[c.rarity])), el('span.muted', '·'), el('small.muted', L(`Você tem ${own}/${lim}`, `You own ${own}/${lim}`))),
           el('div.mkt-kpis',
-            el('div.mkt-kpi', el('small.muted', L('Valor Justo', 'Fair Value')), el('b.gold', G.fmtN(q.price)), deltaBadge(q.deltaPct)),
+            el('div.mkt-kpi', el('small.muted', L(`Valor Justo (${CR()})`, `Fair Value (${CR()})`)), el('b.gold', G.fmtN(q.price)), deltaBadge(q.deltaPct)),
             el('div.mkt-kpi', el('small.muted', L('Revenda Sugerida', 'Suggested Resale')), el('b', G.fmtN(q.resaleMin) + '–' + G.fmtN(q.resaleMax))),
             el('div.mkt-kpi', el('small.muted', L('Demanda', 'Demand')), el('b', q.demand + '/100')),
             el('div.mkt-kpi', el('small.muted', L('Estoque Global', 'Global Supply')), el('b', String(q.supply))),
@@ -102,7 +160,7 @@
     const m = G.ui.modal(body, { title: G.L(c.name) });
   };
 
-  // ---------- Assistente Mestre Aldous (Desktop sidebar + Mobile banner/drawer) ----------
+  // ---------- Assistente Mestre Aldous ----------
   function renderAdvisorCard(isDesktop) {
     const tips = G.Market.advisorTips();
     const tip = tips[_tipIdx % tips.length];
@@ -122,27 +180,25 @@
           el('p', tip.text),
           el('div.row.wrap', { style: { marginTop: '.5rem', justifyContent: 'space-between' } },
             tip.cta ? el('button.btn.small.gilded', { onclick: tip.go }, tip.cta) : null,
-            tips.length > 1 ? el('button.btn.small.ghost', { onclick: nextTip }, L(`Próxima dica (${(_tipIdx % tips.length) + 1}/${tips.length})`, `Next tip (${(_tipIdx % tips.length) + 1}/${tips.length})`)) : null
+            tips.length > 1 ? el('button.btn.small.ghost', { onclick: nextTip }, L(`Próxima (${(_tipIdx % tips.length) + 1}/${tips.length})`, `Next (${(_tipIdx % tips.length) + 1}/${tips.length})`)) : null
           )
         ),
+        el('button.btn.small', { style: { width: '100%' }, onclick: () => MUI.openExchangeModal() }, '👑 ' + L(`Câmbio (${ES()} → ${CR()})`, `Exchange (${ES()} → ${CR()})`)),
         el('div.aldous-foot',
-          el('small.muted', L('Dica do Mestre: nunca venda cartas de baixa chance em booster abaixo do piso de revenda.', 'Master’s tip: never sell low-odds booster pulls below the resale floor.'))
+          el('small.muted', L('Boosters usam Essência; o Mercado e os Leilões giram em Coroas.', 'Boosters use Essence; Market and Auctions run on Crowns.'))
         )
       );
     }
 
-    // Mobile compact banner (tap to open full drawer/modal with all tips!)
     return el('div.aldous-mob',
       el('img.aldous-av', { src: G.uiUrl('merchant'), alt: 'Mestre Aldous', onclick: () => MUI.openAdvisorModal() }),
       el('div.aldous-mbody', { onclick: () => MUI.openAdvisorModal() },
-        el('div.row', { style: { gap: '.35rem' } },
-          el('b.gold', 'Mestre Aldous'),
-          el('small.muted', '· ' + L('Conselheiro', 'Advisor'))
-        ),
+        el('div.row', { style: { gap: '.35rem' } }, el('b.gold', 'Mestre Aldous'), el('small.muted', '· ' + L('Conselheiro', 'Advisor'))),
         el('div.aldous-mtxt', tip.title)
       ),
       tip.cta ? el('button.btn.small.gilded', { onclick: tip.go }, tip.cta) : null,
-      el('button.btn.small.ghost', { onclick: () => MUI.openAdvisorModal(), title: L('Ver todas as dicas', 'See all tips') }, L('Dicas', 'Tips') + ' (' + tips.length + ')')
+      el('button.btn.small.ghost', { onclick: () => MUI.openExchangeModal() }, '👑 ' + L('Câmbio', 'Exchange')),
+      el('button.btn.small.ghost', { onclick: () => MUI.openAdvisorModal() }, L('Dicas', 'Tips') + ' (' + tips.length + ')')
     );
   }
 
@@ -168,14 +224,14 @@
     m = G.ui.modal(content, { title: L('Conselhos de Mestre Aldous', 'Master Aldous’s Advice'), narrow: true });
   };
 
-  // ---------- ABA 1: PAINEL DO MERCADO (DASHBOARD) ----------
+  // ---------- ABA 1: PAINEL DO MERCADO ----------
   function renderDash() {
     const dash = G.Market.dashboard();
     const ex = G.Prog.excessFragSummary();
     const mk = G.Market.state();
+    const now = Date.now();
     const activeSales = mk.myListings.filter((l) => l.status === 'active').length;
-    const openBids = mk.myBids.filter((b) => b.status === 'waiting' || b.status === 'counter').length;
-    // Valor estimado das cópias livres (fora dos decks)
+    const liveAucCount = (mk.auctions || []).filter((a) => G.Market.auctionStatus(a, now) === 'live').length;
     let spareVal = 0, spareCount = 0;
     Object.keys(G.Prog.d.collection || {}).forEach((id) => {
       const c = G.CARDS[id]; if (!c || c.kind === 'charge') return;
@@ -183,8 +239,7 @@
       if (free > 0) { const q = G.Market.quote(id); spareCount += free; spareVal += free * (q ? q.price : 0); }
     });
 
-    // Barra de consulta rápida de qualquer carta
-    const qInp = el('input', { placeholder: L('Consultar valor e chance em booster de uma carta (ex.: Timmy)...', 'Check fair value & booster odds of any card (e.g. Timmy)...') });
+    const qInp = el('input', { placeholder: L('Consultar valor em Coroas e chance em booster (ex.: Timmy)...', 'Check Crown value & booster odds (e.g. Timmy)...') });
     const qRes = el('div.mkt-qres');
     qInp.addEventListener('input', () => {
       const s = qInp.value.trim().toLowerCase();
@@ -195,7 +250,7 @@
         return el('button.mkt-qhit', { onclick: () => MUI.openCardIntel(id) },
           el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }),
           el('div.grow', el('b', G.L(c.name)), el('small.muted', G.L(G.RARITY[c.rarity]) + (bp ? ' · ' + fmtPct(bp.prob) + ' ' + L('no melhor selo', 'best pack') : ''))),
-          el('b.gold', G.fmtN(q.price))
+          el('b.gold', G.fmtN(q.price) + ' 👑')
         );
       }));
     });
@@ -226,39 +281,273 @@
 
     return el('div.col', { style: { gap: '.9rem' } },
       el('div.stats',
+        el('div.stat', el('b', G.fmtN(G.Prog.d.crowns || 0)), el('span', CR() + ' ' + L('(moeda do Mercado)', '(Market currency)'))),
         el('div.stat', el('b', G.fmtN(spareVal)), el('span', L(`Patrimônio livre (${spareCount} cartas)`, `Spare equity (${spareCount} cards)`))),
-        el('div.stat', el('b', G.fmtN(ex.totalEss)), el('span', L(`Fragmentos excedentes (${ex.totalFrags})`, `Excess fragments (${ex.totalFrags})`))),
-        el('div.stat', el('b', String(activeSales)), el('span', L('Meus anúncios ativos', 'My active listings'))),
-        el('div.stat', el('b', String(openBids)), el('span', L('Negociações abertas', 'Open negotiations')))
+        el('div.stat', el('b', String(liveAucCount)), el('span', L('Leilões ao vivo agora', 'Live auctions now'))),
+        el('div.stat', el('b', String(activeSales)), el('span', L('Meus anúncios ativos', 'My active listings')))
       ),
-      el('div.mkt-lookup',
-        el('div.field', qInp),
-        qRes
-      ),
+      el('div.mkt-lookup', el('div.field', qInp), qRes),
       el('div.mkt-boards-grid',
-        makeBoard(L('🔥 Mais Procuradas', '🔥 Most Wanted'), L('Maior demanda hoje no Mercado', 'Highest demand today'), dash.mostWanted, 'wanted'),
-        makeBoard(L('💎 Mais Caras & Difíceis', '💎 Most Expensive & Scarce'), L('Valor baseado na chance real em boosters', 'Priced from real booster drop odds'), dash.mostExpensive, 'expensive'),
-        makeBoard(L('📦 Em Maior Quantidade', '📦 Highest Supply'), L('Abundantes e fáceis de negociar', 'Abundant and easy to pick up'), dash.highestSupply, 'supply')
+        makeBoard(L('🔥 Mais Procuradas', '🔥 Most Wanted'), L('Maior demanda hoje (valores em Coroas)', 'Highest demand today (in Crowns)'), dash.mostWanted, 'wanted'),
+        makeBoard(L('💎 Mais Caras & Difíceis', '💎 Most Expensive & Scarce'), L('Ancorado ao custo real em boosters', 'Anchored to real booster pull cost'), dash.mostExpensive, 'expensive'),
+        makeBoard(L('📦 Em Maior Quantidade', '📦 Highest Supply'), L('Abundantes e fáceis de negociar', 'Abundant and easy to trade'), dash.highestSupply, 'supply')
       )
     );
   }
 
-  // ---------- Modal de Negociação de Compra (com histórico & resposta assíncrona) ----------
+  // ---------- ABA 2: LEILÕES ORGÂNICOS AO VIVO ----------
+  MUI.openAuctionRoom = function (aucId) {
+    if (_liveRoomTimer) { clearInterval(_liveRoomTimer); _liveRoomTimer = null; }
+    let m;
+    const wrap = el('div.col');
+
+    const drawRoom = () => {
+      const mk = G.Market.state();
+      const a = (mk.auctions || []).find((x) => x.id === aucId);
+      if (!a) { if (m) m.close(); return; }
+      const now = Date.now();
+      const st = G.Market.auctionStatus(a, now);
+      const minNext = a.currentBid > 0 ? a.currentBid + a.minStep : a.startBid;
+      const customInp = el('input', { type: 'number', min: minNext, step: 5, value: String(minNext), style: { width: '120px' } });
+
+      const lotRow = el('div.auc-lot-row', a.cards.map((cid) => {
+        const c = G.CARDS[cid];
+        return el('div.auc-lot-card', { onclick: () => MUI.openCardIntel(cid) },
+          G.ui.card(cid, { w: 112 }),
+          el('small.muted', G.fmtN(G.Market.quote(cid).price) + ' 👑')
+        );
+      }));
+
+      const bidFeed = a.bids && a.bids.length
+        ? el('div.mkt-chat', a.bids.slice(0, 12).map((b) => el('div.mkt-msg.' + (b.isYou ? 'you' : 'seller'),
+          el('small.muted', b.bidder + ' · ' + new Date(b.at).toLocaleTimeString(G.lang === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })),
+          el('div', el('b.gold', G.fmtN(b.amount) + ' ' + CR()))
+        )))
+        : el('div.mkt-chat', el('small.muted', L('Nenhum lance registrado ainda. Seja o primeiro!', 'No bids yet. Be the first!')));
+
+      const statusBanner = st === 'live'
+        ? el('div.auc-live-bar',
+          el('span.auc-dot'),
+          el('b', L('PREGÃO AO VIVO', 'AUCTION LIVE')),
+          el('span.grow'),
+          el('b.gold', '⏱ ' + fmtCountdown(a.endsAt - now))
+        )
+        : st === 'scheduled'
+          ? el('div.auc-sched-bar',
+            el('b', L('Agendado para ', 'Scheduled for ') + fmtTime(a.startsAt)),
+            el('span.gold', L('Abre em ', 'Opens in ') + fmtCountdown(a.startsAt - now))
+          )
+          : el('div.auc-end-bar',
+            el('b', L('PREGÃO ENCERRADO', 'AUCTION ENDED')),
+            el('span', a.highestBidder ? L(`Arrematado por ${a.highestBidder.name} (${G.fmtN(a.currentBid)} ${CR()})`, `Won by ${a.highestBidder.name} (${G.fmtN(a.currentBid)} ${CR()})`) : L('Sem lances', 'No bids'))
+          );
+
+      const bidControls = st === 'live' && !a.isPlayer
+        ? el('div.col', { style: { gap: '.45rem' } },
+          el('div.row.wrap', { style: { gap: '.4rem' } },
+            el('button.btn.small.gilded.grow', {
+              disabled: (G.Prog.d.crowns || 0) + (a.playerEscrow || 0) < minNext,
+              onclick: () => {
+                const r = G.Market.placeAuctionBid(a.id, minNext);
+                if (!r.ok) { G.ui.toast(r.err); return; }
+                G.audio.play('coin'); drawRoom(); if (_redrawCur) _redrawCur();
+              }
+            }, L(`Dar Lance (${G.fmtN(minNext)})`, `Bid (${G.fmtN(minNext)})`)),
+            el('button.btn.small.grow', {
+              disabled: (G.Prog.d.crowns || 0) + (a.playerEscrow || 0) < minNext + a.minStep,
+              onclick: () => {
+                const r = G.Market.placeAuctionBid(a.id, minNext + a.minStep);
+                if (!r.ok) { G.ui.toast(r.err); return; }
+                G.audio.play('coin'); drawRoom(); if (_redrawCur) _redrawCur();
+              }
+            }, L(`Lance Forte (${G.fmtN(minNext + a.minStep)})`, `Power Bid (${G.fmtN(minNext + a.minStep)})`))
+          ),
+          el('div.row', { style: { gap: '.4rem' } },
+            el('div.field.grow', customInp),
+            el('button.btn.small.primary', {
+              onclick: () => {
+                const r = G.Market.placeAuctionBid(a.id, Number(customInp.value));
+                if (!r.ok) { G.ui.toast(r.err); return; }
+                G.audio.play('coin'); drawRoom(); if (_redrawCur) _redrawCur();
+              }
+            }, L('Lance Personalizado', 'Custom Bid'))
+          ),
+          el('small.muted', L(`Seu saldo: ${G.fmtN(G.Prog.d.crowns || 0)} ${CR()}` + (a.playerEscrow ? ` (+${G.fmtN(a.playerEscrow)} retidas neste lote)` : '') + ' · Regra anti-snipe: lances nos últimos 30s estendem o tempo!', `Balance: ${G.fmtN(G.Prog.d.crowns || 0)} ${CR()} · Anti-snipe rule: bids in last 30s extend timer!`))
+        )
+        : null;
+
+      G.fill(wrap,
+        statusBanner,
+        el('div.row', { style: { justifyContent: 'space-between', flexWrap: 'wrap', gap: '.4rem' } },
+          el('small.muted', L('Organizado por ', 'Hosted by ') + a.host.name),
+          el('small.muted', L('Valor estimado do lote: ', 'Estimated lot value: ') + G.fmtN(a.fairTotal) + ' ' + CR())
+        ),
+        lotRow,
+        el('div.auc-curbox',
+          el('div',
+            el('small.muted', a.currentBid > 0 ? L('Maior lance atual', 'Current highest bid') : L('Lance inicial', 'Starting bid')),
+            el('div', el('b.gold', { style: { fontSize: '1.45rem' } }, G.fmtN(a.currentBid || a.startBid) + ' ' + CR()))
+          ),
+          el('div', { style: { textAlign: 'right' } },
+            el('small.muted', L('Na liderança', 'Leading')),
+            el('div', el('b', a.highestBidder ? (a.highestBidder.isYou ? '⭐ ' + L('VOCÊ', 'YOU') : a.highestBidder.name) : '—'))
+          )
+        ),
+        bidFeed,
+        bidControls
+      );
+    };
+
+    drawRoom();
+    m = G.ui.modal(wrap, {
+      title: L('Sala de Leilão ao Vivo', 'Live Auction Room'),
+      onClose: () => { if (_liveRoomTimer) { clearInterval(_liveRoomTimer); _liveRoomTimer = null; } }
+    });
+    _liveRoomTimer = setInterval(() => {
+      G.Market.tick();
+      drawRoom();
+    }, 1000);
+  };
+
+  MUI.openCreateAuctionModal = function () {
+    const owned = G.Prog.collectible().filter((id) => G.Prog.own(id) > 0);
+    if (!owned.length) { G.ui.toast(L('Você não tem cartas disponíveis para leiloar.', 'No cards available to auction.')); return; }
+    const selected = [];
+    let delayMin = 2;
+    let customStart = null;
+    let m;
+    const box = el('div.col');
+
+    const draw = () => {
+      const fairTotal = selected.reduce((s, id) => s + G.Market.quote(id).price, 0);
+      const defStart = fairTotal ? Math.max(25, Math.round((fairTotal * 0.65) / 5) * 5) : 100;
+      const startVal = customStart != null ? customStart : defStart;
+
+      // Conta quantas já foram selecionadas de cada carta
+      const selCount = {};
+      selected.forEach((id) => { selCount[id] = (selCount[id] || 0) + 1; });
+      const avail = owned.filter((id) => G.Prog.own(id) > (selCount[id] || 0));
+
+      const addSel = el('select', avail.map((id) => el('option', { value: id }, `${G.L(G.CARDS[id].name)} (${G.L(G.RARITY[G.CARDS[id].rarity])}) · ~${G.fmtN(G.Market.quote(id).price)} 👑`)));
+      const pInp = el('input', { type: 'number', min: 25, step: 5, value: String(startVal) });
+      pInp.addEventListener('input', () => { customStart = Number(pInp.value) || defStart; });
+
+      const delays = [[2, L('Em 2 min', 'In 2 min')], [15, L('Em 15 min', 'In 15 min')], [30, L('Em 30 min', 'In 30 min')], [60, L('Em 1 hora', 'In 1 hour')], [120, L('Em 2 horas', 'In 2 hours')]];
+
+      G.fill(box,
+        el('p.muted', L('Monte um lote com 1 a 4 cartas da sua coleção e agende o horário do pregão. Outros Invocadores entrarão ao vivo para disputar seu lote!', 'Build a lot of 1 to 4 cards from your collection and schedule the auction. Other Summoners will bid live!')),
+        el('div.row', { style: { gap: '.4rem' } },
+          el('div.field.grow', addSel),
+          el('button.btn.small.gilded', {
+            disabled: selected.length >= 4 || !avail.length,
+            onclick: () => { if (addSel.value && selected.length < 4) { selected.push(addSel.value); customStart = null; draw(); } }
+          }, '+ ' + L('Adicionar', 'Add'))
+        ),
+        selected.length
+          ? el('div.col', { style: { gap: '.3rem' } },
+            el('small.gold', L(`Lote (${selected.length}/4 cartas · valor estimado: ${G.fmtN(fairTotal)} ${CR()})`, `Lot (${selected.length}/4 cards · est. value: ${G.fmtN(fairTotal)} ${CR()})`)),
+            selected.map((id, idx) => el('div.mkt-neg-row',
+              el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(G.CARDS[id].art)})` } }),
+              el('div.grow', el('b', G.L(G.CARDS[id].name)), el('small.muted', ' · ~' + G.fmtN(G.Market.quote(id).price) + ' 👑')),
+              el('button.btn.small.ghost', { onclick: () => { selected.splice(idx, 1); customStart = null; draw(); } }, '✕')
+            ))
+          )
+          : el('small.muted', L('Adicione pelo menos 1 carta ao lote acima.', 'Add at least 1 card to the lot above.')),
+        el('div.field', el('label', L(`Lance inicial (${CR()})`, `Starting bid (${CR()})`)), pInp),
+        el('div.col', { style: { gap: '.25rem' } },
+          el('small.muted', L('Abertura do pregão (duração de 12 min ao vivo):', 'Auction start time (12 min live session):')),
+          el('div.row.wrap', { style: { gap: '.35rem' } }, delays.map(([min, lb]) => el('button.chip' + (delayMin === min ? '.on' : ''), { onclick: () => { delayMin = min; draw(); } }, lb)))
+        ),
+        el('button.btn.primary', {
+          disabled: !selected.length,
+          onclick: () => {
+            const r = G.Market.createPlayerAuction(selected, Number(pInp.value), delayMin);
+            if (!r.ok) { G.ui.toast(r.err); return; }
+            G.audio.play('card');
+            G.ui.toast(L(`Leilão agendado para ${fmtTime(r.auction.startsAt)}! Você será notificado quando abrir.`, `Auction scheduled for ${fmtTime(r.auction.startsAt)}! You’ll be notified when live.`), null, 3600);
+            m.close(); if (_redrawCur) _redrawCur();
+          }
+        }, L('Agendar Leilão', 'Schedule Auction'))
+      );
+    };
+    draw();
+    m = G.ui.modal(box, { title: L('Criar Leilão de Lote', 'Create Lot Auction'), narrow: true });
+  };
+
+  function renderAuctions() {
+    const mk = G.Market.state();
+    const now = Date.now();
+    const all = (mk.auctions || []).slice().sort((a, b) => {
+      const ord = { live: 0, scheduled: 1, ended: 2 };
+      return (ord[G.Market.auctionStatus(a, now)] - ord[G.Market.auctionStatus(b, now)]) || (a.startsAt - b.startsAt);
+    });
+
+    const cardEl = (a) => {
+      const st = G.Market.auctionStatus(a, now);
+      return el('div.mkt-lcard.auc-card.' + st,
+        el('div.row', { style: { justifyContent: 'space-between', marginBottom: '.35rem', gap: '.4rem' } },
+          st === 'live'
+            ? el('span.auc-badge.live', '● ' + L('AO VIVO · ', 'LIVE · ') + fmtCountdown(a.endsAt - now))
+            : st === 'scheduled'
+              ? el('span.auc-badge.sched', '🕒 ' + fmtTime(a.startsAt))
+              : el('span.auc-badge.ended', L('Encerrado', 'Ended')),
+          el('small.muted', a.cards.length + ' ' + L(a.cards.length > 1 ? 'cartas' : 'carta', a.cards.length > 1 ? 'cards' : 'card'))
+        ),
+        el('b', { style: { fontSize: '1.02rem' } }, a.title),
+        el('div.auc-thumbs', a.cards.map((cid) => el('div.auc-th', { onclick: () => MUI.openCardIntel(cid), title: G.L(G.CARDS[cid].name) },
+          el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(G.CARDS[cid].art)})` } }),
+          el('small', G.L(G.CARDS[cid].name))
+        ))),
+        el('div.row', { style: { justifyContent: 'space-between', marginTop: '.4rem' } },
+          el('div',
+            el('small.muted', a.currentBid > 0 ? L('Lance atual', 'Current bid') : L('Lance inicial', 'Start bid')),
+            el('div', el('b.gold', G.fmtN(a.currentBid || a.startBid) + ' ' + CR()))
+          ),
+          el('div', { style: { textAlign: 'right' } },
+            el('small.muted', L('Est. do lote', 'Est. value')),
+            el('div', el('small', G.fmtN(a.fairTotal) + ' ' + CR()))
+          )
+        ),
+        el('div.row', { style: { gap: '.4rem', marginTop: '.55rem' } },
+          st === 'live'
+            ? el('button.btn.small.primary.grow', { onclick: () => MUI.openAuctionRoom(a.id) }, L('Entrar no Pregão ao Vivo', 'Enter Live Auction'))
+            : st === 'scheduled'
+              ? [
+                el('button.btn.small.grow' + (a.reminded ? '.gilded' : ''), {
+                  onclick: () => { const on = G.Market.toggleAuctionReminder(a.id); G.ui.toast(on ? L('Lembrete ativado! Você será notificado quando abrir.', 'Reminder on! You’ll be notified at start.') : L('Lembrete removido.', 'Reminder removed.')); if (_redrawCur) _redrawCur(); }
+                }, a.reminded ? '🔔 ' + L('Lembrete ativo', 'Reminder on') : '🔔 ' + L('Lembrar-me', 'Remind me')),
+                a.isPlayer ? el('button.btn.small.ghost', { onclick: () => { G.Market.cancelPlayerAuction(a.id); G.ui.toast(L('Leilão cancelado. Cartas devolvidas.', 'Auction cancelled. Cards returned.')); if (_redrawCur) _redrawCur(); } }, L('Cancelar', 'Cancel')) : el('button.btn.small.ghost', { onclick: () => MUI.openAuctionRoom(a.id) }, L('Ver Lote', 'View Lot'))
+              ]
+              : el('button.btn.small.ghost.grow', { onclick: () => MUI.openAuctionRoom(a.id) }, L('Ver Resultado', 'View Result'))
+        )
+      );
+    };
+
+    return el('div.col', { style: { gap: '.8rem' } },
+      el('div.row.wrap', { style: { justifyContent: 'space-between' } },
+        el('p.muted.grow', L('Leilões orgânicos organizados pela comunidade em horários reais. Entre durante o pregão ao vivo para dar lances — ou agende seu próprio lote com até 4 cartas!', 'Organic community auctions on real schedules. Join during live sessions to bid — or schedule your own 1–4 card lot!')),
+        el('button.btn.primary', { onclick: () => MUI.openCreateAuctionModal() }, '+ ' + L('Criar Leilão', 'Create Auction'))
+      ),
+      all.length ? el('div.mkt-lgrid', all.map(cardEl)) : el('div.mkt-empty', el('p.muted', L('Nenhum leilão agendado no momento.', 'No auctions scheduled right now.')))
+    );
+  }
+
+  // ---------- Modal de Negociação de Compra (tempos realistas + linha-dura) ----------
   MUI.openBuyNegotiate = function (listing, existingBid) {
     const c = G.CARDS[listing.cardId];
     const q = G.Market.quote(listing.cardId);
-    const suggested = Math.max(15, Math.round((listing.askPrice * 0.90) / 5) * 5);
-    const inp = el('input', { type: 'number', min: 15, step: 5, value: String(existingBid && existingBid.sellerOffer ? Math.round((existingBid.myPrice + existingBid.sellerOffer) / 2 / 5) * 5 : suggested) });
+    const suggested = Math.max(25, Math.round((listing.askPrice * 0.94) / 5) * 5);
+    const inp = el('input', { type: 'number', min: 25, step: 5, value: String(existingBid && existingBid.sellerOffer ? Math.round((existingBid.myPrice + existingBid.sellerOffer) / 2 / 5) * 5 : suggested) });
     const moodLabel = {
       flexible: L('Flexível', 'Flexible'),
-      firm: L('Firme', 'Firm'),
-      collector: L('Colecionador', 'Collector'),
+      firm: L('Linha-dura', 'Hardball'),
+      collector: L('Colecionador exigente', 'Strict collector'),
       urgent: L('Com pressa', 'In a hurry')
     }[listing.mood] || '';
 
     const histEl = existingBid && existingBid.history && existingBid.history.length
       ? el('div.mkt-chat', existingBid.history.map((h) => el('div.mkt-msg.' + h.who, el('small.muted', h.who === 'you' ? L('Você', 'You') : listing.seller.name), el('div', h.text))))
-      : el('div.mkt-chat', el('div.mkt-msg.seller', el('small.muted', listing.seller.name), el('div', L(`Estou pedindo ${G.fmtN(listing.askPrice)} Essência por ${G.L(c.name)}. Qual a sua proposta?`, `Asking ${G.fmtN(listing.askPrice)} Essence for ${G.L(c.name)}. What’s your offer?`))));
+      : el('div.mkt-chat', el('div.mkt-msg.seller', el('small.muted', listing.seller.name), el('div', L(`Estou pedindo ${G.fmtN(listing.askPrice)} ${CR()} por ${G.L(c.name)}. Não costumo dar muito desconto.`, `Asking ${G.fmtN(listing.askPrice)} ${CR()} for ${G.L(c.name)}. I rarely discount much.`))));
 
     let m;
     const body = el('div.col',
@@ -266,18 +555,18 @@
         el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(listing.seller.avatar)})`, borderRadius: '50%' } }),
         el('div.grow',
           el('b', listing.seller.name),
-          el('div', el('small.muted', (listing.online ? '🟢 ' + L('Online agora (responde rápido)', 'Online now (fast reply)') : '🟡 ' + L('Em duelo / ausente (pode demorar um pouco)', 'In match / away (may take a moment)')) + ' · ' + moodLabel))
+          el('div', el('small.muted', (listing.online ? '🟢 ' + L('Ativo hoje (responde em 30 min–3h)', 'Active today (replies in 30m–3h)') : '🟡 ' + L('Ausente (pode levar várias horas)', 'Away (may take several hours)')) + ' · ' + moodLabel))
         ),
         el('div', { style: { textAlign: 'right' } },
           el('small.muted', L('Valor justo', 'Fair value')),
-          el('div', el('b.gold', G.fmtN(q.price)))
+          el('div', el('b.gold', G.fmtN(q.price) + ' 👑'))
         )
       ),
       histEl,
       existingBid && existingBid.status === 'waiting'
-        ? el('p.muted', L('⏳ Aguardando resposta do vendedor... você receberá uma notificação assim que ele responder!', '⏳ Waiting for seller reply... you’ll get a notification as soon as they respond!'))
+        ? el('p.muted', L(`⏳ Aguardando resposta do vendedor (previsão: ${fmtEta(existingBid.nextReplyAt)}). Você pode jogar normalmente — avisaremos nas Notificações!`, `⏳ Waiting for seller reply (est.: ${fmtEta(existingBid.nextReplyAt)}). We’ll notify you when they respond!`))
         : el('div.col',
-          el('div.field', el('label', L('Sua proposta (Essência)', 'Your offer (Essence)')), inp),
+          el('div.field', el('label', L(`Sua proposta (${CR()})`, `Your offer (${CR()})`)), inp),
           el('div.row.wrap', { style: { justifyContent: 'space-between' } },
             existingBid && existingBid.status === 'counter'
               ? el('button.btn.gilded', {
@@ -292,17 +581,16 @@
                 onclick: () => {
                   const r = G.Market.buyNow(listing.id);
                   if (!r.ok) { G.ui.toast(r.err); return; }
-                  G.audio.play('coin'); G.ui.toast(L(`Comprou ${G.L(c.name)} por ${G.fmtN(listing.askPrice)}!`, `Bought ${G.L(c.name)} for ${G.fmtN(listing.askPrice)}!`));
+                  G.audio.play('coin'); G.ui.toast(L(`Comprou ${G.L(c.name)} por ${G.fmtN(listing.askPrice)} ${CR()}!`, `Bought ${G.L(c.name)} for ${G.fmtN(listing.askPrice)} ${CR()}!`));
                   m.close(); if (_redrawCur) _redrawCur();
                 }
               }, L(`Comprar direto (${G.fmtN(listing.askPrice)})`, `Buy now (${G.fmtN(listing.askPrice)})`)),
             el('button.btn.primary', {
               onclick: () => {
-                const v = Number(inp.value);
-                const r = G.Market.sendBuyOffer(listing.id, v);
+                const r = G.Market.sendBuyOffer(listing.id, Number(inp.value));
                 if (!r.ok) { G.ui.toast(r.err); return; }
                 G.audio.play('ui');
-                G.ui.toast(r.online ? L('Proposta enviada! O vendedor está online e responderá em breve.', 'Offer sent! Seller is online and will reply soon.') : L('Proposta enviada! Você será notificado quando o vendedor responder.', 'Offer sent! You’ll be notified when the seller replies.'), null, 3400);
+                G.ui.toast(L(`Proposta enviada! Resposta esperada em ~${r.etaMin >= 60 ? Math.round(r.etaMin / 60) + 'h' : r.etaMin + ' min'}. Você será notificado.`, `Offer sent! Reply expected in ~${r.etaMin >= 60 ? Math.round(r.etaMin / 60) + 'h' : r.etaMin + 'm'}.`), null, 3800);
                 m.close(); if (_redrawCur) _redrawCur();
               }
             }, L('Enviar Oferta', 'Send Offer'))
@@ -312,7 +600,7 @@
     m = G.ui.modal(body, { title: L('Negociar: ', 'Negotiate: ') + G.L(c.name), narrow: true });
   };
 
-  // ---------- ABA 2: COMPRAR DE JOGADORES (VENDAS + NEGOCIAÇÕES EM ANDAMENTO) ----------
+  // ---------- ABA 3: COMPRAR DE JOGADORES ----------
   function renderSales() {
     const mk = G.Market.state();
     const openBids = (mk.myBids || []).filter((b) => b.status === 'waiting' || b.status === 'counter');
@@ -321,16 +609,13 @@
       el('h3', L('Suas negociações em andamento', 'Your active negotiations')),
       el('div.col', { style: { gap: '.45rem' } }, openBids.map((b) => {
         const c = G.CARDS[b.cardId];
-        const l = mk.listings.find((x) => x.id === b.listingId) || { id: b.listingId, cardId: b.cardId, seller: b.seller, askPrice: b.askPrice, mood: b.mood, online: true };
+        const l = mk.listings.find((x) => x.id === b.listingId) || { id: b.listingId, cardId: b.cardId, seller: b.seller, askPrice: b.askPrice, mood: b.mood, online: false };
         const stTxt = b.status === 'waiting'
-          ? L('⏳ Aguardando resposta...', '⏳ Waiting for reply...')
-          : L(`💬 Contraproposta: ${G.fmtN(b.sellerOffer)} Essência!`, `💬 Counter-offer: ${G.fmtN(b.sellerOffer)} Essence!`);
+          ? L(`⏳ Aguardando resposta (${fmtEta(b.nextReplyAt)})`, `⏳ Waiting for reply (${fmtEta(b.nextReplyAt)})`)
+          : L(`💬 Contraproposta: ${G.fmtN(b.sellerOffer)} ${CR()}!`, `💬 Counter-offer: ${G.fmtN(b.sellerOffer)} ${CR()}!`);
         return el('div.mkt-neg-row',
           el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` }, onclick: () => MUI.openCardIntel(b.cardId) }),
-          el('div.grow',
-            el('b', G.L(c.name)),
-            el('div', el('small.muted', b.seller.name + ' · ' + stTxt))
-          ),
+          el('div.grow', el('b', G.L(c.name)), el('div', el('small.muted', b.seller.name + ' · ' + stTxt))),
           b.status === 'counter'
             ? el('button.btn.small.gilded', { onclick: () => MUI.openBuyNegotiate(l, b) }, L('Responder', 'Reply'))
             : el('button.btn.small.ghost', { onclick: () => MUI.openBuyNegotiate(l, b) }, L('Ver', 'View'))
@@ -338,7 +623,6 @@
       }))
     ) : null;
 
-    // Filtros
     const sInp = el('input', { value: _salesSearch, placeholder: L('Buscar carta à venda (ex.: Timmy, Krampus)...', 'Search card for sale (e.g. Timmy, Krampus)...') });
     sInp.addEventListener('input', () => { _salesSearch = sInp.value; drawList(); });
 
@@ -388,8 +672,8 @@
             el('div.col.grow', { style: { gap: '.15rem', minWidth: 0 } },
               el('div.row', { style: { gap: '.3rem' } }, el('i.rar.' + c.rarity), el('b.mkt-cname', { onclick: () => MUI.openCardIntel(l.cardId) }, G.L(c.name))),
               el('small.muted', (l.online ? '🟢 ' : '🟡 ') + l.seller.name + ' · ' + L('Você tem ', 'Own ') + own + '/' + G.copyLimit(c)),
-              el('div.row', { style: { gap: '.4rem', marginTop: '.2rem' } },
-                el('b.gold.mkt-pbig', G.fmtN(l.askPrice)),
+              el('div.row', { style: { gap: '.4rem', marginTop: '.2rem', flexWrap: 'wrap' } },
+                el('b.gold.mkt-pbig', G.fmtN(l.askPrice) + ' 👑'),
                 tag,
                 el('small.muted', '(' + L('ref. ', 'fair ') + G.fmtN(q.price) + ')')
               )
@@ -397,7 +681,7 @@
           ),
           el('div.row', { style: { gap: '.4rem', marginTop: '.5rem' } },
             el('button.btn.small.gilded.grow', {
-              disabled: full || G.Prog.d.shards < l.askPrice,
+              disabled: full || (G.Prog.d.crowns || 0) < l.askPrice,
               onclick: () => {
                 const r = G.Market.buyNow(l.id);
                 if (!r.ok) { G.ui.toast(r.err); return; }
@@ -432,23 +716,23 @@
       const own = G.Prog.own(selId);
       const sel = el('select', owned.map((id) => {
         const cc = G.CARDS[id]; const qq = G.Market.quote(id);
-        return el('option', { value: id, selected: id === selId }, `${G.L(cc.name)} (${G.L(G.RARITY[cc.rarity])}) · ×${G.Prog.own(id)} · ~${G.fmtN(qq.price)}`);
+        return el('option', { value: id, selected: id === selId }, `${G.L(cc.name)} (${G.L(G.RARITY[cc.rarity])}) · ×${G.Prog.own(id)} · ~${G.fmtN(qq.price)} 👑`);
       }));
       sel.addEventListener('change', () => { selId = sel.value; draw(); });
 
-      const pInp = el('input', { type: 'number', min: 15, step: 5, value: String(q.price) });
+      const pInp = el('input', { type: 'number', min: 25, step: 5, value: String(q.price) });
       const hint = el('div.mkt-sellhint');
       const updHint = () => {
-        const p = Math.max(15, Number(pInp.value) || q.price);
+        const p = Math.max(25, Number(pInp.value) || q.price);
         const net = Math.max(1, Math.round(p * (1 - G.Market.FEE)));
         const r = p / Math.max(1, q.price);
-        const spd = r <= 0.92 ? L('⚡ Venda muito rápida', '⚡ Very fast sale')
-          : r <= 1.08 ? L('🟢 Preço justo (alta chance de venda/ofertas)', '🟢 Fair price (high chance of sale/offers)')
-            : r <= 1.25 ? L('🟡 Acima da média (pode demorar mais)', '🟡 Above average (may take longer)')
-              : L('🔴 Muito caro (poucos compradores interessados)', '🔴 Overpriced (few interested buyers)');
+        const spd = r <= 0.92 ? L('⚡ Alta liquidez (costuma atrair interessados em ~35–90 min)', '⚡ High liquidity (~35–90 min)')
+          : r <= 1.08 ? L('🟢 Preço justo (interessados em 1h–3h)', '🟢 Fair price (buyers in 1h–3h)')
+            : r <= 1.25 ? L('🟡 Acima da média (pode levar várias horas)', '🟡 Above average (several hours)')
+              : L('🔴 Muito caro (raras ofertas)', '🔴 Overpriced (rare offers)');
         G.fill(hint,
           el('div', spd),
-          el('small.muted', L(`Você recebe ${G.fmtN(net)} Essência líquida (taxa de 5%). Faixa sugerida: ${G.fmtN(q.resaleMin)}–${G.fmtN(q.resaleMax)}.`, `You receive ${G.fmtN(net)} net Essence (5% fee). Suggested range: ${G.fmtN(q.resaleMin)}–${G.fmtN(q.resaleMax)}.`))
+          el('small.muted', L(`Você recebe ${G.fmtN(net)} ${CR()} líquidas (taxa 5%). Faixa sugerida: ${G.fmtN(q.resaleMin)}–${G.fmtN(q.resaleMax)} ${CR()}.`, `You receive ${G.fmtN(net)} net ${CR()} (5% fee). Range: ${G.fmtN(q.resaleMin)}–${G.fmtN(q.resaleMax)}.`))
         );
       };
       pInp.addEventListener('input', updHint);
@@ -456,15 +740,15 @@
 
       G.fill(box,
         el('div.field', el('label', L('Escolha a carta para anunciar', 'Choose card to list')), sel),
-        inDeck >= own ? el('div.tip.bad', L(`Atenção: esta carta está sendo usada em um deck seu (${inDeck} cópia(s)). Anunciar deixará o deck incompleto até você cancelar ou repor.`, `Warning: this card is used in one of your decks (${inDeck} copy/ies). Listing will make it incomplete.`)) : null,
-        el('div.field', el('label', L('Preço pedido (Essência)', 'Asking price (Essence)')), pInp),
+        inDeck >= own ? el('div.tip.bad', L(`Atenção: esta carta está em uso em um deck seu (${inDeck} cópia(s)).`, `Warning: this card is used in one of your decks (${inDeck} copy/ies).`)) : null,
+        el('div.field', el('label', L(`Preço pedido (${CR()})`, `Asking price (${CR()})`)), pInp),
         hint,
         el('div.row', { style: { justifyContent: 'flex-end', marginTop: '.4rem' } },
           el('button.btn.primary', {
             onclick: () => {
               const r = G.Market.listCardForSale(selId, Number(pInp.value));
               if (!r.ok) { G.ui.toast(r.err); return; }
-              G.audio.play('card'); G.ui.toast(L(`${G.L(c.name)} anunciada! Você será notificado quando chegarem ofertas.`, `${G.L(c.name)} listed! You’ll be notified when buyers respond.`));
+              G.audio.play('card'); G.ui.toast(L(`${G.L(c.name)} anunciada! Você será notificado quando surgirem compradores.`, `${G.L(c.name)} listed! You’ll be notified when buyers respond.`));
               m.close(); if (_redrawCur) _redrawCur();
             }
           }, L('Publicar Anúncio', 'Publish Listing'))
@@ -475,7 +759,7 @@
     m = G.ui.modal(box, { title: L('Anunciar Carta no Mercado', 'List Card on Market'), narrow: true });
   };
 
-  // ---------- ABA 3: MINHAS VENDAS (ANÚNCIOS DO JOGADOR + OFERTAS DE COMPRADORES IA) ----------
+  // ---------- ABA 4: MINHAS VENDAS ----------
   function renderMine() {
     const mk = G.Market.state();
     const active = mk.myListings.filter((l) => l.status === 'active');
@@ -484,15 +768,15 @@
     const openCounterModal = (l, off) => {
       let m;
       const mid = Math.round(((l.price + off.price) / 2) / 5) * 5;
-      const inp = el('input', { type: 'number', min: 15, step: 5, value: String(mid) });
+      const inp = el('input', { type: 'number', min: 25, step: 5, value: String(mid) });
       const body = el('div.col',
-        el('p', L(`${off.buyer.name} ofereceu ${G.fmtN(off.price)} Essência por ${G.L(G.CARDS[l.cardId].name)} (seu anúncio: ${G.fmtN(l.price)}).`, `${off.buyer.name} offered ${G.fmtN(off.price)} Essence for ${G.L(G.CARDS[l.cardId].name)} (your ask: ${G.fmtN(l.price)}).`)),
-        el('div.field', el('label', L('Sua contraproposta (Essência)', 'Your counter-offer (Essence)')), inp),
+        el('p', L(`${off.buyer.name} ofereceu ${G.fmtN(off.price)} ${CR()} por ${G.L(G.CARDS[l.cardId].name)} (seu anúncio: ${G.fmtN(l.price)}).`, `${off.buyer.name} offered ${G.fmtN(off.price)} ${CR()} for ${G.L(G.CARDS[l.cardId].name)} (your ask: ${G.fmtN(l.price)}).`)),
+        el('div.field', el('label', L(`Sua contraproposta (${CR()})`, `Your counter-offer (${CR()})`)), inp),
         el('button.btn.primary', {
           onclick: () => {
             const r = G.Market.respondBuyerOffer(l.id, off.id, 'counter', Number(inp.value));
             if (!r.ok) { G.ui.toast(r.err); return; }
-            G.ui.toast(L('Contraproposta enviada! Aguardando resposta do comprador...', 'Counter sent! Waiting for buyer reply...'));
+            G.ui.toast(L(`Contraproposta enviada! Resposta em ~${r.etaMin >= 60 ? Math.round(r.etaMin / 60) + 'h' : r.etaMin + ' min'}.`, `Counter sent! Reply in ~${r.etaMin}m.`));
             m.close(); if (_redrawCur) _redrawCur();
           }
         }, L('Enviar Contraproposta', 'Send Counter'))
@@ -502,8 +786,11 @@
 
     return el('div.col', { style: { gap: '.8rem' } },
       el('div.row.wrap', { style: { justifyContent: 'space-between' } },
-        el('p.muted.grow', L('Anuncie suas cartas sobressalentes. Compradores da comunidade avaliarão seus preços e podem comprar direto ou negociar!', 'List spare cards. Community buyers will evaluate your prices and either buy directly or negotiate!')),
-        el('button.btn.primary', { onclick: () => MUI.openSellModal() }, '+ ' + L('Anunciar Carta', 'List Card'))
+        el('p.muted.grow', L('Anuncie suas cartas sobressalentes para ganhar Coroas. Compradores avaliam ao longo das horas e podem comprar direto ou pechinchar!', 'List spare cards to earn Crowns. Buyers review over the coming hours and may buy outright or haggle!')),
+        el('div.row', { style: { gap: '.4rem' } },
+          el('button.btn', { onclick: () => MUI.openCreateAuctionModal() }, '🔨 ' + L('Leiloar Lote', 'Auction Lot')),
+          el('button.btn.primary', { onclick: () => MUI.openSellModal() }, '+ ' + L('Anunciar Carta', 'List Card'))
+        )
       ),
       active.length
         ? el('div.col', { style: { gap: '.6rem' } }, active.map((l) => {
@@ -514,12 +801,12 @@
               el('div.thumb.lg', { style: { backgroundImage: `url(${G.artUrl(c.art)})` }, onclick: () => MUI.openCardIntel(l.cardId) }),
               el('div.grow',
                 el('b', G.L(c.name)),
-                el('div', el('small.muted', L(`Anunciado por `, `Listed at `) + G.fmtN(l.price) + ' · ' + L('Valor justo hoje: ', 'Fair today: ') + G.fmtN(q.price)))
+                el('div', el('small.muted', L(`Anunciado por `, `Listed at `) + G.fmtN(l.price) + ' 👑 · ' + L('Valor justo hoje: ', 'Fair today: ') + G.fmtN(q.price) + ' 👑'))
               ),
               el('button.btn.small', {
                 onclick: () => {
-                  const np = prompt(L('Novo preço em Essência:', 'New price in Essence:'), String(q.price));
-                  if (np && Number(np) >= 15) { G.Market.updateMyListingPrice(l.id, Number(np)); G.ui.toast(L('Preço atualizado!', 'Price updated!')); if (_redrawCur) _redrawCur(); }
+                  const np = prompt(L(`Novo preço em ${CR()}:`, `New price in ${CR()}:`), String(q.price));
+                  if (np && Number(np) >= 25) { G.Market.updateMyListingPrice(l.id, Number(np)); G.ui.toast(L('Preço atualizado!', 'Price updated!')); if (_redrawCur) _redrawCur(); }
                 }
               }, L('Editar preço', 'Edit price')),
               el('button.btn.small.ghost', {
@@ -528,22 +815,22 @@
             ),
             offers.length ? el('div.col', { style: { marginTop: '.55rem', gap: '.45rem' } }, offers.map((off) => el('div.mkt-offer-row',
               el('div.grow',
-                el('b', off.buyer.name + ' · ' + G.fmtN(off.price) + ' ' + G.t('shards')),
+                el('b', off.buyer.name + ' · ' + G.fmtN(off.price) + ' ' + CR()),
                 el('small.muted', off.status === 'waiting_buyer'
-                  ? L(`⏳ Aguardando comprador responder sua contraproposta de ${G.fmtN(off.yourCounter)}...`, `⏳ Waiting for buyer to reply to ${G.fmtN(off.yourCounter)}...`)
+                  ? L(`⏳ Aguardando resposta à contraproposta de ${G.fmtN(off.yourCounter)} (${fmtEta(off.nextReplyAt)})`, `⏳ Waiting for reply to ${G.fmtN(off.yourCounter)} (${fmtEta(off.nextReplyAt)})`)
                   : (off.history[0] ? off.history[0].text : ''))
               ),
               off.status === 'pending' ? el('div.row', { style: { gap: '.3rem' } },
                 el('button.btn.small.gilded', {
                   onclick: () => {
                     const r = G.Market.respondBuyerOffer(l.id, off.id, 'accept');
-                    if (r.ok) { G.audio.play('coin'); G.ui.toast(L(`Vendida! +${G.fmtN(r.net)} Essência.`, `Sold! +${G.fmtN(r.net)} Essence.`)); if (_redrawCur) _redrawCur(); }
+                    if (r.ok) { G.audio.play('coin'); G.ui.toast(L(`Vendida! +${G.fmtN(r.net)} ${CR()}.`, `Sold! +${G.fmtN(r.net)} ${CR()}.`)); if (_redrawCur) _redrawCur(); }
                   }
                 }, L('Aceitar', 'Accept')),
                 el('button.btn.small', { onclick: () => openCounterModal(l, off) }, L('Contra', 'Counter')),
                 el('button.btn.small.ghost', { onclick: () => { G.Market.respondBuyerOffer(l.id, off.id, 'reject'); if (_redrawCur) _redrawCur(); } }, '✕')
               ) : null
-            ))) : el('small.muted', { style: { marginTop: '.4rem', display: 'block' } }, L('⏳ Aguardando interessados... você será notificado quando houver oferta ou venda.', '⏳ Waiting for buyers... you’ll be notified on offer or sale.'))
+            ))) : el('small.muted', { style: { marginTop: '.4rem', display: 'block' } }, L('⏳ Em vitrine — compradores avaliam nas próximas horas e você será notificado.', '⏳ Live on market — buyers review over the coming hours and you’ll be notified.'))
           );
         }))
         : el('div.mkt-empty', el('p.muted', L('Você não tem anúncios ativos no momento.', 'You have no active listings right now.'))),
@@ -552,42 +839,40 @@
         sold.map((l) => el('div.li',
           el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(G.CARDS[l.cardId].art)})` } }),
           el('div.grow', el('b', G.L(G.CARDS[l.cardId].name)), el('small.muted', ' · ' + L('comprada por ', 'bought by ') + (l.soldTo || '—'))),
-          el('b.gold', '+' + G.fmtN(l.soldNet || l.soldPrice))
+          el('b.gold', '+' + G.fmtN(l.soldNet || l.soldPrice) + ' 👑')
         ))
       ) : null
     );
   }
 
-  // ---------- Mesa de Troca Personalizada ao Vivo ----------
+  // ---------- Mesa de Troca Personalizada ao Vivo (volta em Coroas) ----------
   MUI.openLiveTradeTable = function (baseTrade) {
     const owned = G.Prog.collectible().filter((id) => G.Prog.own(id) > 0);
     if (!owned.length) { G.ui.toast(L('Você precisa de cartas na coleção para trocar.', 'You need cards in your collection to trade.')); return; }
     const allIds = G.Prog.collectible();
     let offerId = baseTrade && G.Prog.own(baseTrade.wantCards[0]) > 0 ? baseTrade.wantCards[0] : owned[0];
     let wantId = baseTrade ? baseTrade.offerCards[0] : (allIds.find((id) => id !== offerId && G.Prog.own(id) === 0) || allIds[0]);
-    let offerEss = baseTrade ? (baseTrade.wantEss || 0) : 0;
-    let wantEss = baseTrade ? (baseTrade.offerEss || 0) : 0;
-    const trader = baseTrade ? baseTrade.trader : { name: G.Prog.fakes[Math.floor(Math.random() * G.Prog.fakes.length)].name, avatar: 'h2_09', mood: 'flexible' };
-    let statusMsg = L('Monte a proposta e clique em "Enviar para Avaliação" para simular a interação ao vivo!', 'Build your offer and tap "Send to Evaluate" to simulate live trading!');
-    let accepted = false;
-    let thinking = false;
-    let m;
+    let offerCrowns = baseTrade ? (baseTrade.wantCrowns || 0) : 0;
+    let wantCrowns = baseTrade ? (baseTrade.offerCrowns || 0) : 0;
+    const trader = baseTrade ? baseTrade.trader : { name: G.Prog.fakes[Math.floor(Math.random() * G.Prog.fakes.length)].name, avatar: 'h2_09', mood: 'firm' };
+    let statusMsg = L('Monte a proposta e clique em "Enviar para Avaliação" para negociar ao vivo!', 'Build your offer and tap "Send to Evaluate" to negotiate live!');
+    let accepted = false, thinking = false, m;
 
     const wrap = el('div.col');
     const draw = () => {
-      const vGive = G.Market.quote(offerId).price + offerEss;
-      const vGet = G.Market.quote(wantId).price + wantEss;
+      const vGive = G.Market.quote(offerId).price + offerCrowns;
+      const vGet = G.Market.quote(wantId).price + wantCrowns;
       const balPct = G.clamp(Math.round((vGive / Math.max(1, vGive + vGet)) * 100), 10, 90);
 
-      const selOffer = el('select', owned.map((id) => el('option', { value: id, selected: id === offerId }, `${G.L(G.CARDS[id].name)} (${G.fmtN(G.Market.quote(id).price)})`)));
+      const selOffer = el('select', owned.map((id) => el('option', { value: id, selected: id === offerId }, `${G.L(G.CARDS[id].name)} (${G.fmtN(G.Market.quote(id).price)} 👑)`)));
       selOffer.addEventListener('change', () => { offerId = selOffer.value; accepted = false; draw(); });
-      const selWant = el('select', allIds.map((id) => el('option', { value: id, selected: id === wantId }, `${G.L(G.CARDS[id].name)} (${G.fmtN(G.Market.quote(id).price)})`)));
+      const selWant = el('select', allIds.map((id) => el('option', { value: id, selected: id === wantId }, `${G.L(G.CARDS[id].name)} (${G.fmtN(G.Market.quote(id).price)} 👑)`)));
       selWant.addEventListener('change', () => { wantId = selWant.value; accepted = false; draw(); });
 
-      const inpOfferEss = el('input', { type: 'number', min: 0, step: 5, value: String(offerEss) });
-      inpOfferEss.addEventListener('change', () => { offerEss = Math.max(0, Number(inpOfferEss.value) || 0); accepted = false; draw(); });
-      const inpWantEss = el('input', { type: 'number', min: 0, step: 5, value: String(wantEss) });
-      inpWantEss.addEventListener('change', () => { wantEss = Math.max(0, Number(inpWantEss.value) || 0); accepted = false; draw(); });
+      const inpOC = el('input', { type: 'number', min: 0, step: 5, value: String(offerCrowns) });
+      inpOC.addEventListener('change', () => { offerCrowns = Math.max(0, Number(inpOC.value) || 0); accepted = false; draw(); });
+      const inpWC = el('input', { type: 'number', min: 0, step: 5, value: String(wantCrowns) });
+      inpWC.addEventListener('change', () => { wantCrowns = Math.max(0, Number(inpWC.value) || 0); accepted = false; draw(); });
 
       G.fill(wrap,
         el('div.row', { style: { gap: '.6rem', alignItems: 'center' } },
@@ -598,21 +883,21 @@
           el('div.mkt-tside',
             el('h4', L('Você oferece', 'You offer')),
             el('div.field', selOffer),
-            el('div.field', el('label', L('+ Volta em Essência (você dá)', '+ Essence boot (you give)')), inpOfferEss),
-            el('small.gold', L('Total: ', 'Total: ') + G.fmtN(vGive) + ' ' + G.t('shards'))
+            el('div.field', el('label', L(`+ Volta em ${CR()} (você dá)`, `+ ${CR()} boot (you give)`)), inpOC),
+            el('small.gold', L('Total: ', 'Total: ') + G.fmtN(vGive) + ' ' + CR())
           ),
           el('div.mkt-tside',
             el('h4', L('Você recebe', 'You receive')),
             el('div.field', selWant),
-            el('div.field', el('label', L('+ Volta em Essência (você pede)', '+ Essence boot (you ask)')), inpWantEss),
-            el('small.gold', L('Total: ', 'Total: ') + G.fmtN(vGet) + ' ' + G.t('shards'))
+            el('div.field', el('label', L(`+ Volta em ${CR()} (você pede)`, `+ ${CR()} boot (you ask)`)), inpWC),
+            el('small.gold', L('Total: ', 'Total: ') + G.fmtN(vGet) + ' ' + CR())
           )
         ),
         el('div.col', { style: { gap: '.25rem' } },
           el('div.row', { style: { justifyContent: 'space-between' } }, el('small.muted', L('Equilíbrio da troca', 'Trade balance')), el('small.muted', `${balPct}% / ${100 - balPct}%`)),
           el('div.bar', el('i', { style: { width: balPct + '%' } }))
         ),
-        el('div.mkt-chat', el('div.mkt-msg.seller', el('small.muted', trader.name), el('div', thinking ? L('✍️ Analisando sua oferta...', '✍️ Reviewing your offer...') : statusMsg))),
+        el('div.mkt-chat', el('div.mkt-msg.seller', el('small.muted', trader.name), el('div', thinking ? L('✍️ Analisando valores de mercado...', '✍️ Checking market values...') : statusMsg))),
         el('div.row.wrap', { style: { justifyContent: 'flex-end', gap: '.5rem' } },
           !accepted
             ? el('button.btn.primary', {
@@ -621,17 +906,17 @@
                 thinking = true; draw();
                 setTimeout(() => {
                   thinking = false;
-                  const ev = G.Market.evaluateLiveTrade([offerId], offerEss, [wantId], wantEss, { mood: baseTrade ? baseTrade.mood : 'flexible' });
+                  const ev = G.Market.evaluateLiveTrade([offerId], offerCrowns, [wantId], wantCrowns, { mood: baseTrade ? baseTrade.mood : 'firm' });
                   statusMsg = ev.msg;
                   if (ev.decision === 'accept') { accepted = true; G.audio.play('rare'); }
-                  else if (ev.decision === 'counter') { offerEss = ev.counterOfferEss; G.audio.play('ui'); }
+                  else if (ev.decision === 'counter') { offerCrowns = ev.counterOfferCrowns; G.audio.play('ui'); }
                   draw();
                 }, 1400 + Math.floor(Math.random() * 1400));
               }
             }, L('Enviar para Avaliação', 'Send to Evaluate'))
             : el('button.btn.gilded', {
               onclick: () => {
-                const r = G.Market.commitLiveTrade([offerId], offerEss, [wantId], wantEss, trader.name);
+                const r = G.Market.commitLiveTrade([offerId], offerCrowns, [wantId], wantCrowns, trader.name);
                 if (!r.ok) { G.ui.toast(r.err); return; }
                 if (baseTrade) baseTrade.done = true;
                 G.audio.play('coin'); G.ui.toast(L('Troca concluída com sucesso!', 'Trade completed!'));
@@ -645,33 +930,31 @@
     m = G.ui.modal(wrap, { title: L('Mesa de Troca ao Vivo', 'Live Trade Table') });
   };
 
-  // ---------- Modal para Publicar Pedido de Troca do Jogador ----------
   MUI.openPostTradeModal = function () {
     const owned = G.Prog.collectible().filter((id) => G.Prog.own(id) > 0);
     if (!owned.length) { G.ui.toast(L('Sem cartas disponíveis para oferecer.', 'No cards available to offer.')); return; }
     const allIds = G.Prog.collectible();
     let offerId = owned[0];
     let wantId = allIds.find((id) => id !== offerId && G.Prog.own(id) === 0) || allIds[1];
-    let offerEss = 0, wantEss = 0;
-    let m;
+    let offerCrowns = 0, wantCrowns = 0, m;
     const box = el('div.col');
     const draw = () => {
-      const selO = el('select', owned.map((id) => el('option', { value: id, selected: id === offerId }, `${G.L(G.CARDS[id].name)} (~${G.fmtN(G.Market.quote(id).price)})`)));
+      const selO = el('select', owned.map((id) => el('option', { value: id, selected: id === offerId }, `${G.L(G.CARDS[id].name)} (~${G.fmtN(G.Market.quote(id).price)} 👑)`)));
       selO.addEventListener('change', () => { offerId = selO.value; draw(); });
-      const selW = el('select', allIds.map((id) => el('option', { value: id, selected: id === wantId }, `${G.L(G.CARDS[id].name)} (~${G.fmtN(G.Market.quote(id).price)})`)));
+      const selW = el('select', allIds.map((id) => el('option', { value: id, selected: id === wantId }, `${G.L(G.CARDS[id].name)} (~${G.fmtN(G.Market.quote(id).price)} 👑)`)));
       selW.addEventListener('change', () => { wantId = selW.value; draw(); });
-      const iOE = el('input', { type: 'number', min: 0, step: 5, value: String(offerEss) });
-      iOE.addEventListener('input', () => { offerEss = Math.max(0, Number(iOE.value) || 0); });
-      const iWE = el('input', { type: 'number', min: 0, step: 5, value: String(wantEss) });
-      iWE.addEventListener('input', () => { wantEss = Math.max(0, Number(iWE.value) || 0); });
+      const iOC = el('input', { type: 'number', min: 0, step: 5, value: String(offerCrowns) });
+      iOC.addEventListener('input', () => { offerCrowns = Math.max(0, Number(iOC.value) || 0); });
+      const iWC = el('input', { type: 'number', min: 0, step: 5, value: String(wantCrowns) });
+      iWC.addEventListener('input', () => { wantCrowns = Math.max(0, Number(iWC.value) || 0); });
       G.fill(box,
         el('div.field', el('label', L('Carta que você oferece', 'Card you offer')), selO),
-        el('div.field', el('label', L('Volta em Essência que você dá (opcional)', 'Essence boot you give (optional)')), iOE),
+        el('div.field', el('label', L(`Volta em ${CR()} que você dá (opcional)`, `${CR()} boot you give (optional)`)), iOC),
         el('div.field', el('label', L('Carta que você procura', 'Card you want')), selW),
-        el('div.field', el('label', L('Volta em Essência que você pede (opcional)', 'Essence boot you ask (optional)')), iWE),
+        el('div.field', el('label', L(`Volta em ${CR()} que você pede (opcional)`, `${CR()} boot you ask (optional)`)), iWC),
         el('button.btn.primary', {
           onclick: () => {
-            const r = G.Market.postMyTrade(offerId, offerEss, wantId, wantEss);
+            const r = G.Market.postMyTrade(offerId, offerCrowns, wantId, wantCrowns);
             if (!r.ok) { G.ui.toast(r.err); return; }
             G.audio.play('card'); G.ui.toast(L('Pedido de troca publicado! Você será notificado quando chegar proposta.', 'Trade request posted! You’ll be notified on proposals.'));
             m.close(); if (_redrawCur) _redrawCur();
@@ -683,7 +966,7 @@
     m = G.ui.modal(box, { title: L('Publicar Pedido de Troca', 'Post Trade Request'), narrow: true });
   };
 
-  // ---------- ABA 4: TROCAS (BUSCAR QUEM OFERECE / QUEM PROCURA + TROCA AO VIVO + MEUS PEDIDOS) ----------
+  // ---------- ABA 5: TROCAS ----------
   function renderTrades() {
     const mk = G.Market.state();
     const myActive = (mk.myTrades || []).filter((t) => t.status === 'active');
@@ -695,7 +978,7 @@
         const props = (tr.proposals || []).filter((p) => p.status === 'pending');
         return el('div.col', { style: { gap: '.4rem', padding: '.4rem 0', borderBottom: '1px solid rgba(201,162,78,.15)' } },
           el('div.row.wrap',
-            el('div.grow', el('b', G.L(oc.name) + (tr.offerEss ? ` +${G.fmtN(tr.offerEss)}` : '') + '  ⇄  ' + G.L(wc.name) + (tr.wantEss ? ` +${G.fmtN(tr.wantEss)}` : ''))),
+            el('div.grow', el('b', G.L(oc.name) + (tr.offerCrowns ? ` +${G.fmtN(tr.offerCrowns)} 👑` : '') + '  ⇄  ' + G.L(wc.name) + (tr.wantCrowns ? ` +${G.fmtN(tr.wantCrowns)} 👑` : ''))),
             el('button.btn.small.ghost', { onclick: () => { G.Market.cancelMyTrade(tr.id); G.ui.toast(L('Pedido cancelado.', 'Request cancelled.')); if (_redrawCur) _redrawCur(); } }, L('Cancelar', 'Cancel'))
           ),
           props.length ? props.map((pr) => el('div.mkt-offer-row',
@@ -727,13 +1010,9 @@
         if (so && !tr.wantCards.some((id) => G.L(G.CARDS[id].name).toLowerCase().includes(so))) return false;
         return true;
       });
-      if (!open.length) {
-        G.fill(listEl, el('div.mkt-empty', el('p.muted', L('Nenhuma troca pronta com esse filtro. Use a Mesa de Troca ao Vivo ou publique seu próprio pedido!', 'No open trades match. Use the Live Trade Table or post your own request!'))));
-        return;
-      }
+      if (!open.length) { G.fill(listEl, el('div.mkt-empty', el('p.muted', L('Nenhuma troca pronta com esse filtro. Use a Mesa de Troca ao Vivo ou publique seu pedido!', 'No open trades match. Use the Live Trade Table or post your own request!')))); return; }
       G.fill(listEl, ...open.map((tr) => {
-        const oc = G.CARDS[tr.offerCards[0]];
-        const wc = G.CARDS[tr.wantCards[0]];
+        const oc = G.CARDS[tr.offerCards[0]], wc = G.CARDS[tr.wantCards[0]];
         const haveWant = G.Prog.own(wc.id) > 0;
         return el('div.mkt-lcard',
           el('div.row', { style: { justifyContent: 'space-between', marginBottom: '.35rem' } },
@@ -744,18 +1023,18 @@
             el('div.mkt-tritem', { onclick: () => MUI.openCardIntel(oc.id) },
               el('small.muted', L('Oferece', 'Offers')),
               el('div.row', el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(oc.art)})` } }), el('b', G.L(oc.name))),
-              tr.offerEss ? el('small.gold', '+' + G.fmtN(tr.offerEss) + ' ' + G.t('shards')) : null
+              tr.offerCrowns ? el('small.gold', '+' + G.fmtN(tr.offerCrowns) + ' ' + CR()) : null
             ),
             el('span.mkt-swap-ic', { html: G.ICON.swap }),
             el('div.mkt-tritem', { onclick: () => MUI.openCardIntel(wc.id) },
               el('small.muted', L('Procura', 'Seeks')),
               el('div.row', el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(wc.art)})` } }), el('b', G.L(wc.name))),
-              tr.wantEss ? el('small.gold', '+' + G.fmtN(tr.wantEss) + ' ' + G.t('shards')) : null
+              tr.wantCrowns ? el('small.gold', '+' + G.fmtN(tr.wantCrowns) + ' ' + CR()) : null
             )
           ),
           el('div.row', { style: { gap: '.4rem', marginTop: '.55rem' } },
             el('button.btn.small.gilded.grow', {
-              disabled: !haveWant || G.Prog.d.shards < (tr.wantEss || 0),
+              disabled: !haveWant || (G.Prog.d.crowns || 0) < (tr.wantCrowns || 0),
               onclick: () => {
                 const r = G.Market.executeOpenTrade(tr.id);
                 if (!r.ok) { G.ui.toast(r.err); return; }
@@ -776,37 +1055,47 @@
         el('button.btn', { onclick: () => MUI.openPostTradeModal() }, '+ ' + L('Publicar Pedido de Troca', 'Post Trade Request'))
       ),
       myBox,
-      el('div.row.wrap', { style: { gap: '.45rem' } },
-        el('div.field.grow', iWant),
-        el('div.field.grow', iOffer)
-      ),
+      el('div.row.wrap', { style: { gap: '.45rem' } }, el('div.field.grow', iWant), el('div.field.grow', iOffer)),
       listEl
     );
   }
 
-  // ---------- ABA 5: LIMPAR COLEÇÃO (CONVERTER FRAGMENTOS EXCEDENTES EM ESSÊNCIA) ----------
+  // ---------- ABA 6: LIMPAR COLEÇÃO (CONVERTER FRAGMENTOS EM COROAS OU ESSÊNCIA) ----------
   function renderClean() {
     const sum = G.Prog.excessFragSummary();
     return el('div.col', { style: { gap: '.8rem' } },
       el('div.mkt-clean-hero',
         el('div.col.grow', { style: { gap: '.2rem' } },
           el('h3', L('Conversão de Fragmentos Excedentes', 'Excess Fragment Conversion')),
-          el('p.muted', L('Fragmentos de cartas que já atingiram o limite de estoque (ou sobram além do necessário para completar) podem ser convertidos em Essência pura!', 'Fragments from maxed cards (or above what you need to finish a playset) can be converted into pure Essence!')),
-          el('small.muted', L('Taxas: Comum 1 · Incomum 2 · Rara 4 · Épica 8 · Lendária 15 Essência por fragmento.', 'Rates: Common 1 · Uncommon 2 · Rare 4 · Epic 8 · Legendary 15 Essence per fragment.'))
+          el('p.muted', L('Escolha se prefere converter seus fragmentos excedentes em Coroas (para Mercado e Leilões) ou em Essência (para abrir Boosters no Santuário)!', 'Choose whether to convert your surplus fragments into Crowns (Market & Auctions) or Essence (Sanctum Boosters)!')),
+          el('small.muted', L(`Coroas: C 2 · U 5 · R 12 · E 25 · L 50  |  Essência: C 1 · U 2 · R 4 · E 8 · L 15`, `Crowns: C 2 · U 5 · R 12 · E 25 · L 50  |  Essence: C 1 · U 2 · R 4 · E 8 · L 15`))
         ),
         el('div.col', { style: { alignItems: 'flex-end', gap: '.4rem' } },
-          el('b.gold', { style: { fontSize: '1.5rem' } }, '+' + G.fmtN(sum.totalEss) + ' ' + G.t('shards')),
-          el('button.btn.gilded', {
-            disabled: !sum.totalFrags,
-            onclick: () => {
-              const r = G.Prog.convertAllExcessFrags();
-              if (!r) return;
-              G.audio.play('coin');
-              G.ui.toast(L(`Convertidos ${G.fmtN(r.frags)} fragmentos de ${r.cards} carta(s) em +${G.fmtN(r.ess)} Essência!`, `Converted ${G.fmtN(r.frags)} fragments across ${r.cards} card(s) into +${G.fmtN(r.ess)} Essence!`));
-              if (G.Notif) G.Notif.refreshBadges();
-              if (_redrawCur) _redrawCur();
-            }
-          }, L(`Converter Todos (${sum.totalFrags})`, `Convert All (${sum.totalFrags})`))
+          el('div.row.wrap', { style: { gap: '.4rem' } },
+            el('button.btn.small.gilded', {
+              disabled: !sum.totalFrags,
+              onclick: () => {
+                const r = G.Prog.convertAllExcessFrags('crowns');
+                if (!r) return;
+                G.audio.play('coin');
+                G.ui.toast(L(`Convertidos ${G.fmtN(r.frags)} frag. em +${G.fmtN(r.crowns)} ${CR()}!`, `Converted ${G.fmtN(r.frags)} frag. into +${G.fmtN(r.crowns)} ${CR()}!`));
+                if (G.Notif) G.Notif.refreshBadges();
+                if (_redrawCur) _redrawCur();
+              }
+            }, L(`Tudo em ${CR()} (+${G.fmtN(sum.totalCrowns)})`, `All to ${CR()} (+${G.fmtN(sum.totalCrowns)})`)),
+            el('button.btn.small', {
+              disabled: !sum.totalFrags,
+              onclick: () => {
+                const r = G.Prog.convertAllExcessFrags('shards');
+                if (!r) return;
+                G.audio.play('coin');
+                G.ui.toast(L(`Convertidos ${G.fmtN(r.frags)} frag. em +${G.fmtN(r.ess)} ${ES()}!`, `Converted ${G.fmtN(r.frags)} frag. into +${G.fmtN(r.ess)} ${ES()}!`));
+                if (G.Notif) G.Notif.refreshBadges();
+                if (_redrawCur) _redrawCur();
+              }
+            }, L(`Tudo em ${ES()} (+${G.fmtN(sum.totalEss)})`, `All to ${ES()} (+${G.fmtN(sum.totalEss)})`))
+          ),
+          el('button.btn.small.ghost', { onclick: () => MUI.openExchangeModal() }, '👑 ' + L(`Abrir Câmbio (${ES()} → ${CR()})`, `Open Exchange (${ES()} → ${CR()})`))
         )
       ),
       sum.items.length
@@ -816,18 +1105,28 @@
             el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` }, onclick: () => MUI.openCardIntel(it.id) }),
             el('div.grow',
               el('div.row', { style: { gap: '.3rem' } }, el('i.rar.' + c.rarity), el('b', G.L(c.name))),
-              el('small.muted', (it.full ? L('Estoque cheio', 'Max copies') : L('Sobra acima do limite', 'Surplus over cap')) + ` · ${it.excess} frag. × ${it.rate}`)
+              el('small.muted', (it.full ? L('Estoque cheio', 'Max copies') : L('Sobra acima do limite', 'Surplus over cap')) + ` · ${it.excess} frag.`)
             ),
-            el('button.btn.small.gilded', {
-              onclick: () => {
-                const r = G.Prog.convertExcessFrags(it.id);
-                if (!r) return;
-                G.audio.play('coin');
-                G.ui.toast(L(`+${G.fmtN(r.ess)} Essência recebida!`, `+${G.fmtN(r.ess)} Essence received!`));
-                if (G.Notif) G.Notif.refreshBadges();
-                if (_redrawCur) _redrawCur();
-              }
-            }, '+' + G.fmtN(it.ess) + ' ' + G.t('shards'))
+            el('div.row', { style: { gap: '.35rem' } },
+              el('button.btn.small.gilded', {
+                onclick: () => {
+                  const r = G.Prog.convertExcessFrags(it.id, 'crowns');
+                  if (!r) return;
+                  G.audio.play('coin'); G.ui.toast(`+${G.fmtN(r.crowns)} ${CR()}`);
+                  if (G.Notif) G.Notif.refreshBadges();
+                  if (_redrawCur) _redrawCur();
+                }
+              }, '+' + G.fmtN(it.crowns) + ' 👑'),
+              el('button.btn.small', {
+                onclick: () => {
+                  const r = G.Prog.convertExcessFrags(it.id, 'shards');
+                  if (!r) return;
+                  G.audio.play('coin'); G.ui.toast(`+${G.fmtN(r.ess)} ${ES()}`);
+                  if (G.Notif) G.Notif.refreshBadges();
+                  if (_redrawCur) _redrawCur();
+                }
+              }, '+' + G.fmtN(it.ess) + ' ' + ES())
+            )
           );
         }))
         : el('div.mkt-empty', el('p.muted', L('Nenhum fragmento excedente no momento! Quando você tiver fragmentos de cartas com estoque cheio, eles aparecerão aqui.', 'No excess fragments right now! Fragments from maxed cards will appear here.')))
@@ -843,12 +1142,15 @@
     const draw = () => {
       const mk = G.Market.state();
       const ex = G.Prog.excessFragSummary();
+      const now = Date.now();
+      const liveAuc = (mk.auctions || []).filter((a) => G.Market.auctionStatus(a, now) === 'live').length;
       const pendingMine = (mk.myListings || []).reduce((acc, l) => acc + (l.status === 'active' ? (l.offers || []).filter((o) => o.status === 'pending').length : 0), 0);
       const pendingBids = (mk.myBids || []).filter((b) => b.status === 'counter').length;
       const pendingTr = (mk.myTrades || []).reduce((acc, t) => acc + (t.status === 'active' ? (t.proposals || []).filter((p) => p.status === 'pending').length : 0), 0);
 
       const tabsDef = [
         ['dash', L('Painel', 'Dashboard'), 0],
+        ['auctions', L('Leilões', 'Auctions'), liveAuc],
         ['sales', L('Comprar', 'Buy'), pendingBids],
         ['mine', L('Vender', 'Sell'), pendingMine],
         ['trades', L('Trocas', 'Trades'), pendingTr],
@@ -858,7 +1160,8 @@
         el('button.btn.icon.ghost', { 'aria-label': G.t('back'), html: G.ICON.back, onclick: () => G.App.go('hub') }),
         el('h2.grow', L('Mercado de Orvalon', 'Orvalon Market')),
         el('div.row',
-          G.res('shard', G.fmtN(G.Prog.d.shards), G.t('shards')),
+          G.res('crown', G.fmtN(G.Prog.d.crowns || 0), CR()),
+          G.res('shard', G.fmtN(G.Prog.d.shards), ES()),
           G.Notif ? G.Notif.bellButton() : null
         )
       );
@@ -866,6 +1169,7 @@
 
       let body;
       if (_tab === 'dash') body = renderDash();
+      else if (_tab === 'auctions') body = renderAuctions();
       else if (_tab === 'sales') body = renderSales();
       else if (_tab === 'mine') body = renderMine();
       else if (_tab === 'trades') body = renderTrades();

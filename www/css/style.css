@@ -1546,18 +1546,19 @@ body.induel .bgglow{display:none}
 .notif-empty svg{width:32px;height:32px;opacity:.45}
 
 /* ---------- mercado & assistente Mestre Aldous ---------- */
-.mkt-sec{max-width:1180px}
-.mkt-layout{display:grid;grid-template-columns:1fr;gap:1rem;align-items:start}
+.mkt-sec{max-width:1280px;width:100%}
+.mkt-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start;width:100%}
+.mkt-main{min-width:0;width:100%}
 .aldous-side{display:none}
 .aldous-mob{display:flex;align-items:center;gap:.65rem;padding:.6rem .75rem;border-radius:.85rem;border:1px solid rgba(201,162,78,.45);background:linear-gradient(135deg,rgba(46,24,42,.92),rgba(22,14,32,.92));box-shadow:0 .4em 1.2em rgba(0,0,0,.4);margin-bottom:.85rem;flex-wrap:wrap}
-.aldous-av{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);flex:none;cursor:pointer;box-shadow:0 0 12px rgba(201,162,78,.35)}
+.aldous-av{width:46px;height:46px;border-radius:50%;object-fit:cover;object-position:center 20%;border:2px solid var(--gold);flex:none;cursor:pointer;box-shadow:0 0 12px rgba(201,162,78,.35)}
 .aldous-av.lg{width:64px;height:64px}
 .aldous-mbody{flex:1;min-width:160px;cursor:pointer}
 .aldous-mtxt{font-size:.88rem;line-height:1.25;color:var(--bone)}
-@media (min-width:1000px){
-  .mkt-layout{grid-template-columns:1fr 300px}
+@media (min-width:1060px){
+  .mkt-layout{grid-template-columns:minmax(0,1fr) 280px}
   .aldous-mob{display:none}
-  .aldous-side{display:flex;flex-direction:column;gap:.7rem;position:sticky;top:.6rem;padding:.85rem;border-radius:1rem;border:1px solid rgba(201,162,78,.42);background:linear-gradient(180deg,rgba(39,24,48,.92),rgba(18,11,26,.95));box-shadow:0 .6em 1.8em rgba(0,0,0,.5)}
+  .aldous-side{display:flex;flex-direction:column;gap:.65rem;position:sticky;top:.6rem;padding:.8rem;border-radius:1rem;border:1px solid rgba(201,162,78,.42);background:linear-gradient(180deg,rgba(39,24,48,.92),rgba(18,11,26,.95));box-shadow:0 .6em 1.8em rgba(0,0,0,.5);min-width:0}
 }
 .aldous-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.45rem}
 .aldous-img{width:100%;max-width:210px;aspect-ratio:1/1;border-radius:.85rem;object-fit:cover;border:2px solid var(--gold);box-shadow:0 .5em 1.5em rgba(0,0,0,.65),0 0 22px rgba(201,162,78,.18)}
@@ -1576,10 +1577,10 @@ body.induel .bgglow{display:none}
 .mkt-qres{display:flex;flex-direction:column;gap:.3rem;margin-top:.35rem}
 .mkt-qhit{display:flex;align-items:center;gap:.6rem;padding:.45rem .65rem;border-radius:.55rem;border:1px solid var(--line);background:rgba(28,20,38,.92);text-align:left;cursor:pointer}
 .mkt-qhit:hover{border-color:var(--gold)}
-.mkt-boards-grid{display:grid;grid-template-columns:1fr;gap:.85rem}
-@media (min-width:740px){.mkt-boards-grid{grid-template-columns:repeat(2,1fr)}}
-@media (min-width:1280px){.mkt-boards-grid{grid-template-columns:repeat(3,1fr)}}
-.mkt-board{border:1px solid var(--line);border-radius:.85rem;background:rgba(255,255,255,.025);padding:.75rem;display:flex;flex-direction:column;gap:.45rem}
+.mkt-boards-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem}
+@media (min-width:740px){.mkt-boards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1540px){.mkt-boards-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mkt-board{border:1px solid var(--line);border-radius:.85rem;background:rgba(255,255,255,.025);padding:.75rem;display:flex;flex-direction:column;gap:.45rem;min-width:0;overflow:hidden}
 .mkt-bhead h3{font-size:1.18rem;color:var(--gold2)}
 .mkt-blist{display:flex;flex-direction:column;gap:.32rem}
 .mkt-brow{display:flex;align-items:center;gap:.5rem;padding:.4rem .45rem;border-radius:.55rem;border:1px solid transparent;background:rgba(0,0,0,.22);text-align:left;cursor:pointer;width:100%}
@@ -1635,3 +1636,23 @@ body.induel .bgglow{display:none}
 .mkt-clean-hero{display:flex;align-items:center;justify-content:space-between;gap:.9rem;flex-wrap:wrap;padding:.85rem 1rem;border-radius:.85rem;border:1px solid rgba(201,162,78,.45);background:linear-gradient(135deg,rgba(46,32,18,.5),rgba(24,16,34,.85))}
 .mkt-sellhint{padding:.55rem .7rem;border-radius:.55rem;background:rgba(0,0,0,.28);border:1px solid rgba(201,162,78,.22);font-size:.88rem;display:flex;flex-direction:column;gap:.2rem}
 .mkt-empty{padding:1.6rem 1rem;text-align:center;border:1px dashed var(--line);border-radius:.8rem}
+
+/* ---------- leilões ao vivo ---------- */
+.auc-card.live{border-color:rgba(211,58,63,.7);box-shadow:0 0 18px rgba(161,29,44,.22)}
+.auc-badge{display:inline-flex;align-items:center;gap:.35em;font-family:var(--sc);font-size:.74rem;font-weight:700;padding:.16em .55em;border-radius:99px}
+.auc-badge.live{background:rgba(211,58,63,.24);color:#ff9499;border:1px solid rgba(211,58,63,.65);animation:pulse 1.5s ease-in-out infinite}
+.auc-badge.sched{background:rgba(201,162,78,.16);color:var(--gold2);border:1px solid rgba(201,162,78,.4)}
+.auc-badge.ended{background:rgba(255,255,255,.06);color:var(--bone2);border:1px solid var(--line)}
+.auc-thumbs{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.4rem}
+.auc-th{display:flex;align-items:center;gap:.35rem;padding:.22rem .4rem .22rem .22rem;border-radius:.45rem;background:rgba(0,0,0,.28);border:1px solid rgba(201,162,78,.2);cursor:pointer;max-width:100%}
+.auc-th:hover{border-color:var(--gold)}
+.auc-th .thumb{width:28px;height:28px}
+.auc-th small{font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.auc-live-bar,.auc-sched-bar,.auc-end-bar{display:flex;align-items:center;gap:.55rem;padding:.55rem .8rem;border-radius:.65rem;font-family:var(--sc);font-size:.9rem}
+.auc-live-bar{background:linear-gradient(90deg,rgba(161,29,44,.38),rgba(40,14,24,.85));border:1px solid #d33a3f}
+.auc-sched-bar{background:rgba(201,162,78,.14);border:1px solid rgba(201,162,78,.45);justify-content:space-between;flex-wrap:wrap}
+.auc-end-bar{background:rgba(255,255,255,.05);border:1px solid var(--line);justify-content:space-between;flex-wrap:wrap}
+.auc-dot{width:10px;height:10px;border-radius:50%;background:#ff4b4b;box-shadow:0 0 10px #ff4b4b;animation:pulse 1s ease-in-out infinite;flex:none}
+.auc-lot-row{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center;padding:.35rem 0}
+.auc-lot-card{display:flex;flex-direction:column;align-items:center;gap:.2rem;cursor:pointer}
+.auc-curbox{display:flex;justify-content:space-between;align-items:center;padding:.6rem .85rem;border-radius:.7rem;background:rgba(0,0,0,.32);border:1px solid rgba(201,162,78,.35)}
