@@ -486,6 +486,9 @@
   G.MP = {
     current: null,
     EMOTES: ['hi', 'gg', 'nice', 'wow', 'think', 'luck'],
+    BROKERS,
+    CODE_CHARS,
+    MqttWs,
     Session,
     RemoteCtrl,
     create() {

@@ -6,6 +6,50 @@
 
   G.NEWS = [
     {
+      id: 'v1_17_0_bank_p2p',
+      version: 'v2.4.0',
+      date: L('19 Dez 2026', 'Dec 19, 2026'),
+      tag: L('Online P2P · Banco & Boletim Econômico', 'Online P2P · Bank & Economic Bulletin'),
+      title: L('Negociação Online ao Vivo (P2P), Banco de Valcoroa & Boletim Econômico!', 'Live Online Trading (P2P), Bank of Valcrown & Economic Bulletin!'),
+      bannerUi: 'merchant',
+      bannerArt: 'h5_08',
+      summary: L(
+        'O Mercado de Orvalon ganhou três grandes pilares: conecte-se com outro Invocador real por código na nova Bancada Online ao Vivo (para trocar, doar, vender e ver a coleção completa do outro jogador com cotação atual), gerencie empréstimos de Coroas com garantia e parcelas em Essência no Banco de Valcoroa, e acompanhe o Boletim Econômico do Mundo dos Invocadores que movimenta os preços em tempo real!',
+        'Orvalon’s Market gains three major pillars: connect with another real Summoner by code at the new Live Online Trading Bench (trade, gift, sell and inspect each other’s full collection with live market quotes), manage collateralized Crown loans repaid in Essence installments at the Bank of Valcrown, and track the Summoners’ World Economic Bulletin that drives real-time prices!'
+      ),
+      spotlights: [
+        {
+          uiArt: 'merchant',
+          badge: L('Online P2P · Código de Sala', 'Online P2P · Room Code'),
+          title: L('Bancada de Negociação Online ao Vivo', 'Live Online Trading Bench'),
+          desc: L(
+            'Gere um código de 6 caracteres ou entre na sala de um amigo! Ambos acessam a mesma bancada em tempo real (Web, Desktop e Android) com visualização da coleção do outro jogador, cotação atual do Mercado, chat ao vivo e confirmação dupla anti-golpe.',
+            'Generate a 6-character room code or join a friend’s bench! Both players see each other’s collections live, real-time Market quotes, live chat, and two-step anti-scam confirmation.'
+          ),
+          points: [
+            L('Troque, doe ou venda cartas livremente com Coroas na mesma bancada.', 'Freely trade, gift or sell cards with Crowns on the same bench.'),
+            L('Inspecione toda a coleção livre do outro jogador com busca e cotação atual.', 'Inspect the other player’s entire tradable collection with search and live quotes.'),
+            L('Qualquer alteração destrava automaticamente a confirmação dos dois lados.', 'Any change automatically unlocks both confirmations for safety.')
+          ],
+          buttons: [
+            { nav: ['market', 'online'], label: L('Abrir Bancada Online', 'Open Online Bench') },
+            { nav: ['market', 'bank'], label: L('Ir para o Banco', 'Go to Bank') }
+          ]
+        }
+      ],
+      whereToFind: L(
+        'Onde acessar: No Mercado de Orvalon, confira o Boletim Econômico no Painel e as novas abas "Online P2P" e "Banco"!',
+        'Where to access: Inside Orvalon Market, check the Economic Bulletin on Dashboard and the new "Online P2P" and "Bank" tabs!'
+      ),
+      ctaNav: ['market', 'dash'],
+      ctaLabel: L('Abrir Mercado de Orvalon', 'Open Orvalon Market'),
+      highlights: [
+        L('<b>Boletim Econômico & Pulse Setorial:</b> notícias diárias no mundo dos Invocadores valorizam ou derrubam afinidades, tipos, variantes e o Índice Orvalon.', '<b>Economic Bulletin & Sector Pulse:</b> daily world news shifts affinities, card types, variants and the Orvalon Index.'),
+        L('<b>Banco de Valcoroa:</b> empréstimos de Coroas com cartas em garantia (até 70% da cotação), parcelamento em Essência, Score de Crédito, avisos de vencimento, restrições por atraso e liquidação automática em caso de inadimplência.', '<b>Bank of Valcrown:</b> collateralized Crown loans (up to 70% LTV), Essence installments, Credit Score, due notices, late restrictions and automatic collateral seizure on default.'),
+        L('<b>Câmbio emergencial com ágio (40%):</b> opção disponível no Banco para comprar Coroas com Essência sem aposentar os boosters do Santuário.', '<b>Emergency high-spread exchange (40%):</b> available at the Bank without ever making Sanctum boosters obsolete.')
+      ]
+    },
+    {
       id: 'v1_16_1_market',
       version: 'v2.3.1',
       date: L('19 Dez 2026', 'Dec 19, 2026'),

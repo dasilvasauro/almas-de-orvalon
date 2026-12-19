@@ -28,7 +28,7 @@
   P.CRAFT = { C: 5, U: 10, R: 20, E: 40, L: 80 };        // fragmentos para forjar
   P.FRAG_ESS = { C: 1, U: 2, R: 4, E: 8, L: 15 };        // Essência por fragmento excedente
   P.FRAG_CROWN = { C: 2, U: 5, R: 12, E: 25, L: 50 };    // Coroas por fragmento excedente (Mercado)
-  P.EXCHANGE_RATE = 0.85;                                // Câmbio Essência -> Coroas (15% spread bancário)
+  P.EXCHANGE_RATE = 0.60;                                // Câmbio bancário desfavorável (40% ágio — não aposenta boosters!)
   P.FRAG_AMT = { C: [5, 10], U: [4, 8], R: [4, 8], E: [3, 7], L: [3, 6] };
   P.PITY = 150; // rede de segurança oculta (não é exibida)
   const RORD = P.RORD = ['C', 'U', 'R', 'E', 'L'];

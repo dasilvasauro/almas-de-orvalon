@@ -1739,3 +1739,12 @@ body.induel .bgglow{display:none}
 .auc-lot-row{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center;padding:.35rem 0}
 .auc-lot-card{display:flex;flex-direction:column;align-items:center;gap:.2rem;cursor:pointer}
 .auc-curbox{display:flex;justify-content:space-between;align-items:center;padding:.6rem .85rem;border-radius:.7rem;background:rgba(0,0,0,.32);border:1px solid rgba(201,162,78,.35)}
+
+/* ---------- boletim econômico & pulse setorial ---------- */
+.mkt-news-box{border:1px solid rgba(201,162,78,.42);border-radius:.85rem;background:linear-gradient(135deg,rgba(36,22,44,.88),rgba(18,12,26,.92));padding:.75rem;display:flex;flex-direction:column;gap:.5rem}
+.mkt-news-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem}
+@media (min-width:740px){.mkt-news-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mkt-news-card{padding:.55rem .65rem;border-radius:.6rem;background:rgba(0,0,0,.3);border:1px solid rgba(201,162,78,.2);display:flex;flex-direction:column;gap:.2rem}
+.mkt-news-card b{font-size:.86rem;line-height:1.2;color:var(--bone)}
+.mkt-pulse-strip{display:flex;gap:.35rem;flex-wrap:wrap;padding-top:.35rem;border-top:1px solid rgba(201,162,78,.16)}
+.mkt-pulse-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.18rem .5rem;border-radius:99px;background:rgba(255,255,255,.04);border:1px solid rgba(201,162,78,.22);font-family:var(--sc);font-size:.74rem}
