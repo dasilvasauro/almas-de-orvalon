@@ -6,7 +6,7 @@
   const L = (pt, en) => ({ pt, en });
   P.defaults = () => ({
     v: 1, created: Date.now(), name: '', lang: null, avatar: 'h3_11', level: 1, xp: 0, shards: 300, crowns: 250, boosters: 0, pity: 0, packs: {}, frags: {},
-    collection: {}, decks: [], mastery: {}, calendar: { day: 0, last: null, cycle: 1 }, essences: 0, runesOwned: {}, runePages: [], runeIntro: false, cup: null, cupHistory: [], trophies: [], activeDeck: null, mmr: 900, peak: 900, skill: 0.42, rep: 60, streak: 0, mmrHist: [900],
+    collection: {}, decks: [], extraDeckSlots: 0, mastery: {}, calendar: { day: 0, last: null, cycle: 1 }, essences: 0, runesOwned: {}, runePages: [], runeIntro: false, cup: null, cupHistory: [], trophies: [], activeDeck: null, mmr: 900, peak: 900, skill: 0.42, rep: 60, streak: 0, mmrHist: [900],
     stats: { matches: 0, wins: 0, losses: 0, draws: 0, rankedWins: 0, rankedMatches: 0, quickWins: 0, advWins: 0, trainMatches: 0, spectated: 0, kos: 0, kosAff: {}, dmg: 0, maxHit: 0, prizes: 0, perfect: 0, comebacks: 0, winReasons: {}, ascends: 0, conds: {}, heals: 0, effects: 0, relics: 0, actions: 0, gods: {}, played: {}, boosters: 0, legendsPulled: 0, decksBuilt: 0, bestStreak: 0, fastWin: 999, legendKos: 0, winsAff: {}, abilities: 0, retreats: 0, markers: 0, turns: 0, concedes: 0, attacks: 0 },
     ach: {}, history: [], daily: null, lastSeenNews: null, market: null, notifs: [], notifRead: {}, settings: { music: 0.55, sfx: 0.85, speed: 1, particles: 'high', gore: true, privacy: true, confirmEnd: true, fullscreen: false }, tutorialDone: false, starter: null, inMatch: null, onboarded: false
   });
@@ -28,7 +28,10 @@
   P.CRAFT = { C: 5, U: 10, R: 20, E: 40, L: 80 };        // fragmentos para forjar
   P.FRAG_ESS = { C: 1, U: 2, R: 4, E: 8, L: 15 };        // Essência por fragmento excedente
   P.FRAG_CROWN = { C: 2, U: 5, R: 12, E: 25, L: 50 };    // Coroas por fragmento excedente (Mercado)
-  P.EXCHANGE_RATE = 0.60;                                // Câmbio bancário desfavorável (40% ágio — não aposenta boosters!)
+  P.EXCHANGE_INTEREST = 0.32;                            // 32% juros bancários
+  P.EXCHANGE_TAX_TERR = 0.10;                            // 10% imposto territorial
+  P.EXCHANGE_TAX_FED = 0.08;                             // 8% imposto federal
+  P.EXCHANGE_RATE = 0.50;                                // 50% líquido (juros + tributos — nunca aposenta boosters!)
   P.FRAG_AMT = { C: [5, 10], U: [4, 8], R: [4, 8], E: [3, 7], L: [3, 6] };
   P.PITY = 150; // rede de segurança oculta (não é exibida)
   const RORD = P.RORD = ['C', 'U', 'R', 'E', 'L'];
@@ -156,17 +159,35 @@
     P.save();
     return { cards: sum.items.length, frags: sum.totalFrags, ess: toCrowns ? 0 : sum.totalEss, crowns: toCrowns ? sum.totalCrowns : 0, target: toCrowns ? 'crowns' : 'shards' };
   };
+  P.exchangeBreakdown = (shardsAmt) => {
+    const gross = Math.max(0, Math.floor(Number(shardsAmt) || 0));
+    const interest = Math.round(gross * P.EXCHANGE_INTEREST);
+    const taxTerr = Math.round(gross * P.EXCHANGE_TAX_TERR);
+    const taxFed = Math.round(gross * P.EXCHANGE_TAX_FED);
+    const net = Math.max(0, gross - interest - taxTerr - taxFed);
+    return { gross, interest, taxTerr, taxFed, net };
+  };
   P.exchangeShardsToCrowns = (shardsAmt) => {
-    shardsAmt = Math.floor(Number(shardsAmt) || 0);
-    if (shardsAmt < 20 || (P.d.shards || 0) < shardsAmt) return null;
-    const got = Math.max(1, Math.floor(shardsAmt * P.EXCHANGE_RATE));
-    P.d.shards -= shardsAmt;
-    P.d.crowns = (P.d.crowns || 0) + got;
+    const b = P.exchangeBreakdown(shardsAmt);
+    if (b.gross < 20 || (P.d.shards || 0) < b.gross || b.net < 1) return null;
+    P.d.shards -= b.gross;
+    P.d.crowns = (P.d.crowns || 0) + b.net;
     P.save();
-    return { spent: shardsAmt, got };
+    return Object.assign({ spent: b.gross, got: b.net }, b);
   };
 
-  // ---------- decks ----------
+  // ---------- decks (limite base 8 + compra de slots extras com Essência) ----------
+  P.BASE_DECK_SLOTS = 8;
+  P.maxDeckSlots = () => P.BASE_DECK_SLOTS + (P.d.extraDeckSlots || 0);
+  P.nextDeckSlotPrice = () => 1200 + (P.d.extraDeckSlots || 0) * 600;
+  P.buyDeckSlot = () => {
+    const cost = P.nextDeckSlotPrice();
+    if ((P.d.shards || 0) < cost) return null;
+    P.d.shards -= cost;
+    P.d.extraDeckSlots = (P.d.extraDeckSlots || 0) + 1;
+    P.save();
+    return { slots: P.maxDeckSlots(), cost };
+  };
   P.newDeckId = () => 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1000);
   P.saveDeck = (deck) => { const i = P.d.decks.findIndex((d) => d.id === deck.id); if (i >= 0) P.d.decks[i] = deck; else { P.d.decks.push(deck); P.d.stats.decksBuilt++; } P.save(); };
   P.deleteDeck = (id) => { P.d.decks = P.d.decks.filter((d) => d.id !== id); if (P.d.activeDeck === id) P.d.activeDeck = P.d.decks[0] ? P.d.decks[0].id : null; P.save(); };
@@ -278,12 +299,51 @@
     return [{ id: 'cup_blood', name: { pt: 'Torneio da Lua Sangrenta', en: 'Blood Moon Tournament' }, desc: { pt: 'Chave de 64 Invocadores por Elo · melhor de 3 · em breve', en: '64-Summoner bracket per Rank · best of 3 · coming soon' }, when: fmt(sat), start: sat.getTime(), days: 6, status: 'soon' },
       { id: 'cup_eclipse', name: { pt: 'Copa do Eclipse', en: 'Eclipse Cup' }, desc: { pt: 'Disputa entre as camadas Mid Tier · em breve', en: 'Mid Tier showdown · coming soon' }, when: fmt(e2), start: e2.getTime(), days: 6, status: 'soon' }]; };
   P.checkDaily = function () { return P.calCanClaim(); };
-  // ===================== QUINTESSÊNCIAS =====================
-  P.pages = () => { const d = P.d; if (!d.runePages || d.runePages.length < 3) d.runePages = [0, 1, 2].map((i) => (d.runePages && d.runePages[i]) || { id: 'pg' + i, name: ['I', 'II', 'III'][i], deckId: null, runes: [] }); return d.runePages; };
+  // ===================== QUINTESSÊNCIAS (A GRANDE RODA DOS CINCO) =====================
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  P.MAX_RUNE_PAGES = 12;
+  P.pages = () => { const d = P.d; if (!d.runePages || d.runePages.length < 3) d.runePages = [0, 1, 2].map((i) => (d.runePages && d.runePages[i]) || { id: 'pg' + i, name: ROMAN[i], deckId: null, runes: [] }); return d.runePages; };
+  P.nextRunePagePrice = () => 2500 + Math.max(0, P.pages().length - 3) * 1500;
+  P.buyRunePage = () => {
+    const pgs = P.pages();
+    if (pgs.length >= P.MAX_RUNE_PAGES) return { ok: false, err: 'max' };
+    const cost = P.nextRunePagePrice();
+    if ((P.d.shards || 0) < cost) return { ok: false, err: 'poor' };
+    P.d.shards -= cost;
+    const idx = pgs.length;
+    pgs.push({ id: 'pg' + idx + '_' + Date.now().toString(36), name: ROMAN[idx] || String(idx + 1), deckId: null, runes: [] });
+    P.save();
+    return { ok: true, idx, cost };
+  };
   P.pageCost = (pg) => pg.runes.reduce((s, id) => s + (G.RUNES[id] ? G.RUNES[id].cost : 0), 0);
   P.runeOwned = (id) => !!(P.d.runesOwned || {})[id];
+  P.runeReqMet = (pg, id) => {
+    const r = G.RUNES[id]; if (!r) return false;
+    if (!r.req || !r.req.length) return true;
+    return r.req.some((pid) => pg.runes.includes(pid));
+  };
   P.unlockRune = (id) => { const r = G.RUNES[id]; if (!r) return 'bad'; if (P.runeOwned(id)) return 'owned'; if ((P.d.essences || 0) < r.cost) return 'poor'; P.d.essences -= r.cost; P.d.runesOwned[id] = 1; P.save(); return 'ok'; };
-  P.toggleRune = (pi, id) => { const pg = P.pages()[pi]; const r = G.RUNES[id]; const i = pg.runes.indexOf(id); if (i >= 0) { pg.runes.splice(i, 1); P.save(); return 'off'; } if (!P.runeOwned(id)) return 'locked'; if (r.tier === 3 && pg.runes.some((x) => G.RUNES[x] && G.RUNES[x].tier === 3)) return 'quint'; if (P.pageCost(pg) + r.cost > G.RUNE_BUDGET) return 'budget'; pg.runes.push(id); P.save(); return 'on'; };
+  P.toggleRune = (pi, id) => {
+    const pg = P.pages()[pi]; const r = G.RUNES[id]; if (!pg || !r) return 'bad';
+    const i = pg.runes.indexOf(id);
+    if (i >= 0) {
+      pg.runes.splice(i, 1);
+      // Remove em cascata qualquer runa equipada que perdeu todos os seus pré-requisitos
+      let pruned = true;
+      while (pruned) {
+        pruned = false;
+        for (let k = pg.runes.length - 1; k >= 0; k--) {
+          if (!P.runeReqMet(pg, pg.runes[k])) { pg.runes.splice(k, 1); pruned = true; }
+        }
+      }
+      P.save(); return 'off';
+    }
+    if (!P.runeOwned(id)) return 'locked';
+    if (!P.runeReqMet(pg, id)) return 'prereq';
+    if (r.tier === 3 && pg.runes.filter((x) => G.RUNES[x] && G.RUNES[x].tier === 3).length >= 2) return 'quint';
+    if (P.pageCost(pg) + r.cost > G.RUNE_BUDGET) return 'budget';
+    pg.runes.push(id); P.save(); return 'on';
+  };
   P.runePageForDeck = (deckId) => P.pages().find((x) => x.deckId && x.deckId === deckId) || null;
   P.runesForDeck = (deckId) => { const pg = P.runePageForDeck(deckId); return pg ? pg.runes.filter((id) => G.RUNES[id] && P.runeOwned(id)) : []; };
   // ===================== PERÍCIA =====================
@@ -308,8 +368,11 @@
   P.myCupTier = () => { const b = P.eloBoard(P.rankOf(P.d.mmr).i); const me = b.find((x) => x.you); return { tier: me.tier, pos: me.pos }; };
   // um torneio por semana: rodadas de segunda a sábado (um embate por dia); inscrições no domingo e na segunda
   P.cupInfo = () => { const di = P.dayNow() - 4; const c = Math.floor(di / 7), dc = ((di % 7) + 7) % 7; const idx = dc <= 5 ? c : c + 1; return { idx, name: P.CUP_NAMES[((idx % 4) + 4) % 4], running: dc <= 5, round: dc <= 5 ? dc + 1 : 0, reg: dc === 6 || dc === 0, start: idx * 7 + 4 }; };
+  P.CUP_FEE = 400; // Taxa de inscrição em Essência para campeonatos
   P.cupEnroll = () => { const ci = P.cupInfo(); const d = P.d; if (d.cup && d.cup.id === ci.idx) return 'already'; if (!ci.reg) return 'closed';
     const ti = P.rankOf(d.mmr).i; const board = P.eloBoard(ti); const me = board.find((x) => x.you); if (!me.tier) return 'unq';
+    if ((d.shards || 0) < P.CUP_FEE) return 'poor';
+    d.shards -= P.CUP_FEE;
     const off = { pro: 0, mid: 64, bot: 128 }[me.tier]; const slice = board.slice(off, off + 64).map((x) => Object.assign({}, x)); const rng = G.rng(ci.idx * 131 + ti * 17);
     for (let i = slice.length - 1; i > 0; i--) { const j = rng.int(i + 1); [slice[i], slice[j]] = [slice[j], slice[i]]; }
     d.cup = { id: ci.idx, name: ci.name, tier: me.tier, rank: ti, start: ci.start, bracket: slice, rounds: [slice.map((_, i) => i)], round: 0, score: [0, 0], alive: true, done: false, results: [], place: null, lastDeck: null };

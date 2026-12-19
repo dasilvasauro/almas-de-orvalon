@@ -61,6 +61,10 @@
       case 'win': return a.p == null ? t('log.draw') : t('log.win', { name: nm(a.p) });
       case 'lose': P.r = t('reason.' + a.reason); break;
       case 'overheatTick': P.h = a.h; P.max = a.max; break;
+      case 'rune': {
+        const rn = G.RUNES && G.RUNES[a.id];
+        return '✦ ' + nm(a.p) + ' · ' + (rn ? G.L(rn.name) : a.id) + (a.detail ? ' (' + a.detail + ')' : '');
+      }
     }
     return t('log.' + e.k, P);
   };
@@ -1082,7 +1086,7 @@
     // ---------- eventos do motor ----------
     onLog(e) {
       const s = G.logText(e, this.g); if (!s) return;
-      this.logEl.appendChild(el('div.le.' + (e.a.p != null ? 'p' + e.a.p : 'sys'), s)); this.logEl.scrollTop = 1e6;
+      this.logEl.appendChild(el('div.le.' + (e.k === 'rune' ? 'rune' : (e.a.p != null ? 'p' + e.a.p : 'sys')), s)); this.logEl.scrollTop = 1e6;
     }
     center(n) { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
     floatAt(n, text, cls, dy, pt) {
@@ -1460,6 +1464,16 @@
         }
         case 'damage': { const n = this.tokEl(d.u); if (!n) return; const br = n.getBoundingClientRect(); const pt = [br.left + br.width / 2, br.top + br.height / 2]; const bk = this.bloodKind(d.u); const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red; this.groundPulse(pt[0], pt[1], d.cond ? CC[d.cond] : bp.glow, 190, 720); if (!d.cond && d.v >= 20) this.groundBlood(pt[0], pt[1], false, bk); this.floatAt(n, '−' + d.v, 'placed', 0, pt); this.hitShake(n); G.audio.play(d.cond ? 'cond' : 'hit'); if (d.cond) this.floatAt(n, G.L(G.COND_NOUN[d.cond]), 'txt', 30, pt); return this.wait(420); }
         case 'heal': { const n = this.tokEl(d.u); if (!n || !d.v) return; const pt = this.center(n); this.floatAt(n, '+' + d.v, 'heal', 0, pt); G.fx.heal(pt[0], pt[1]); this.groundPulse(pt[0], pt[1], '#6fe3a8', 210, 780); G.audio.play('heal'); return this.wait(360); }
+        case 'rune': {
+          const n = d.u != null ? this.tokEl(d.u) : null;
+          const pt = n ? this.center(n) : [window.innerWidth / 2, d.p === this.viewP ? window.innerHeight * 0.66 : window.innerHeight * 0.30];
+          const label = '✦ ' + (d.name ? G.L(d.name) : 'Runa') + (d.detail ? ' · ' + d.detail : '');
+          this.floatAt(n, label, 'rune', -24, pt);
+          if (G.fx && G.fx.burst) G.fx.burst(pt[0], pt[1], { n: 16, color: [G.RUNE_COLOR || '#c084fc', '#f0abfc', '#fff'], spd: 2.2, grav: -0.02, size: 2.3, life: 36 });
+          this.groundPulse(pt[0], pt[1], G.RUNE_COLOR || '#c084fc', 220, 760);
+          G.audio.play('charge');
+          return this.wait(280);
+        }
         case 'cond': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); const pt = n ? this.center(n) : null; if (pt) { this.mcircleXY(pt[0], pt[1], CC[d.k]); this.floatAt(n, G.L(G.COND[d.k]), 'txt', 0, pt); G.fx.burst(pt[0], pt[1], { n: 14, color: [CC[d.k]], spd: 1.5, grav: -0.03, size: 2.2, life: 36 }); this.groundPulse(pt[0], pt[1], CC[d.k], 220, 880); } return this.wait(420); }
         case 'ko': { const n = this.tokEl(d.u); if (n) { const gore = !G.goreOn || G.goreOn(); const br = n.getBoundingClientRect(); const pt = [br.left + br.width / 2, br.top + br.height / 2]; const bk = this.bloodKind(d.u); const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red; n.classList.add('ko'); this.hitShake(n); if (G.gfxLevel() >= 2) this.pulverize(n, G.pal(g.inst[d.u].id)); else G.fx.soul(pt[0], pt[1]); if (gore) G.fx.splat(pt[0], pt[1], bk); this.decal(n, bk, br); this.groundBlood(pt[0], pt[1], true, bk); this.groundPulse(pt[0], pt[1], bp.glow, 330, 1150, 'impact'); this.shake(6); } G.audio.play('ko'); return this.wait(760); }
         case 'prize': {

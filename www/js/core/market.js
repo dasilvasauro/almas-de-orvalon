@@ -2,7 +2,17 @@
 (function (root) {
   const G = root.G;
   const M = G.Market = {};
-  const FEE = M.FEE = 0.05; // 5% taxa do Mercado / Leiloeiro
+  const TAX_TERR = M.TAX_TERR = 0.04; // 4% Imposto Territorial (Valcoroa)
+  const TAX_FED = M.TAX_FED = 0.03;   // 3% Imposto Federal (Coroa de Orvalon)
+  const FEE = M.FEE = TAX_TERR + TAX_FED; // 7% total de tributos
+  M.AUCTION_OPEN_FEE_ESS = 150;       // Taxa em Essência para abrir um leilão
+  M.taxBreakdown = function (gross) {
+    gross = Math.max(0, Math.round(Number(gross) || 0));
+    const taxTerr = Math.max(1, Math.round(gross * TAX_TERR));
+    const taxFed = Math.max(1, Math.round(gross * TAX_FED));
+    const totalTax = taxTerr + taxFed;
+    return { gross, taxTerr, taxFed, totalTax, sellerNet: Math.max(1, gross - totalTax), buyerTotal: gross + totalTax };
+  };
   const RORD = ['C', 'U', 'R', 'E', 'L'];
   // Preços em Coroas ancorados ao custo esperado real em boosters (sem aposentar os boosters!)
   const RARITY_ANCHOR = { C: 85, U: 240, R: 760, E: 2500, L: 8200 };
@@ -411,16 +421,18 @@
     if (!l) return { ok: false, err: L('Este anúncio não está mais disponível.', 'This listing is no longer available.') };
     const c = G.CARDS[l.cardId];
     if (G.Prog.own(l.cardId) >= G.copyLimit(c)) return { ok: false, err: L('Você já atingiu o limite de cópias desta carta.', 'You already reached the copy limit for this card.') };
-    if ((G.Prog.d.crowns || 0) < l.askPrice) return { ok: false, err: L('Coroas insuficientes.', 'Not enough Crowns.') };
+    const tx = M.taxBreakdown(l.askPrice);
+    if ((G.Prog.d.crowns || 0) < tx.buyerTotal) return { ok: false, err: L(`Coroas insuficientes (total com impostos: ${G.fmtN(tx.buyerTotal)}).`, `Not enough Crowns (total with taxes: ${G.fmtN(tx.buyerTotal)}).`) };
 
-    G.Prog.d.crowns -= l.askPrice;
+    G.Prog.d.crowns -= tx.buyerTotal;
     G.Prog.addCard(l.cardId, 1);
     l.sold = true;
-    mk.history.unshift({ type: 'buy', cardId: l.cardId, price: l.askPrice, other: l.seller.name, at: Date.now() });
+    M.recordVolume(l.cardId, 1);
+    mk.history.unshift({ type: 'buy', cardId: l.cardId, price: tx.buyerTotal, tax: tx.totalTax, other: l.seller.name, at: Date.now() });
     mk.history = mk.history.slice(0, 40);
     mk.myBids.forEach((b) => { if (b.listingId === listingId && (b.status === 'waiting' || b.status === 'counter')) b.status = 'accepted'; });
     G.Prog.save();
-    return { ok: true, cardId: l.cardId, price: l.askPrice };
+    return { ok: true, cardId: l.cardId, price: tx.buyerTotal, tax: tx.totalTax };
   };
 
   M.sendBuyOffer = function (listingId, offerPrice) {
@@ -472,18 +484,20 @@
     const price = bid.sellerOffer;
     const c = G.CARDS[bid.cardId];
     if (G.Prog.own(bid.cardId) >= G.copyLimit(c)) return { ok: false, err: L('Limite de cópias atingido.', 'Copy limit reached.') };
-    if ((G.Prog.d.crowns || 0) < price) return { ok: false, err: L('Coroas insuficientes.', 'Not enough Crowns.') };
+    const tx = M.taxBreakdown(price);
+    if ((G.Prog.d.crowns || 0) < tx.buyerTotal) return { ok: false, err: L(`Coroas insuficientes (com impostos: ${G.fmtN(tx.buyerTotal)}).`, `Not enough Crowns (with taxes: ${G.fmtN(tx.buyerTotal)}).`) };
 
-    G.Prog.d.crowns -= price;
+    G.Prog.d.crowns -= tx.buyerTotal;
     G.Prog.addCard(bid.cardId, 1);
     bid.status = 'accepted';
-    bid.history.push({ who: 'you', price, text: L(`Aceitou a contraproposta de ${G.fmtN(price)} Coroas!`, `Accepted counter-offer of ${G.fmtN(price)} Crowns!`), at: Date.now() });
+    bid.history.push({ who: 'you', price: tx.buyerTotal, text: L(`Aceitou a contraproposta de ${G.fmtN(price)} Coroas (+${G.fmtN(tx.totalTax)} impostos)!`, `Accepted counter-offer of ${G.fmtN(price)} Crowns (+${G.fmtN(tx.totalTax)} taxes)!`), at: Date.now() });
     const l = mk.listings.find((x) => x.id === bid.listingId);
     if (l) l.sold = true;
-    mk.history.unshift({ type: 'buy', cardId: bid.cardId, price, other: bid.seller.name, at: Date.now() });
+    M.recordVolume(bid.cardId, 1);
+    mk.history.unshift({ type: 'buy', cardId: bid.cardId, price: tx.buyerTotal, tax: tx.totalTax, other: bid.seller.name, at: Date.now() });
     mk.history = mk.history.slice(0, 40);
     G.Prog.save();
-    return { ok: true, cardId: bid.cardId, price };
+    return { ok: true, cardId: bid.cardId, price: tx.buyerTotal, tax: tx.totalTax };
   };
 
   M.cancelBid = function (bidId) {
@@ -889,14 +903,18 @@
     const counts = {};
     cardIds.forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
     for (const id in counts) {
-      if (G.Prog.own(id) < counts[id]) return { ok: false, err: L(`Cópias insuficientes de ${G.L(G.CARDS[id].name)}.`, `Not enough copies of ${G.L(G.CARDS[id].name)}.`) };
+      if (M.freeOwned(id) < counts[id]) return { ok: false, err: L(`Cópias livres insuficientes de ${G.L(G.CARDS[id].name)}.`, `Not enough free copies of ${G.L(G.CARDS[id].name)}.`) };
+    }
+    if ((G.Prog.d.shards || 0) < M.AUCTION_OPEN_FEE_ESS) {
+      return { ok: false, err: L(`Taxa de abertura de leilão: ${G.fmtN(M.AUCTION_OPEN_FEE_ESS)} Essência (saldo insuficiente).`, `Auction opening fee: ${G.fmtN(M.AUCTION_OPEN_FEE_ESS)} Essence (insufficient).`) };
     }
 
     const fairTotal = cardIds.reduce((s, id) => s + M.quote(id).price, 0);
     startBid = Math.max(25, Math.round(Number(startBid) || round5(fairTotal * 0.65)));
     delayMinutes = G.clamp(Number(delayMinutes) || 2, 1, 240);
 
-    // Retém cartas do lote em custódia
+    // Cobra taxa de abertura em Essência e retém cartas do lote em custódia
+    G.Prog.d.shards -= M.AUCTION_OPEN_FEE_ESS;
     cardIds.forEach((id) => G.Prog.removeCard(id, 1));
     const now = Date.now();
     const startsAt = now + delayMinutes * MIN;

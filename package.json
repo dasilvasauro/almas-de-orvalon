@@ -1,6 +1,6 @@
 {
   "name": "almas-de-orvalon",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "description": "Almas de Orvalon é um jogo de cartas colecionáveis de fantasia sombria, totalmente offline. Monte decks com 336 cartas de criaturas, heróis, armadilhas, relíquias, efeitos e deuses, enfrente uma IA que acompanha o seu nível e dispute o Coliseu das Almas no modo ranqueado, em campeonatos por Elo ou em duelos rápidos. Inclui treino guiado por um mentor, modo espectador, abertura animada de selos, Forja de cartas, Calendário do Ciclo das Luas, árvore de runas (Quintessências), Perícia por personagem, trilhas sonoras por arena e interface em português e inglês.",
   "main": "electron/main.js",
   "private": true,

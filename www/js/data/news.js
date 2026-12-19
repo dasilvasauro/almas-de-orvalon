@@ -6,6 +6,44 @@
 
   G.NEWS = [
     {
+      id: 'v1_18_0_bigwheel',
+      version: 'v1.18.0',
+      date: L('19 Dez 2026', 'Dec 19, 2026'),
+      tag: L('86 Runas · Grimório 3D & Economia', '86 Runes · 3D Grimoire & Economy'),
+      title: L('A Grande Roda dos Cinco (86 Runas), Grimório com Flip 3D & Tributos!', 'The Great Wheel of the Five (86 Runes), 3D Flip Grimoire & Taxes!'),
+      bannerArt: 'h2_14',
+      summary: L(
+        'A Roda dos Cinco foi massivamente expandida para 86 runas interconectadas com árvore de dependências ao estilo Path of Exile, orçamento ampliado para 24 pontos (até 2 Quintessências!), Grimório com animação de flip 3D ao trocar de página, compra de novas páginas e indicador visual violeta uniforme em 2D, 3D e Log de Batalha!',
+        'The Wheel of the Five has been massively expanded to 86 interconnected runes with Path-of-Exile-style dependencies, 24-point budget (up to 2 Quintessences!), 3D page-flip Grimoire, purchasable extra pages, and a uniform violet runic indicator across 2D, 3D and Battle Log!'
+      ),
+      spotlights: [
+        {
+          cardId: 'h2_14',
+          badge: L('86 Runas · 18 Quintessências', '86 Runes · 18 Quintessences'),
+          title: L('Árvore Passiva Gigante & Indicador Rúnico Uniforme', 'Massive Passive Tree & Unified Runic Indicator'),
+          desc: L(
+            'Cada um dos Cinco Deuses agora possui 15 runas ramificadas em 4 anéis de dependências, somadas a 11 runas do Anel Central — multiplicando exponencialmente as combinações de builds para seus decks! Sempre que uma runa dispara no duelo, ela brilha em violeta rúnico (#c084fc) tanto no 2D quanto no 3D e fica registrada no Log.',
+            'Each of the Five Gods now features 15 branching runes across 4 dependency rings, plus 11 Central Ring runes — multiplying deck build diversity! Whenever a rune triggers in battle, it flashes in runic violet (#c084fc) uniformly in 2D and 3D and logs clearly.'
+          ),
+          points: [
+            L('Grimório 3D: navegue pelas suas páginas com animação flip 3D e compre até 12 páginas usando Essência.', '3D Grimoire: flip through pages in 3D and buy up to 12 pages using Essence.'),
+            L('Slots de Deck: limite inicial de 8 decks, com compra de slots permanentes extras usando Essência.', 'Deck Slots: 8 base deck slots, with purchasable permanent extra slots using Essence.'),
+            L('Economia equilibrada: taxa de inscrição de 400 Essência nos Campeonatos, taxa de 150 Essência para abrir Leilões, impostos Territorial (4%) + Federal (3%) em todas as transações e detalhamento completo de juros + tributos (50%) no câmbio Essência → Coroas.', 'Balanced economy: 400 Essence Championship entry fee, 150 Essence auction opening fee, Territorial (4%) + Federal (3%) taxes on all market transactions, and full interest + tax breakdown (50%) on Essence → Crowns exchange.')
+          ],
+          buttons: [
+            { nav: ['runes'], label: L('Abrir Roda dos Cinco', 'Open Wheel of the Five') },
+            { nav: ['decks'], label: L('Ver Meus Decks', 'View My Decks') }
+          ]
+        }
+      ],
+      whereToFind: L(
+        'Onde acessar: Abra "Roda dos Cinco" no Menu Principal para explorar as 86 runas e virar as páginas do Grimório em 3D!',
+        'Where to access: Open "Wheel of the Five" from the Hub to explore all 86 runes and flip Grimoire pages in 3D!'
+      ),
+      ctaNav: ['runes'],
+      ctaLabel: L('Explorar as 86 Runas', 'Explore 86 Runes')
+    },
+    {
       id: 'v1_17_0_bank_p2p',
       version: 'v1.17.0',
       date: L('19 Dez 2026', 'Dec 19, 2026'),
