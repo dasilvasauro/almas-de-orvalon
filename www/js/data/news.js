@@ -6,8 +6,70 @@
 
   G.NEWS = [
     {
+      id: 'v1_16_0_market',
+      version: 'v2.3.0',
+      date: L('19 Dez 2026', 'Dec 19, 2026'),
+      tag: L('Economia Viva · Mercado & Notificações', 'Live Economy · Market & Notifications'),
+      title: L('O Grande Mercado de Orvalon, Mestre Aldous & Central de Notificações!', 'The Grand Market of Orvalon, Master Aldous & Notifications Center!'),
+      bannerUi: 'merchant',
+      bannerArt: 'h5_08',
+      summary: L(
+        'As portas do Mercado de Valcoroa estão abertas! Agora você pode limpar sua coleção convertendo fragmentos excedentes em Essência, negociar compras e vendas com jogadores fictícios em uma economia viva baseada nas chances reais de cada booster, fazer trocas ao vivo com voltas em Essência, contar com os conselhos personalizados de Mestre Aldous e acompanhar tudo pela nova Central de Notificações!',
+        'The gates of Valcrown’s Market are open! You can now clean up your collection by converting excess fragments into Essence, negotiate buys and sales with community players in a live economy grounded in real booster drop odds, make live trades with Essence differences, get personalized advice from Master Aldous, and track everything via the new Notifications Center!'
+      ),
+      spotlights: [
+        {
+          uiArt: 'merchant',
+          badge: L('Novo Personagem · Conselheiro', 'New Character · Advisor'),
+          title: L('Mestre Aldous — O Avaliador de Valcoroa', 'Master Aldous — The Appraiser of Valcrown'),
+          desc: L(
+            'Um mercador veterano que analisa a sua coleção real em tempo real para ajudar você a movimentar seu inventário com inteligência — indicando fragmentos parados, cartas livres muito valorizadas para vender, pechinchas no mercado e rotas mais eficientes para cartas raras.',
+            'A seasoned merchant who analyzes your real collection live to help optimize your inventory — spotting idle fragments, high-value spare cards to list, market bargains, and smarter routes for scarce cards.'
+          ),
+          points: [
+            L('Painel Econômico ao vivo: acompanhe as Cartas Mais Procuradas, Mais Caras & Difíceis e Em Maior Quantidade, com histórico de 7 dias.', 'Live Market Dashboard: track Most Wanted, Most Expensive & Scarce, and Highest Supply cards with 7-day price trends.'),
+            L('Chances reais de boosters mapeadas: toque em qualquer carta para ver a probabilidade exata em cada pacote e o valor justo sugerido de revenda.', 'Exact booster drop odds mapped: tap any card to see its real drop percentage in every pack and suggested resale range.'),
+            L('Integrado para Desktop (painel lateral fixo) e Mobile (banner compacto + gaveta de conselhos).', 'Tailored for both Desktop (sticky sidebar) and Mobile (compact banner + advice drawer).')
+          ],
+          buttons: [
+            { nav: ['market', 'dash'], label: L('Abrir Painel do Mercado', 'Open Market Dashboard') },
+            { nav: ['market', 'clean'], label: L('Limpar Fragmentos', 'Clean Fragments') }
+          ]
+        },
+        {
+          cardId: 'h5_08',
+          badge: L('Vendas · Trocas · Negociação Realista', 'Sales · Trades · Realistic Haggling'),
+          title: L('Vendas, Trocas com Volta & Negociação Assíncrona', 'Sales, Essence-Boot Trades & Async Haggling'),
+          desc: L(
+            'Cartas difíceis de tirar em booster (como Timmy!) agora têm precificação justa que reflete sua escassez real. Compre direto, envie ofertas e receba contrapropostas que nem sempre são instantâneas — ou anuncie suas próprias cartas e negocie com compradores interessados!',
+            'Hard-to-pull booster cards (like Timmy!) now have fair pricing reflecting their real scarcity. Buy outright, send offers and receive non-instant counter-offers — or list your own cards and haggle with interested buyers!'
+          ),
+          points: [
+            L('Trocas personalizadas ao vivo: busque quem oferece a carta que você quer ou quem procura a carta que você tem, e negocie na Mesa de Troca com volta em Essência.', 'Live custom trades: search who offers the card you want or who seeks yours, and negotiate at the Live Trade Table with Essence differences.'),
+            L('Conversão de Fragmentos Excedentes: transforme fragmentos de cartas com estoque cheio (ou sobras acima do limite) em Essência pura no Mercado ou direto na Forja.', 'Excess Fragment Conversion: turn fragments from maxed cards (or surplus above copy cap) into pure Essence in the Market or right in the Forge.'),
+            L('Central de Notificações (sino no topo): receba alertas de vendas, ofertas, contrapropostas, lembretes de Campeonato (para não perder por W.O.), Novidades e Ciclo das Luas.', 'Notifications Center (top bell): get alerts for sales, offers, counter-offers, Championship reminders, News and Cycle of Moons.')
+          ],
+          buttons: [
+            { nav: ['market', 'sales'], label: L('Explorar Vendas', 'Browse Sales') },
+            { nav: ['market', 'trades'], label: L('Ir para Trocas', 'Go to Trades') }
+          ]
+        }
+      ],
+      whereToFind: L(
+        'Onde acessar: Novo botão "Mercado" na barra de navegação inferior/lateral e no Menu Principal, além do botão de sino de Notificações na barra superior!',
+        'Where to access: New "Market" tab in the navigation bar and Hub menu, plus the Notifications bell in the top bar!'
+      ),
+      ctaNav: ['market', 'dash'],
+      ctaLabel: L('Entrar no Mercado de Orvalon', 'Enter Orvalon Market'),
+      highlights: [
+        L('<b>Economia justa e realista:</b> preços calculados a partir da probabilidade matemática real de cada carta nos boosters do Santuário, com flutuação diária orgânica.', '<b>Fair & realistic economy:</b> prices derived from each card’s exact mathematical drop odds across Sanctum boosters, with organic daily fluctuation.'),
+        L('<b>Negociação viva (não instantânea):</b> vendedores e compradores fictícios têm perfis próprios, ficam online ou em duelo e respondem com contrapropostas mesmo enquanto você navega por outras telas.', '<b>Living (non-instant) negotiation:</b> community buyers and sellers have distinct moods, reply faster when online or slower while in a match, and send counter-offers even while you browse other screens.'),
+        L('<b>Limpeza rápida na Forja e no Mercado:</b> converta todos os fragmentos excedentes com 1 clique e acompanhe tudo pelo sino de Notificações.', '<b>One-click cleanup in Forge & Market:</b> convert all surplus fragments at once and track every update via the Notifications bell.')
+      ]
+    },
+    {
       id: 'v_xmas_timmy',
-      get version() { return 'v' + (G.VERSION || '1.15.0'); },
+      version: 'v2.2.3',
       date: L('18 Dez 2026', 'Dec 18, 2026'),
       tag: L('Especial de Natal · 10 Cartas', 'Christmas Special · 10 Cards'),
       title: L('Solstício Sombrio: Booster de Natal & Timmy, o Robô de Lava!', 'Dark Solstice: Christmas Booster & Timmy the Lava Robot!'),
@@ -88,7 +150,7 @@
     },
     {
       id: 'v_ranked_comp',
-      get version() { return 'v' + (G.VERSION || '1.14.0'); },
+      version: 'v1.14.0',
       date: L('18 Dez 2026', 'Dec 18, 2026'),
       tag: L('Ranqueadas · Md3 · Banlists', 'Ranked · Bo3 · Banlists'),
       title: L('Nova Era do Coliseu: Formatos Competitivos, Melhor de 3 & Banlists!', 'New Coliseum Era: Competitive Formats, Best of 3 & Banlists!'),

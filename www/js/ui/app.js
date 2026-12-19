@@ -3,7 +3,7 @@
   const G = root.G; const el = G.el; const t = (k, p) => G.t(k, p); const P = () => G.Prog.d; const I = () => G.ICON;
   const App = G.App = { cur: null };
   const scr = () => document.getElementById('screen');
-  const NAV = [['hub', 'play', 'nav.play'], ['decks', 'decks', 'nav.decks'], ['collection', 'coll', 'nav.coll'], ['shop', 'shop', 'nav.shop'], ['profile', 'prof', 'nav.prof']];
+  const NAV = [['hub', 'play', 'nav.play'], ['decks', 'decks', 'nav.decks'], ['collection', 'coll', 'nav.coll'], ['shop', 'shop', 'nav.shop'], ['market', 'market', 'nav.market'], ['profile', 'prof', 'nav.prof']];
   App.go = function (name, arg) {
     const prev = App.cur;
     // fecha qualquer menu dropdown aberto ao navegar
@@ -28,7 +28,7 @@
     if (name !== 'duel') { G.fx.ambient(null); G.audio.music('menu'); if (G.audio.warm) G.audio.warm(['menu'].concat(G.Prog.arenasUnlocked().map((a) => 'arena_' + a.id), ['victory', 'defeat'])); if (!G.$('.bgglow')) document.body.prepend(el('div.bgglow')); }
     const fn = S[name]; const node = fn(arg);
     if (node) { node.classList.add('fadein'); s.appendChild(node); }
-    if (NAV.some((n) => n[0] === name) || ['achievements', 'ranking', 'settings', 'tutorial', 'deckEdit', 'calendar', 'chronicle', 'runes', 'cup', 'multiplayer', 'news'].includes(name)) {
+    if (NAV.some((n) => n[0] === name) || ['achievements', 'ranking', 'settings', 'tutorial', 'deckEdit', 'calendar', 'chronicle', 'runes', 'cup', 'multiplayer', 'news', 'market'].includes(name)) {
       s.classList.add('has-nav');
       const nav = el('nav.nav', NAV.map(([k, ic, lb]) => el('button' + ((name === k || (name === 'deckEdit' && k === 'decks') || (name === 'multiplayer' && k === 'hub')) ? '.on' : ''), { onclick: () => App.go(k) }, el('span', { html: G.ICON[ic] }), t(lb))));
       s.appendChild(nav);
@@ -67,7 +67,7 @@
   };
   const back = (to) => el('button.btn.icon.ghost', { 'aria-label': t('back'), html: I().back, onclick: () => App.go(to || 'hub') });
   const resBar = () => el('div.row', G.res('shard', G.fmtN(P().shards), t('shards')), G.res('booster', G.Prog.totalPacks(), t('boosters')));
-  const top = (title, to) => el('div.topbar', to !== false ? back(to) : null, el('h2.grow', title), resBar());
+  const top = (title, to) => el('div.topbar', to !== false ? back(to) : null, el('h2.grow', title), resBar(), G.Notif ? G.Notif.bellButton() : null);
   function rankBadge(mmr) { const r = G.Prog.rankOf(mmr); return el('span.rankb', { style: { color: r.t.color } }, r.label); }
 
   // ---------- onboarding ----------
@@ -110,6 +110,7 @@
           el('div.hub-u2', el('small.muted', t('level') + ' ' + d.level), el('div.xpbar', el('i', { style: { width: (100 * d.xp / G.Prog.xpNeed(d.level)) + '%' } }))))),
       el('div.hub-res', resBar()),
       el('div.hub-acts',
+        G.Notif ? G.Notif.bellButton() : null,
         G.fullscreen && G.fullscreen.supported() ? el('button.btn.icon.ghost', { dataset: { fsbtn: '1' }, html: G.fullscreen.is() ? I().fsExit : I().fs, 'aria-label': t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), title: t(G.fullscreen.is() ? 'set.fullscreenExit' : 'set.fullscreenEnter'), onclick: () => G.fullscreen.toggle() }) : null,
         el('button.btn.icon.ghost', { html: I().gear, 'aria-label': t('settings'), title: t('settings'), onclick: () => App.go('settings') }),
         (window.orvalonDesktop && window.orvalonDesktop.quit) ? el('button.btn.icon.ghost.quit-btn', {
@@ -133,6 +134,7 @@
       cta,
       el('div.modes',
         mode('news', (latestNews && latestNews.bannerArt) || 'h5_01', 'mode.newsDesc', () => App.go('news'), hasUnreadNews ? t('news.newBadge') : null),
+        mode('market', 'h5_08', 'mode.marketDesc', () => App.go('market')),
         mode('mp', 'h2_09', 'mode.mpDesc', () => App.go('multiplayer')),
         mode('quick', 'h2_12', 'mode.quickDesc', () => App.setup('quick')),
         mode('adv', 'h3_21', 'mode.advDesc', () => App.setup('adv')),
@@ -157,16 +159,23 @@
     }
     const entries = list.map((item) => {
       const spots = (item.spotlights || []).map((sp) => {
-        const cardNode = G.ui.card(sp.cardId, { w: 146 });
-        cardNode.addEventListener('click', () => G.ui.zoom(sp.cardId));
+        const artWrap = sp.uiArt
+          ? el('div.ns-art', el('img.aldous-img', { src: G.uiUrl(sp.uiArt), alt: G.L(sp.title), style: { maxWidth: '156px' } }))
+          : (() => {
+            const cardNode = G.ui.card(sp.cardId, { w: 146 });
+            cardNode.addEventListener('click', () => G.ui.zoom(sp.cardId));
+            return el('div.ns-art', cardNode, el('small.muted', { style: { fontSize: '.72rem', textAlign: 'center', maxWidth: '150px' } }, t('news.tapCard')));
+          })();
         return el('div.news-spot',
-          el('div.ns-art', cardNode, el('small.muted', { style: { fontSize: '.72rem', textAlign: 'center', maxWidth: '150px' } }, t('news.tapCard'))),
+          artWrap,
           el('div.ns-body',
             el('h3', G.L(sp.title), sp.badge ? el('span.news-tag', G.L(sp.badge)) : null),
             el('p', G.L(sp.desc)),
             sp.points && sp.points.length ? el('ul', sp.points.map((pt) => el('li', G.L(pt)))) : null,
             sp.buttons && sp.buttons.length ? el('div.ns-btns', sp.buttons.map((b, idx) =>
-              el('button.btn.small' + (idx === 0 ? '.primary' : ''), { onclick: () => G.ui.zoom(b.id) }, G.L(b.label))
+              el('button.btn.small' + (idx === 0 ? '.primary' : ''), {
+                onclick: () => b.nav ? App.go(b.nav[0], b.nav[1]) : G.ui.zoom(b.id)
+              }, G.L(b.label))
             )) : null));
       });
       const gallery = (item.gallery && item.gallery.length) ? el('div.news-gallery',
@@ -182,12 +191,13 @@
           item.date ? el('span.news-date', G.L(item.date)) : null,
           item.tag ? el('span.news-tag', G.L(item.tag)) : null),
         el('h2', G.L(item.title)),
-        item.bannerArt ? el('div.news-hero', { style: { backgroundImage: `url(${G.artUrl(item.bannerArt)})` } }) : null,
+        item.bannerUi ? el('div.news-hero', { style: { backgroundImage: `url(${G.uiUrl(item.bannerUi)})`, backgroundPosition: 'center 22%' } }) : (item.bannerArt ? el('div.news-hero', { style: { backgroundImage: `url(${G.artUrl(item.bannerArt)})` } }) : null),
         el('p.news-sum', G.L(item.summary)),
         spots.length ? el('div.news-spots', spots) : null,
         gallery,
         item.whereToFind ? el('div.tip.good', el('div.col', { style: { gap: '.45rem' } },
           el('span', G.L(item.whereToFind)),
+          item.ctaNav ? el('div.row', el('button.btn.small.gilded', { onclick: () => App.go(item.ctaNav[0], item.ctaNav[1]) }, G.L(item.ctaLabel || { pt: 'Abrir agora', en: 'Open now' }))) : null,
           item.shopPack ? el('div.row', el('button.btn.small.gilded', { onclick: () => App.go('shop', item.shopTab || 'theme') }, t('news.goShop'))) : null
         )) : null,
         item.highlights && item.highlights.length ? el('div',
@@ -1590,14 +1600,41 @@
     m = G.ui.modal(el('div.col', { style: { alignItems: 'center' } }, el('h2', G.L(p.name)), reveal, el('div.row', all, again, cont)), { dismiss: false });
     m.veil.style.background = 'rgba(6,3,9,.92)';
   };
+  S.market = function (tab) { return G.MarketUI ? G.MarketUI.screen(tab) : el('div.scr'); };
   App.forge = () => {
     const d = P(); const ids = Object.keys(d.frags || {}).filter((id) => d.frags[id] > 0).sort((a, b) => (Number(G.Prog.canCraft(b)) - Number(G.Prog.canCraft(a))) || (d.frags[b] / G.Prog.CRAFT[G.CARDS[b].rarity] - d.frags[a] / G.Prog.CRAFT[G.CARDS[a].rarity]));
     if (!ids.length) return el('p.muted', t('forge.empty'));
-    return el('div.grid', { style: { '--gw': '152px' } }, ids.map((id) => {
+    const ex = G.Prog.excessFragSummary();
+    const banner = ex.totalFrags > 0 ? el('div.mkt-clean-hero', { style: { marginBottom: '.9rem' } },
+      el('div.col.grow', { style: { gap: '.15rem' } },
+        el('b.gold', G.lang === 'en' ? `${G.fmtN(ex.totalFrags)} excess fragments ready to convert` : `${G.fmtN(ex.totalFrags)} fragmentos excedentes prontos para converter`),
+        el('small.muted', G.lang === 'en' ? `Cards at copy limit or surplus fragments → +${G.fmtN(ex.totalEss)} Essence.` : `Cartas com estoque cheio ou sobra acima do limite → +${G.fmtN(ex.totalEss)} Essência.`)
+      ),
+      el('button.btn.small.gilded', {
+        onclick: () => {
+          const r = G.Prog.convertAllExcessFrags();
+          if (!r) return;
+          G.audio.play('coin');
+          G.ui.toast(G.lang === 'en' ? `Converted ${G.fmtN(r.frags)} fragments into +${G.fmtN(r.ess)} Essence!` : `Convertidos ${G.fmtN(r.frags)} fragmentos em +${G.fmtN(r.ess)} Essência!`);
+          if (G.Notif) G.Notif.refreshBadges();
+          App.go('shop', 'forge');
+        }
+      }, G.lang === 'en' ? `Convert All (+${G.fmtN(ex.totalEss)})` : `Converter Tudo (+${G.fmtN(ex.totalEss)})`)
+    ) : null;
+    const grid = el('div.grid', { style: { '--gw': '152px' } }, ids.map((id) => {
       const c = G.CARDS[id]; const cost = G.Prog.CRAFT[c.rarity]; const n = d.frags[id]; const full = G.Prog.own(id) >= G.copyLimit(c); const ok = G.Prog.canCraft(id);
+      const exN = G.Prog.excessFrags(id); const exEss = G.Prog.excessFragEssence(id);
       return el('div.cell.forgecell', G.ui.card(id, { w: 140, grid: true }), el('div.bar', { style: { width: '140px' } }, el('i', { style: { width: Math.min(100, 100 * n / cost) + '%' } })), el('small', n + '/' + cost + ' · ' + t('owned', { n: G.Prog.own(id) })),
-        el('button.btn.small' + (ok ? '.gilded' : ''), { disabled: !ok, onclick: () => { if (G.Prog.craft(id)) { G.audio.play('rare'); G.ui.toast(t('forge.done', { c: G.L(c.name) })); App.go('shop', 'forge'); } } }, full ? t('forge.full') : t('forge.craft')));
+        exN > 0 && full
+          ? el('button.btn.small.gilded', {
+            onclick: () => {
+              const r = G.Prog.convertExcessFrags(id);
+              if (r) { G.audio.play('coin'); G.ui.toast(`+${G.fmtN(r.ess)} ${t('shards')}`); if (G.Notif) G.Notif.refreshBadges(); App.go('shop', 'forge'); }
+            }
+          }, (G.lang === 'en' ? 'Convert +' : 'Converter +') + G.fmtN(exEss))
+          : el('button.btn.small' + (ok ? '.gilded' : ''), { disabled: !ok, onclick: () => { if (G.Prog.craft(id)) { G.audio.play('rare'); G.ui.toast(t('forge.done', { c: G.L(c.name) })); App.go('shop', 'forge'); } } }, full ? t('forge.full') : t('forge.craft')));
     }));
+    return el('div.col', banner, grid);
   };
 
   // ---------- perfil ----------
