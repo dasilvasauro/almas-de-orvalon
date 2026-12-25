@@ -6,8 +6,90 @@
 
   G.NEWS = [
     {
+      id: 'v1_19_0_vespera_poison_mkt',
+      version: 'v1.19.0',
+      date: L('25 Dez 2026', 'Dec 25, 2026'),
+      tag: L('Nova Lendária · Anti-Veneno & Mercado', 'New Legend · Anti-Poison & Market'),
+      title: L('Vespera, a Ceifadora Errante, Contra-Veneno & Vitrine Visual no Mercado!', 'Vespera the Wandering Reaper, Poison Counters & Visual Market Picker!'),
+      bannerArt: 'h5_09',
+      summary: L(
+        'Uma nova criatura Lendária Neutra surge em Orvalon — Vespera, a Ceifadora Errante, acompanhada de duas variantes exclusivas (Espectral e Lua Sangrenta), todas com artes próprias em ângulos diferenciados! Chegam também duas novas respostas táticas contra decks de Veneno (Sangria de Sanguessugas e a Armadilha Espelho Peçonhento), a nova vitrine visual estilo Coleção para escolher cartas no Mercado e identidades 100% originais para os formatos do Coliseu.',
+        'A new Neutral Legendary creature enters Orvalon — Vespera, the Wandering Reaper, accompanied by two exclusive variants (Spectral and Blood Moon), each with distinct custom art and angles! Also arriving: two new tactical answers against Poison decks (Leech Bloodletting and the Venomous Mirror Trap), a Collection-style visual card picker in the Market, and fully original Coliseum competitive format names.'
+      ),
+      spotlights: [
+        {
+          cardId: 'h5_09',
+          badge: L('Neutra · Lendária · 2 Variantes Exclusivas', 'Neutral · Legendary · 2 Exclusive Variants'),
+          title: L('Vespera, a Ceifadora Errante (+ Espectral & Lua Sangrenta)', 'Vespera, the Wandering Reaper (+ Spectral & Blood Moon)'),
+          desc: L(
+            'A primeira Lendária Neutra de Orvalon encaixa em qualquer deck! Equipada com sua foice colossal e o Dom Caça Implacável (ignora Resistência, reduções de dano e proteções da Reserva), Vespera chega com três artes exclusivas em ângulos cinematográficos distintos: Base, Espectral e Lua Sangrenta.',
+            'Orvalon’s first Neutral Legend fits into any deck! Wielding her colossal scythe and the Relentless Hunt Gift (ignores Resistance, damage reductions and Reserve protection), Vespera debuts with three distinct custom artworks and angles: Base, Spectral and Blood Moon.'
+          ),
+          points: [
+            L('Vespera Base (Lendária · 260 PV): Ceifa Crescente (NN · 50 + 20 na Reserva) e Foice do Ocaso (NNNN · 130 + 40 em feridos + cura 20).', 'Vespera Base (Legendary · 260 HP): Crescent Reap (NN · 50 + 20 Reserve) and Scythe of Dusk (NNNN · 130 + 40 vs damaged + heal 20).'),
+            L('Variante Espectral: ataque de precisão (snipe) em qualquer alvo, recuo reduzido e reposicionamento ágil após o golpe.', 'Spectral Variant: snipe strike on any enemy creature, reduced retreat cost and agile post-attack switching.'),
+            L('Variante Lua Sangrenta: agressividade máxima com +10 de dano nos golpes e dreno de vida no golpe principal.', 'Blood Moon Variant: maximum aggression with +10 attack damage and life drain on her signature strike.')
+          ],
+          buttons: [
+            { id: 'h5_09', label: L('Ver Vespera', 'View Vespera') },
+            { id: 'h5_09vs', label: L('Ver Espectral', 'View Spectral') },
+            { id: 'h5_09vb', label: L('Ver Lua Sangrenta', 'View Blood Moon') }
+          ]
+        },
+        {
+          cardId: 't1_16',
+          badge: L('Armadilha & Efeito · Contra-Veneno', 'Trap & Effect · Anti-Poison'),
+          title: L('Espelho Peçonhento & Sangria de Sanguessugas', 'Venomous Mirror & Leech Bloodletting'),
+          desc: L(
+            'Decks de Veneno agora enfrentam duas novas respostas poderosas com artes inéditas: a Armadilha Espelho Peçonhento anula o envenenamento inimigo e o devolve direto ao Ativo adversário, enquanto o Efeito Sangria de Sanguessugas remove Veneno e recupera até 50 de vida!',
+            'Poison decks now face two powerful new answers with brand-new art: the Venomous Mirror Trap cancels enemy Poison and reflects it straight back onto the opponent’s Active, while the Leech Bloodletting Effect cleanses Poison and heals up to 50 damage!'
+          ),
+          points: [
+            L('Espelho Peçonhento (Armadilha · Rara): quando o oponente tentar Envenenar seu Ativo (por ataque, Dom, Efeito ou Relíquia), anula o Veneno e Envenena o Ativo dele em seu lugar.', 'Venomous Mirror (Trap · Rare): whenever the opponent tries to Poison your Active (via attack, Gift, Effect or Relic), prevents it and Poisons their Active instead.'),
+            L('Sangria de Sanguessugas (Efeito · Comum): remove Veneno do seu Ativo e cura 30 de dano (ou 50 de dano se ele estava Envenenado!).', 'Leech Bloodletting (Effect · Common): removes Poison from your Active and heals 30 damage (or 50 if it was Poisoned!).')
+          ],
+          buttons: [
+            { id: 't1_16', label: L('Ver Espelho Peçonhento', 'View Venomous Mirror') },
+            { id: 'e2_26', label: L('Ver Sangria de Sanguessugas', 'View Leech Bloodletting') }
+          ]
+        },
+        {
+          cardId: 'e2_27',
+          badge: L('Efeitos · Troca de Relíquias', 'Effects · Relic Swapping'),
+          title: L('Permuta do Relicário & Forja do Relicário', 'Reliquary Swap & Reliquary Reforge'),
+          desc: L(
+            'Duas novas cartas táticas para adaptar seus equipamentos no meio do duelo: Permuta do Relicário troca a Relíquia ligada a uma criatura por outra da sua mão (devolvendo a antiga para a mão), enquanto Forja do Relicário busca uma nova Relíquia direto do deck e embaralha a antiga de volta!',
+            'Two new tactical cards to adapt your gear mid-duel: Reliquary Swap exchanges a creature’s attached Relic with one from your hand (returning the old Relic to hand), while Reliquary Reforge fetches a compatible Relic straight from your deck and shuffles the old one back!'
+          ),
+          points: [
+            L('Permuta do Relicário (Incomum): troque a Relíquia de uma criatura em jogo com uma Relíquia compatível da sua mão.', 'Reliquary Swap (Uncommon): swap an in-play creature’s Relic with a compatible Relic from your hand.'),
+            L('Forja do Relicário (Rara): troque a Relíquia de uma criatura em jogo por uma Relíquia compatível direto do seu deck.', 'Reliquary Reforge (Rare): swap an in-play creature’s Relic for a compatible Relic straight from your deck.')
+          ],
+          buttons: [
+            { id: 'e2_27', label: L('Ver Permuta do Relicário', 'View Reliquary Swap') },
+            { id: 'e2_28', label: L('Ver Forja do Relicário', 'View Reliquary Reforge') }
+          ]
+        }
+      ],
+      gallery: ['h5_09', 'h5_09vs', 'h5_09vb', 'e2_26', 't1_16', 'e2_27', 'e2_28'],
+      whereToFind: L(
+        'Onde encontrar: Vespera e suas variantes em "Selos dos Sem-Bandeira", "Reflexos: Espectral", "Reflexos: Lua Sangrenta", "Relicário Lendário" e "Selos de Orvalon". Sangria de Sanguessugas, Permuta do Relicário e Forja do Relicário em "Grimório Proibido" e Espelho Peçonhento em "Câmara das Armadilhas"!',
+        'Where to pull: Find Vespera & her variants in "Bannerless Seals", "Reflections: Spectral", "Reflections: Blood Moon", "Legendary Reliquary" and "Seals of Orvalon". Find Leech Bloodletting, Reliquary Swap & Reliquary Reforge in "Forbidden Grimoire" and Venomous Mirror in "Chamber of Traps"!'
+      ),
+      shopPack: 'aff_neu',
+      shopTab: 'theme',
+      ctaNav: ['market', 'dash'],
+      ctaLabel: L('Ver Novo Seletor no Mercado', 'Try New Market Picker'),
+      highlights: [
+        L('<b>Novo Layout Unificado de Cartas (2D e 3D):</b> a cor de cada Afinidade agora marca toda a moldura e detalhes da carta, cartas Lendárias expandem a arte sobre as bordas com um brilho cortante percorrendo o perímetro periodicamente, e o modo 3D foi totalmente uniformizado com o design clássico.', '<b>Unified Card Design (2D & 3D):</b> Affinity colors now define the full card frame and accents, Legendary cards feature expanded borderless art with a sweeping edge glint, and 3D cards now match the classic layout uniformly.'),
+        L('<b>Animações Aprimoradas (Cargas & Condições):</b> inserção de Cargas em 3D detalhado no estilo do mobile e efeitos de Condições mais intensos — com Veneno muito mais verde e nocivo!', '<b>Upgraded Animations (Charges & Conditions):</b> detailed 3D Charge attachment animations matching the mobile style plus richer Condition VFX — with a much greener, deadlier Poison effect!'),
+        L('<b>Seletor Visual no Mercado (estilo Coleção):</b> ao escolher cartas para vender, trocar, leiloar ou penhorar, agora abre uma tela completa com suas cartas, busca por nome, filtros por tipo/afinidade/raridade e classificação por valor de mercado, raridade ou cópias.', '<b>Collection-Style Market Card Picker:</b> when picking cards to sell, trade, auction or pledge, a full visual grid now opens with name search, type/affinity/rarity filters and sorting by market value, rarity or copies.'),
+        L('<b>Identidade própria nos Formatos do Coliseu:</b> os 4 formatos ranqueados agora carregam nomes originais de Orvalon — Ordem de Valcoroa, Era Livre, Voto de Sangue e Provação das Luas.', '<b>Original Coliseum Format Identities:</b> the 4 ranked formats now carry original Orvalon names — Valcrown Order, Unbound Era, Blood Oath and Lunar Trial.')
+      ]
+    },
+    {
       id: 'v1_18_0_bigwheel',
-      version: 'v2.5.0',
+      version: 'v1.18.0',
       date: L('19 Dez 2026', 'Dec 19, 2026'),
       tag: L('86 Runas · Grimório 3D & Economia', '86 Runes · 3D Grimoire & Economy'),
       title: L('A Grande Roda dos Cinco (86 Runas), Grimório com Flip 3D & Tributos!', 'The Great Wheel of the Five (86 Runes), 3D Flip Grimoire & Taxes!'),
@@ -45,7 +127,7 @@
     },
     {
       id: 'v1_17_0_bank_p2p',
-      version: 'v2.4.0',
+      version: 'v1.17.0',
       date: L('19 Dez 2026', 'Dec 19, 2026'),
       tag: L('Online P2P · Banco & Boletim Econômico', 'Online P2P · Bank & Economic Bulletin'),
       title: L('Negociação Online ao Vivo (P2P), Banco de Valcoroa & Boletim Econômico!', 'Live Online Trading (P2P), Bank of Valcrown & Economic Bulletin!'),
@@ -89,7 +171,7 @@
     },
     {
       id: 'v1_16_1_market',
-      version: 'v2.3.1',
+      version: 'v1.16.1',
       date: L('19 Dez 2026', 'Dec 19, 2026'),
       tag: L('Economia Viva · Coroas & Leilões ao Vivo', 'Live Economy · Crowns & Live Auctions'),
       title: L('O Grande Mercado de Orvalon, Coroas, Leilões ao Vivo & Mestre Aldous!', 'The Grand Market of Orvalon, Crowns, Live Auctions & Master Aldous!'),
@@ -152,7 +234,7 @@
     },
     {
       id: 'v_xmas_timmy',
-      version: 'v2.2.3',
+      version: 'v1.15.3',
       date: L('18 Dez 2026', 'Dec 18, 2026'),
       tag: L('Especial de Natal · 10 Cartas', 'Christmas Special · 10 Cards'),
       title: L('Solstício Sombrio: Booster de Natal & Timmy, o Robô de Lava!', 'Dark Solstice: Christmas Booster & Timmy the Lava Robot!'),
@@ -239,8 +321,8 @@
       title: L('Nova Era do Coliseu: Formatos Competitivos, Melhor de 3 & Banlists!', 'New Coliseum Era: Competitive Formats, Best of 3 & Banlists!'),
       bannerArt: 'e1_25',
       summary: L(
-        'As partidas ranqueadas do Coliseu das Almas foram completamente reinventadas seguindo a filosofia competitiva oficial do Pokémon TCG! Agora você pode disputar 4 formatos equilibrados (Padrão, Expandido, Desafio de Líder / GLC e Provação Semanal rotativa), escolher entre Partida Única (Md1) ou Melhor de 3 (Md3), consultar a Lista de Banimentos oficial de cada formato e até sortear uma Arena Aleatória antes de duelar.',
-        'Ranked play in the Coliseum of Souls has been completely reinvented following official Pokémon TCG competitive philosophy! You can now compete across 4 balanced formats (Standard, Expanded, Gym Leader Challenge / GLC and rotating Weekly Trainer Trials), choose Best of 1 (Bo1) or Best of 3 (Bo3), inspect each format’s Official Banlist, and roll a Random Arena before battle.'
+        'As partidas ranqueadas do Coliseu das Almas foram completamente reinventadas! Agora você pode disputar 4 formatos equilibrados (Ordem de Valcoroa, Era Livre, Voto de Sangue e Provação das Luas rotativa), escolher entre Partida Única (Md1) ou Melhor de 3 (Md3), consultar a Lista de Banimentos oficial de cada formato e até sortear uma Arena Aleatória antes de duelar.',
+        'Ranked play in the Coliseum of Souls has been completely reinvented! You can now compete across 4 balanced formats (Valcrown Order, Unbound Era, Blood Oath and rotating Lunar Trial), choose Best of 1 (Bo1) or Best of 3 (Bo3), inspect each format’s Official Banlist, and roll a Random Arena before battle.'
       ),
       spotlights: [
         {
@@ -248,14 +330,14 @@
           badge: L('Lista de Banimentos · Equilíbrio', 'Official Banlist · Balance'),
           title: L('Banlists Equilibradas por Formato', 'Balanced Per-Format Banlists'),
           desc: L(
-            'Assim como nos torneios oficiais de Pokémon TCG, cada formato possui sua própria Lista de Banimentos para eliminar travas infinitas de recuo e disrupção excessiva de mão — preservando a criatividade sem punir decks justos. Toque em "Regras & Banlist" no Setup da Ranqueada ou valide seu deck em tempo real no Editor!',
-            'Just like official Pokémon TCG tournaments, each format enforces its own curated Banlist to eliminate infinite retreat locks and oppressive hand disruption — keeping deckbuilding creative and fair. Open "Rules & Banlist" in Ranked Setup or validate live in the Deck Editor!'
+            'Cada formato competitivo do Coliseu possui sua própria Lista de Banimentos para eliminar travas infinitas de recuo e disrupção excessiva de mão — preservando a criatividade sem punir decks justos. Toque em "Regras & Banlist" no Setup da Ranqueada ou valide seu deck em tempo real no Editor!',
+            'Each competitive Coliseum format enforces its own curated Banlist to eliminate infinite retreat locks and oppressive hand disruption — keeping deckbuilding creative and fair. Open "Rules & Banlist" in Ranked Setup or validate live in the Deck Editor!'
           ),
           points: [
-            L('Padrão (Standard): limite Supremo (estilo ACE SPEC) de 1 Deus e 2 Lendas por deck + banlist enxuta (Sino Acorrentado e A Coroa Partida).', 'Standard: Supreme cap (ACE SPEC style) of 1 God & 2 Legends per deck + lean banlist (Chained Bell & The Shattered Crown).'),
-            L('Expandido (Expanded): combos sem limite extra de Lendas/Deuses, com banlist oficial de 4 cartas anti-lock (+5% Elo e Estilhaços).', 'Expanded: unrestricted Legend/God combos balanced by a 4-card anti-lock banlist (+5% Elo & Shards).'),
-            L('Desafio de Líder (GLC): Mono-Afinidade, Singleton (máx. 1 cópia por carta, exceto Cargas), sem Lendas e sem Deuses — com banlist GLC própria (+15% Elo!).', 'Gym Leader Challenge (GLC): Mono-Affinity, Singleton (max 1 copy per card except Charges), no Legends or Gods — with its own GLC banlist (+15% Elo!).'),
-            L('Provação Semanal (Trainer Trials): regras especiais que rotacionam toda semana — Forja Plebeia (Pauper C/U), Selo Único, Aço Puro e Vanguarda (+15% Elo!).', 'Weekly Trainer Trial: special rules rotating every week — Commoner’s Forge (Pauper C/U), Single Seal, Pure Steel and Vanguard (+15% Elo!).')
+            L('Ordem de Valcoroa: limite Supremo de 1 Deus e 2 Lendas por deck + banlist enxuta (Sino Acorrentado e A Coroa Partida).', 'Valcrown Order: Supreme cap of 1 God & 2 Legends per deck + lean banlist (Chained Bell & The Shattered Crown).'),
+            L('Era Livre: combos sem limite extra de Lendas/Deuses, com banlist oficial de 4 cartas anti-trava (+5% Elo e Estilhaços).', 'Unbound Era: unrestricted Legend/God combos balanced by a 4-card anti-lock banlist (+5% Elo & Shards).'),
+            L('Voto de Sangue: Mono-Afinidade, Cópia Única (máx. 1 cópia por carta, exceto Cargas), sem Lendas e sem Deuses — com banlist própria (+15% Elo!).', 'Blood Oath: Mono-Affinity, Single Copy (max 1 copy per card except Charges), no Legends or Gods — with its own banlist (+15% Elo!).'),
+            L('Provação das Luas: regras especiais que rotacionam toda semana — Forja Plebeia (Pauper C/U), Selo Único, Aço Puro e Vanguarda (+15% Elo!).', 'Lunar Trial: special rules rotating every week — Commoner’s Forge (Pauper C/U), Single Seal, Pure Steel and Vanguard (+15% Elo!).')
           ],
           buttons: [
             { id: 'r2_22', label: L('Ver Sino Acorrentado', 'View Chained Bell') },
@@ -273,7 +355,7 @@
           ),
           points: [
             L('Quem vencer 2 jogos primeiro conquista a série (2×0 ou 2×1) contra o mesmo oponente.', 'First to 2 wins takes the series (2–0 or 2–1) against the same opponent.'),
-            L('Regra oficial Play! Pokémon: nos Jogos 2 e 3, quem perdeu o jogo anterior decide se quer começar (1º) ou jogar em segundo (2º)!', 'Official Play! Pokémon rule: in Games 2 and 3, the loser of the previous game chooses whether to go 1st or 2nd!'),
+            L('Regra oficial de Torneio: nos Jogos 2 e 3, quem perdeu o jogo anterior decide se quer começar (1º) ou jogar em segundo (2º)!', 'Official Tournament rule: in Games 2 and 3, the loser of the previous game chooses whether to go 1st or 2nd!'),
             L('Recompensas justas: Elo calculado uma única vez no fim da série com +35% de bônus na vitória, +50% XP/Estilhaços, 2 Fragmentos garantidos e maior chance de Essência Primordial.', 'Balanced rewards: Elo settles once at series end with +35% win bonus, +50% XP/Shards, 2 guaranteed Fragments and boosted Primordial Essence drop rate.')
           ],
           buttons: [
@@ -286,7 +368,7 @@
       gallery: ['r2_22', 'e1_25', 'r2_06', 'e2_12', 'r1_04', 't1_10', 't1_05'],
       highlights: [
         L('<b>Arena Aleatória:</b> nova opção "🎲 Arena Aleatória" disponível na preparação de batalha (todos os modos e Multiplayer), sorteando entre todas as arenas já desbloqueadas — inclusive trocando a arena entre jogos na Md3!', '<b>Random Arena:</b> new "🎲 Random Arena" option available in Battle Setup (all modes & Multiplayer), rolling among all your unlocked arenas — even refreshing between Bo3 games!'),
-        L('<b>Gerador Automático de Deck por Formato:</b> ainda não tem um deck pronto para GLC ou Provação Semanal? Use o botão "Gerar Deck" direto no Setup Ranqueado para montar automaticamente um baralho 100% legal com a sua coleção.', '<b>One-Click Format Deck Builder:</b> don’t have a GLC or Weekly Trial deck yet? Tap "Auto-Build Deck" right in Ranked Setup to generate a 100% legal deck from your collection.'),
+        L('<b>Gerador Automático de Deck por Formato:</b> ainda não tem um deck pronto para Voto de Sangue ou Provação das Luas? Use o botão "Gerar Deck" direto no Setup Ranqueado para montar automaticamente um baralho 100% legal com a sua coleção.', '<b>One-Click Format Deck Builder:</b> don’t have a Blood Oath or Lunar Trial deck yet? Tap "Auto-Build Deck" right in Ranked Setup to generate a 100% legal deck from your collection.'),
         L('<b>Validador no Editor de Decks:</b> escolha o formato no topo do Construtor para visualizar selos de BANIDA/RESTRITA em tempo real e usar o Auto-completar respeitando as regras do formato.', '<b>Live Format Validator in Deck Editor:</b> select any format at the top of the Deck Editor to see BANNED/RESTRICTED badges live and keep Auto-Fill 100% format-legal.'),
         L('<b>IA 100% justa:</b> seus adversários nas Ranqueadas também respeitam integralmente as regras e a Lista de Banimentos do formato escolhido.', '<b>100% fair AI opponents:</b> ranked opponents strictly follow the exact same rules and Banlist of your chosen format.')
       ]

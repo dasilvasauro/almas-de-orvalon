@@ -7,19 +7,19 @@
   class Abort extends Error { constructor() { super('abort'); this.abort = true; } }
   G.Abort = Abort;
 
-  // ---------- Formatos Competitivos (Inspirado no Pokémon TCG) & Banlists ----------
+  // ---------- Formatos Competitivos do Coliseu & Banlists ----------
   const L = (pt, en) => ({ pt, en });
   G.BAN_REASONS = {
     r2_22: L('Trava indefinidamente o recuo adversário, criando situações de stall sem contra-jogo.', 'Indefinitely locks opponent retreat, creating uninteractive stall loops.'),
-    e1_25: L('Disrupção severa de mão nos turnos iniciais (similar a Reset Stamp / Red Card).', 'Severe early-turn hand disruption (similar to Reset Stamp / Red Card).'),
-    r2_06: L('Força o descarte múltiplo da mão adversária ao nocaute (similar a Delinquent).', 'Forces heavy opponent hand discard on KO (similar to Delinquent).'),
-    e2_12: L('Remove cartas-chave da mão do oponente antes de jogá-las (similar a Ghetsis).', 'Strips key non-creature cards straight from the opponent’s hand (similar to Ghetsis).'),
-    r1_04: L('Reduz custo de ataques de forma desproporcional em Singleton (similar a Dimension Valley no GLC).', 'Accelerates attack costs disproportionately in Singleton (similar to Dimension Valley in GLC).'),
+    e1_25: L('Disrupção severa de mão nos turnos iniciais, reduzindo drasticamente o contra-jogo.', 'Severe early-turn hand disruption that sharply limits counterplay.'),
+    r2_06: L('Força o descarte múltiplo da mão adversária ao nocaute, punindo excessivamente o oponente.', 'Forces heavy opponent hand discard on KO, overly punishing the opponent.'),
+    e2_12: L('Remove cartas-chave da mão do oponente antes mesmo que ele possa jogá-las.', 'Strips key non-creature cards straight from the opponent’s hand before play.'),
+    r1_04: L('Reduz custo de ataques de forma desproporcional em formatos de cópia única.', 'Accelerates attack costs disproportionately in single-copy formats.'),
     t1_10: L('Negação de feitiço punitiva demais em decks de cópia única.', 'Overly punishing spell negation in single-copy decks.'),
     t1_05: L('Punição em área excessiva em formatos sem criaturas Lendárias.', 'Excessive board-wide punishment in non-Legend formats.')
   };
 
-  // Provação do Invocador (estilo Trainer Trials do Pokémon TCG Live — rotaciona toda semana!)
+  // Provação das Luas (rotaciona toda semana!)
   G.TRIALS = [
     {
       subId: 'pauper',
@@ -89,39 +89,39 @@
     standard: {
       id: 'standard',
       badge: L('Oficial', 'Official'),
-      name: L('Padrão', 'Standard'),
-      short: L('Padrão', 'Standard'),
-      desc: L('Formato competitivo principal (estilo Standard Play! Pokémon): limite Supremo de 1 Deus e 2 Lendas, com banlist enxuta contra locks.', 'Premier competitive format (Play! Pokémon Standard style): Supreme cap of 1 God & 2 Legends with a lean anti-lock banlist.'),
+      name: L('Ordem de Valcoroa', 'Valcrown Order'),
+      short: L('Ordem', 'Order'),
+      desc: L('Formato competitivo principal do Coliseu: limite Supremo de 1 Deus e 2 Lendas, com banlist enxuta contra travas.', 'Premier competitive format of the Coliseum: Supreme cap of 1 God & 2 Legends with a lean anti-lock banlist.'),
       eloBonus: 1.0,
       maxGods: 1,
       maxLegends: 2,
       bans: ['r2_22', 'e1_25'],
       rules: [
-        L('Regra Suprema (estilo ACE SPEC): máximo 1 carta de Deus no deck.', 'Supreme Rule (ACE SPEC style): max 1 God card per deck.'),
+        L('Regra Suprema: máximo 1 carta de Deus no deck.', 'Supreme Rule: max 1 God card per deck.'),
         L('Limite de Lendas: máximo 2 criaturas Lendárias no total.', 'Legend Cap: max 2 Legendary creatures total.'),
-        L('Banlist Sazonal enxuta (2 cartas de lock/disrupção banidas).', 'Lean Seasonal Banlist (2 lock/disruption cards banned).')
+        L('Banlist Sazonal enxuta (2 cartas de trava/disrupção banidas).', 'Lean Seasonal Banlist (2 lock/disruption cards banned).')
       ]
     },
     expanded: {
       id: 'expanded',
       badge: L('Sem Limites', 'Unrestricted'),
-      name: L('Expandido', 'Expanded'),
-      short: L('Expandido', 'Expanded'),
+      name: L('Era Livre', 'Unbound Era'),
+      short: L('Era Livre', 'Unbound'),
       desc: L('Combos livres sem limite extra de Lendas ou Deuses, equilibrado por uma Banlist Oficial contra travas de mão e stall.', 'Free-form combos with no extra Legend/God caps, balanced by an Official Banlist against hand-locks and stall.'),
       eloBonus: 1.05,
       bans: ['e1_25', 'r2_06', 'e2_12', 'r2_22'],
       rules: [
         L('Todas as cartas e combos liberados (regras base de 40 cartas).', 'All cards and combos allowed (standard 40-card rules).'),
-        L('Banlist Oficial de Equilíbrio (4 cartas de hand-lock/stall banidas).', 'Official Balance Banlist (4 hand-lock/stall cards banned).'),
+        L('Banlist Oficial de Equilíbrio (4 cartas de trava/disrupção banidas).', 'Official Balance Banlist (4 hand-lock/stall cards banned).'),
         L('Bônus de +5% de Elo e Estilhaços nas vitórias.', '+5% Elo and Shards bonus on wins.')
       ]
     },
     glc: {
       id: 'glc',
-      badge: L('Mono · Singleton', 'Mono · Singleton'),
-      name: L('Desafio de Líder', 'Gym Leader (GLC)'),
-      short: L('GLC', 'GLC'),
-      desc: L('Inspirado no Gym Leader Challenge do Pokémon TCG: apenas 1 afinidade, máximo 1 cópia de cada carta (exceto Cargas) e sem Lendas ou Deuses!', 'Inspired by Pokémon TCG Gym Leader Challenge: single affinity only, max 1 copy per card (except Charges), no Legends or Gods!'),
+      badge: L('Mono · Único', 'Mono · Single'),
+      name: L('Voto de Sangue', 'Blood Oath'),
+      short: L('Voto', 'Oath'),
+      desc: L('Juramento de pureza de Orvalon: apenas 1 afinidade, máximo 1 cópia de cada carta (exceto Cargas) e sem Lendas ou Deuses!', 'Orvalon’s oath of purity: single affinity only, max 1 copy per card (except Charges), no Legends or Gods!'),
       eloBonus: 1.15,
       singleton: true,
       monoAff: true,
@@ -129,18 +129,18 @@
       noGods: true,
       bans: ['r1_04', 'r2_22', 't1_10'],
       rules: [
-        L('Singleton: máximo 1 cópia de cada carta (exceto Cargas básicas).', 'Singleton: max 1 copy of each card (except basic Charges).'),
+        L('Cópia Única: máximo 1 cópia de cada carta (exceto Cargas básicas).', 'Single Copy: max 1 copy of each card (except basic Charges).'),
         L('Mono-Afinidade: todas as criaturas devem ser da mesma Afinidade.', 'Mono-Affinity: all creatures must share a single Affinity.'),
-        L('Sem "Rule Box": proibidos Deuses e criaturas Lendárias.', 'No "Rule Box": Gods and Legendary creatures are banned.'),
-        L('Banlist GLC (3 cartas) · Bônus de +15% de Elo nas vitórias!', 'GLC Banlist (3 cards) · +15% Elo bonus on wins!')
+        L('Sem Almas Supremas: proibidos Deuses e criaturas Lendárias.', 'No Apex Souls: Gods and Legendary creatures are banned.'),
+        L('Banlist do Voto (3 cartas) · Bônus de +15% de Elo nas vitórias!', 'Oath Banlist (3 cards) · +15% Elo bonus on wins!')
       ]
     },
     trial: {
       id: 'trial',
       badge: L('Semanal', 'Weekly'),
-      name: L('Provação Semanal', 'Trainer Trial'),
+      name: L('Provação das Luas', 'Lunar Trial'),
       short: L('Provação', 'Trial'),
-      desc: L('Evento competitivo rotativo (estilo Trainer Trials): toda semana novas regras criativas colocam sua construção de decks à prova!', 'Rotating competitive event (Trainer Trials style): every week fresh deckbuilding rules test your creativity!'),
+      desc: L('Evento competitivo rotativo do Coliseu: toda semana novas regras criativas colocam sua construção de decks à prova!', 'Rotating competitive Coliseum event: every week fresh deckbuilding rules test your creativity!'),
       eloBonus: 1.15,
       dynamic: true
     }
@@ -430,6 +430,19 @@
       this.addLog('cond', { u: this.inst[u].id, k });
       return true;
     }
+    async applyCondWithTrap(u, k, by) {
+      if (!this.isActive(u)) return false;
+      const owner = this.inst[u].owner;
+      if (k === 'poison' && by != null && by !== owner && !this.condImmune(u, k)) {
+        const tr = await this.checkTrap(owner, 'onPoison', { target: u, by });
+        if (tr.triggered && tr.negated) return false;
+      }
+      if (this.applyCond(u, k, by)) {
+        await this.emit('cond', { u, k });
+        return true;
+      }
+      return false;
+    }
     heal(u, v) {
       if (!this.canBeHealed(u)) return 0;
       const I = this.inst[u]; if ((I.dmg || 0) > 0 && this.rk(I.owner, 'healFirst') && !this.rs(I.owner).heal1) { this.rs(I.owner).heal1 = 1; v += 10; } const h = Math.min(I.dmg || 0, v); I.dmg -= h;
@@ -629,6 +642,7 @@
           case 'healActive': ok = true; break;
           case 'healAll': ok = true; break;
           case 'cure': ok = true; break;
+          case 'curePoison': ok = !!(pl.active && (this.hasCond(pl.active, 'poison') || ((this.inst[pl.active].dmg || 0) > 0 && this.canBeHealed(pl.active)))); break;
           case 'revive': ok = pl.bench.length < CFG.BENCH && pl.discard.some((x) => G.isBasicCreature(this.c(x))); break;
           case 'tempAtk': ok = !!pl.active; break;
           case 'attachDiscard': ok = discCharges.length > 0; break;
@@ -636,6 +650,13 @@
           case 'recover': ok = pl.discard.some((x) => this.c(x).kind === 'creature'); break;
           case 'discardOppRelic': ok = this.inPlay(1 - p).some((x) => this.inst[x].relic); break;
           case 'searchAsc': case 'searchRelic': case 'searchCharge': case 'searchBasic': case 'topLook': ok = pl.deck.length > 0; if (f.t === 'searchBasic' && f.to === 'bench') ok = ok && pl.bench.length < CFG.BENCH; break;
+          case 'swapRelicHand': {
+            const withR = mine.filter((x) => this.inst[x].relic);
+            const handR = others.filter((x) => this.c(x).kind === 'relic');
+            ok = withR.some((t) => handR.some((r) => !this.c(r).r.only || this.c(r).r.only === this.c(t).aff));
+            break;
+          }
+          case 'swapRelicDeck': ok = pl.deck.length > 0 && mine.some((x) => this.inst[x].relic); break;
           case 'sealOpp': ok = !!op.active; break;
           case 'draw': ok = true; break;
           case 'switchOwn': ok = pl.bench.length > 0; break;
@@ -945,6 +966,13 @@
           if (ctx.kind === 'god') await this.emit('godGone', { p: 1 - defP, u: ctx.equipU });
         }
         if (f.oppActiveDmg && op.active) { this.placeDamage(op.active, f.oppActiveDmg); await this.emit('damage', { u: op.active, v: f.oppActiveDmg, placed: true }); }
+      } else if (trigger === 'onPoison') {
+        if (f.reverse) {
+          res.negated = true;
+          if (op.active && this.applyCond(op.active, 'poison', defP)) {
+            await this.emit('cond', { u: op.active, k: 'poison' });
+          }
+        }
       }
       await this.sync();
       return res;
@@ -997,7 +1025,7 @@
           const ch = charges[0]; this.removeFromZones(ch); this.inst[t].att.push(ch); this.placeDamage(t, 10);
           await this.emit('attach', { p, u: ch, target: t, from: 'discard' }); await this.emit('damage', { u: t, v: 10, placed: true }); break;
         }
-        case 'condA': if (this.applyCond(op.active, a.c, p)) await this.emit('cond', { u: op.active, k: a.c }); break;
+        case 'condA': await this.applyCondWithTrap(op.active, a.c, p); break;
         case 'swapA': this.switchActive(p, u); await this.emit('switch', { p }); break;
         case 'searchA': {
           const opts = pl.deck.filter((x) => this.c(x).kind === 'charge');
@@ -1070,6 +1098,15 @@
         case 'healActive': if (pl.active) { const h = this.heal(pl.active, f.v); await this.emit('heal', { u: pl.active, v: h }); } break;
         case 'healAll': for (const x of mine) { const h = this.heal(x, f.v); if (h) await this.emit('heal', { u: x, v: h }); } break;
         case 'cure': if (pl.active) this.inst[pl.active].conds = {}; break;
+        case 'curePoison': {
+          if (!pl.active) break;
+          const wasP = this.hasCond(pl.active, 'poison');
+          if (wasP) { delete this.inst[pl.active].conds.poison; this.addLog('condEnd', { u: this.inst[pl.active].id, k: 'poison' }); }
+          const hv = (f.v || 30) + (wasP ? (f.bonus || 0) : 0);
+          const h = this.heal(pl.active, hv);
+          if (h) await this.emit('heal', { u: pl.active, v: h });
+          break;
+        }
         case 'revive': {
           const opts = pl.discard.filter((x) => G.isBasicCreature(this.c(x))); if (!opts.length || pl.bench.length >= CFG.BENCH) break;
           const [t] = await this.ask(p, { purpose: 'revive', options: opts, from: 'discard' });
@@ -1117,6 +1154,40 @@
           }
           this.shuffle(p); await this.emit('shuffle', { p }); break;
         }
+        case 'swapRelicHand': {
+          const handR = pl.hand.filter((x) => this.c(x).kind === 'relic');
+          const targets = mine.filter((t) => this.inst[t].relic && handR.some((r) => !this.c(r).r.only || this.c(r).r.only === this.c(t).aff));
+          if (!targets.length) break;
+          const [target] = targets.length === 1 ? targets : await this.ask(p, { purpose: 'swapRelicTarget', options: targets, from: 'board' });
+          if (!target) break;
+          const compat = handR.filter((r) => !this.c(r).r.only || this.c(r).r.only === this.c(target).aff);
+          if (!compat.length) break;
+          const [newR] = compat.length === 1 ? compat : await this.ask(p, { purpose: 'swapRelicHand', options: compat, from: 'hand', src: target });
+          if (!newR) break;
+          const oldR = this.inst[target].relic;
+          this.inst[target].relic = null;
+          if (oldR) this.toHand(p, oldR);
+          await this.doRelic(p, newR, target);
+          break;
+        }
+        case 'swapRelicDeck': {
+          const targets = mine.filter((t) => this.inst[t].relic);
+          if (!targets.length || !pl.deck.length) break;
+          const [target] = targets.length === 1 ? targets : await this.ask(p, { purpose: 'swapRelicTarget', options: targets, from: 'board' });
+          if (!target) break;
+          const compat = pl.deck.filter((x) => this.c(x).kind === 'relic' && (!this.c(x).r.only || this.c(x).r.only === this.c(target).aff));
+          const [newR] = await this.ask(p, { purpose: 'swapRelicDeck', options: compat, min: 0, max: 1, from: 'deck', src: target, showAll: true });
+          if (newR) {
+            const oldR = this.inst[target].relic;
+            this.inst[target].relic = null;
+            if (oldR) { this.removeFromZones(oldR); pl.deck.push(oldR); }
+            this.shuffle(p); await this.emit('shuffle', { p });
+            await this.doRelic(p, newR, target);
+          } else {
+            this.shuffle(p); await this.emit('shuffle', { p });
+          }
+          break;
+        }
         case 'topLook': await this.topLook(p, f.n); break;
         case 'tutor': {
           const opts = pl.hand.slice();
@@ -1141,7 +1212,7 @@
           if (f.coin && !(await this.flip('strip'))) break;
           await this.stripOne(p, op.active); break;
         }
-        case 'condOpp': if (op.active && this.applyCond(op.active, f.c, p)) await this.emit('cond', { u: op.active, k: f.c }); break;
+        case 'condOpp': if (op.active) await this.applyCondWithTrap(op.active, f.c, p); break;
         case 'gustOpp': {
           if (!op.bench.length) break;
           const [t] = await this.ask(p, { purpose: 'gust', options: op.bench.slice(), from: 'board' });
@@ -1460,7 +1531,7 @@
         const oa = op.active;
         switch (f.t) {
           case 'cond':
-            if (oa) { if (f.coin && !(await this.flip('cond'))) break; if (this.applyCond(oa, f.c, p)) await this.emit('cond', { u: oa, k: f.c }); }
+            if (oa) { if (f.coin && !(await this.flip('cond'))) break; await this.applyCondWithTrap(oa, f.c, p); }
             break;
           case 'recoil': this.placeDamage(att, f.v); await this.emit('damage', { u: att, v: f.v, placed: true }); break;
           case 'healSelf': { const h = this.heal(att, f.v); if (h) await this.emit('heal', { u: att, v: h }); break; }
@@ -1528,7 +1599,7 @@
       // relíquia do atacante
       const ar = this.relic(att);
       if (ar && op.active === defActive && defActive) {
-        if (ar.poisonOnAttack && this.applyCond(defActive, 'poison', p)) await this.emit('cond', { u: defActive, k: 'poison' });
+        if (ar.poisonOnAttack) await this.applyCondWithTrap(defActive, 'poison', p);
         if (ar.tranceOnAttack && this.applyCond(defActive, 'trance', p)) await this.emit('cond', { u: defActive, k: 'trance' });
         if (ar.tranceCoinOnAttack && (await this.flip('cond')) && this.applyCond(defActive, 'trance', p)) await this.emit('cond', { u: defActive, k: 'trance' });
       }

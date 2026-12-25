@@ -285,6 +285,15 @@
           }
           case 'healAll': s += G.sum(g.inPlay(p), (x) => g.canBeHealed(x) ? Math.min(g.I(x).dmg || 0, f.v) : 0) * 0.45; break;
           case 'cure': s += pl.active && g.anyCond(pl.active) ? (g.hasCond(pl.active, 'stun') || g.hasCond(pl.active, 'trance') ? 44 : 26) : 0; break;
+          case 'curePoison': {
+            if (!pl.active) break;
+            const isP = g.hasCond(pl.active, 'poison');
+            const hv = (f.v || 30) + (isP ? (f.bonus || 0) : 0);
+            const h = g.canBeHealed(pl.active) ? Math.min(g.I(pl.active).dmg || 0, hv) : 0;
+            s += (isP ? 38 : 0) + h * 0.65;
+            if (this.skill >= 0.5 && h > 0 && thr >= g.hpLeft(pl.active) && g.hpLeft(pl.active) + h > thr) s += 32 * this.skill;
+            break;
+          }
           case 'revive': s += pl.bench.length < 3 ? 30 : 12; break;
           case 'tempAtk': {
             const b = ba();
@@ -308,6 +317,8 @@
           case 'searchBasic': s += f.to === 'bench' ? (pl.bench.length < 4 ? 40 + df * 0.5 : 0) : (pl.bench.length < 4 && !pl.hand.some((x) => G.isBasicCreature(g.c(x))) ? 36 + df : 12); break;
           case 'searchCharge': s += pl.hand.filter((x) => g.c(x).kind === 'charge').length === 0 ? 38 + df : 10; break;
           case 'searchRelic': s += 16 + df * 0.5; break;
+          case 'swapRelicHand': s += 18; break;
+          case 'swapRelicDeck': s += 22 + df * 0.4; break;
           case 'topLook': s += 20 + df; break;
           case 'tutor': s += (hand <= 4 ? 22 : 10) + df * 0.5; break;
           case 'sealOpp': s += 6; break;

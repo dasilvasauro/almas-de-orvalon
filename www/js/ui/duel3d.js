@@ -6,7 +6,9 @@
   const G = root.G;
   const el = G.el;
   const t = (k, p) => G.t(k, p);
-  const CC = { poison: '#7fd65a', burn: '#ff7a3d', trance: '#9fb4ff', stun: '#ffe066', madness: '#d07aff' };
+  const CC = { poison: '#39ff14', burn: '#ff5a1f', trance: '#7c9bff', stun: '#ffe033', madness: '#d946ef' };
+  const AFF_DARK = { ign: '#691b0a', sac: '#6e4b0e', occ: '#3b1463', ene: '#11356e', pri: '#184a16', neu: '#323945' };
+  const AFF_PARCH = { ign: '#f5ded0', sac: '#f7ecc9', occ: '#eadcf7', ene: '#dceafb', pri: '#dff2da', neu: '#e8ebef' };
   const D = G.Duel = {};
   const HEAT_QUADS = [
     'M20 20 L20 4.6 A15.4 15.4 0 0 1 35.4 20 Z',
@@ -470,102 +472,160 @@
       this[k] = tx;
       return tx;
     }
-    // Pinta a face da carta em alta definição (512x716) — texto 100% legível na câmera 3D inclinada!
+    // Pinta a face da carta em alta definição (512x716) — layout 100% uniformizado com a versão clássica (sem bordas pretas, afinidade destacada e Lendárias com arte expandida)!
     drawCardFace(ctx, W, H, cardId, live) {
       const c = G.CARDS[cardId];
       if (!c) return;
       const A = G.AFF[c.aff] || G.AFF.neu;
       const kc = KIND_COLORS[c.kind] || KIND_COLORS.creature;
       const isBoardTok = !!(live && c.kind === 'creature');
+      const isLeg = !!(c.legend || c.rarity === 'L');
+      const ac = c.aff ? A.color : kc[1];
+      const ac2 = c.aff ? (AFF_DARK[c.aff] || '#323945') : kc[0];
 
-      // Fundo base pergaminho sombrio / metálico
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      if (c.kind === 'creature') {
-        bg.addColorStop(0, '#241830');
-        bg.addColorStop(0.5, '#191124');
-        bg.addColorStop(1, '#120b1a');
+      // 1. Moldura externa rica na cor da Afinidade (ou tipo) — sem bordas pretas!
+      const frameG = ctx.createLinearGradient(0, 0, W, H);
+      if (isLeg) {
+        frameG.addColorStop(0, '#ffd978');
+        frameG.addColorStop(0.42, ac);
+        frameG.addColorStop(1, ac2);
+      } else if (c.kind === 'creature') {
+        frameG.addColorStop(0, ac);
+        frameG.addColorStop(1, ac2);
       } else {
-        bg.addColorStop(0, kc[0]);
-        bg.addColorStop(1, '#120b18');
+        frameG.addColorStop(0, kc[1]);
+        frameG.addColorStop(1, kc[0]);
       }
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = frameG;
+      ctx.fillRect(0, 0, W, H);
 
-      // Moldura externa por afinidade/raridade
-      const borderCol = c.legend ? '#ffd978' : (c.kind === 'creature' ? A.color : kc[1]);
-      ctx.strokeStyle = borderCol;
-      ctx.lineWidth = c.legend ? 14 : 11;
-      ctx.strokeRect(7, 7, W - 14, H - 14);
+      // Filete luminoso externo sutil
+      ctx.strokeStyle = isLeg ? 'rgba(255,240,180,0.85)' : 'rgba(255,255,255,0.34)';
+      ctx.lineWidth = isLeg ? 4 : 3;
+      ctx.strokeRect(3, 3, W - 6, H - 6);
 
-      // Filete interno dourado
-      ctx.strokeStyle = 'rgba(248,228,170,0.48)';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(18, 18, W - 36, H - 36);
+      // 2. Painel interno (pergaminho quente tingido pela afinidade / estilo por tipo, igual ao CSS clássico!)
+      const pad = isLeg ? 10 : 14;
+      const inX = pad, inY = pad, inW = W - pad * 2, inH = H - pad * 2;
+      const inG = ctx.createLinearGradient(0, inY, 0, inY + inH);
+      if (c.kind === 'charge') {
+        inG.addColorStop(0, '#2a2234'); inG.addColorStop(1, '#120d1a');
+      } else if (c.kind === 'effect') {
+        inG.addColorStop(0, '#e4f3ee'); inG.addColorStop(1, '#bcdcd1');
+      } else if (c.kind === 'relic') {
+        inG.addColorStop(0, '#f3e3e7'); inG.addColorStop(1, '#d7b5c0');
+      } else if (c.kind === 'god') {
+        inG.addColorStop(0, '#fff9e0'); inG.addColorStop(0.55, '#f2da8f'); inG.addColorStop(1, '#c9a24e');
+      } else if (c.kind === 'action') {
+        inG.addColorStop(0, '#e8eefb'); inG.addColorStop(1, '#b9c9eb');
+      } else if (c.kind === 'marker') {
+        inG.addColorStop(0, '#eceef2'); inG.addColorStop(1, '#c3c8d0');
+      } else if (c.kind === 'trap') {
+        inG.addColorStop(0, '#f4dce6'); inG.addColorStop(1, '#d4a6ba');
+      } else {
+        const tint = AFF_PARCH[c.aff] || '#f4e9cd';
+        inG.addColorStop(0, tint);
+        inG.addColorStop(0.45, '#f0e2c0');
+        inG.addColorStop(1, tint);
+      }
+      ctx.fillStyle = inG;
+      this.roundRect(ctx, inX, inY, inW, inH, 12);
+      ctx.fill();
+      ctx.strokeStyle = isLeg ? '#ffe08a' : ac;
+      ctx.lineWidth = isLeg ? 3.5 : 3;
+      ctx.stroke();
 
-      // Cabeçalho (Nome + PV / Orbe)
+      // 3. Faixa de Cabeçalho na cor da afinidade (criaturas) ou tipo
       const headH = 66;
-      const hg = ctx.createLinearGradient(20, 20, W - 20, 20 + headH);
-      hg.addColorStop(0, 'rgba(18,10,28,0.92)');
-      hg.addColorStop(1, 'rgba(34,20,48,0.86)');
+      const hg = ctx.createLinearGradient(inX, inY, inX, inY + headH + 14);
+      if (c.kind === 'creature') {
+        hg.addColorStop(0, ac);
+        hg.addColorStop(0.72, ac2);
+        hg.addColorStop(1, 'rgba(0,0,0,0)');
+      } else if (c.kind === 'charge') {
+        hg.addColorStop(0, ac); hg.addColorStop(1, 'rgba(18,13,26,0)');
+      } else {
+        hg.addColorStop(0, 'rgba(0,0,0,0.08)'); hg.addColorStop(1, 'rgba(0,0,0,0)');
+      }
+      ctx.save();
+      this.roundRect(ctx, inX, inY, inW, inH, 12); ctx.clip();
       ctx.fillStyle = hg;
-      ctx.fillRect(20, 20, W - 40, headH);
+      ctx.fillRect(inX, inY, inW, headH + 14);
+      ctx.restore();
+
+      const borderCol = isLeg ? '#ffd978' : ac;
 
       // Nome grande e nítido
-      ctx.fillStyle = c.legend ? '#ffe79e' : '#f7ecd6';
+      const lightHead = c.kind === 'creature' || c.kind === 'charge';
+      ctx.fillStyle = lightHead ? (isLeg ? '#fff5cc' : '#fffaf0') : '#1d140c';
       ctx.font = '700 31px "Grenze Gotisch", Georgia, serif';
       ctx.textBaseline = 'middle';
       const nm = G.L(c.name) || cardId;
-      const maxNameW = c.kind === 'creature' ? W - 218 : W - 96;
+      const maxNameW = c.kind === 'creature' ? W - 210 : W - 96;
       let drawNm = nm;
       while (drawNm.length > 4 && ctx.measureText(drawNm).width > maxNameW) drawNm = drawNm.slice(0, -1);
       if (drawNm !== nm) drawNm = drawNm.trim() + '…';
-      ctx.fillText(drawNm, 32, 52);
+      if (lightHead) { ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 4; }
+      ctx.fillText(drawNm, inX + 16, inY + 34);
+      ctx.shadowBlur = 0;
 
       // Orbe de afinidade no canto superior direito
       if (c.aff && G.AFF[c.aff]) {
-        const ox = W - 48, oy = 52;
+        const ox = W - inX - 28, oy = inY + 34;
         const og = ctx.createRadialGradient(ox - 4, oy - 4, 2, ox, oy, 18);
         og.addColorStop(0, '#ffffff');
         og.addColorStop(0.45, A.glow || A.color);
         og.addColorStop(1, A.color);
         ctx.fillStyle = og;
         ctx.beginPath(); ctx.arc(ox, oy, 17, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.2; ctx.stroke();
       }
       // PV no topo
       if (c.kind === 'creature') {
         const maxHp = live ? live.maxHp : c.hp;
         const leftHp = live ? live.leftHp : c.hp;
-        ctx.fillStyle = leftHp < maxHp * 0.35 ? '#ff7d7d' : '#f2d68d';
+        ctx.fillStyle = leftHp < maxHp * 0.35 ? '#ffb0b0' : '#ffffff';
         ctx.font = '700 28px "Alegreya Sans", sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText('PV ' + (live ? leftHp : maxHp), W - 74, 53);
+        ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4;
+        ctx.fillText('PV ' + (live ? leftHp : maxHp), W - inX - 54, inY + 35);
+        ctx.shadowBlur = 0;
         ctx.textAlign = 'left';
       }
 
-      // Moldura da arte (maior em criaturas no tabuleiro para impacto visual + barras de PV nítidas)
-      const artX = 24, artY = 90, artW = W - 48;
-      const artH = isBoardTok ? 365 : (c.kind === 'creature' ? 300 : 335);
+      // 4. Moldura da Arte — Lendárias expandem ignorando parte das bordas laterais e ocupam mais espaço!
+      const artX = isLeg ? 4 : (inX + 10);
+      const artY = inY + headH + 2;
+      const artW = isLeg ? (W - 8) : (inW - 20);
+      const artH = isBoardTok
+        ? (isLeg ? 392 : 362)
+        : (c.kind === 'creature' ? (isLeg ? 338 : 298) : 332);
       ctx.fillStyle = '#0c0712';
       ctx.fillRect(artX, artY, artW, artH);
 
       const url = G.artUrl(c.art);
       const rec = this.loadImg(url);
       if (rec.img) {
-        // Cover crop centrado
         const iw = rec.img.naturalWidth || 1, ih = rec.img.naturalHeight || 1;
         const sc = Math.max(artW / iw, artH / ih);
         const dw = iw * sc, dh = ih * sc;
         ctx.save();
         ctx.beginPath(); ctx.rect(artX, artY, artW, artH); ctx.clip();
         ctx.drawImage(rec.img, artX + (artW - dw) / 2, artY + (artH - dh) / 2, dw, dh);
-        // Vinheta sutil na base da arte
-        const vg = ctx.createLinearGradient(0, artY + artH - 65, 0, artY + artH);
-        vg.addColorStop(0, 'rgba(10,6,16,0)'); vg.addColorStop(1, 'rgba(10,6,16,0.82)');
-        ctx.fillStyle = vg; ctx.fillRect(artX, artY + artH - 65, artW, 65);
+        const vg = ctx.createLinearGradient(0, artY + artH - 58, 0, artY + artH);
+        vg.addColorStop(0, 'rgba(10,6,16,0)'); vg.addColorStop(1, 'rgba(10,6,16,0.72)');
+        ctx.fillStyle = vg; ctx.fillRect(artX, artY + artH - 58, artW, 58);
         ctx.restore();
       }
-      ctx.strokeStyle = 'rgba(242,214,141,0.55)'; ctx.lineWidth = 3;
-      ctx.strokeRect(artX, artY, artW, artH);
+      if (isLeg) {
+        // Bordas douradas luminosas apenas em cima e embaixo (arte sangra nas laterais!)
+        ctx.fillStyle = '#ffe08a';
+        ctx.fillRect(artX, artY, artW, 4);
+        ctx.fillRect(artX, artY + artH - 4, artW, 4);
+      } else {
+        ctx.strokeStyle = ac; ctx.lineWidth = 4;
+        ctx.strokeRect(artX, artY, artW, artH);
+      }
 
       // Etiqueta de estágio / tipo sobre a arte
       const tagTxt = c.kind === 'creature'
@@ -573,26 +633,26 @@
         : String(G.kindLabel ? G.kindLabel(c) : c.kind).toUpperCase();
       ctx.font = '700 18px "Alegreya Sans", sans-serif';
       const tw = ctx.measureText(tagTxt).width + 20;
-      ctx.fillStyle = 'rgba(14,8,22,0.86)';
-      ctx.fillRect(artX + 8, artY + 8, tw, 28);
-      ctx.strokeStyle = borderCol; ctx.lineWidth = 1.5;
-      ctx.strokeRect(artX + 8, artY + 8, tw, 28);
-      ctx.fillStyle = '#f5e8cc';
-      ctx.fillText(tagTxt, artX + 18, artY + 23);
+      ctx.fillStyle = isLeg ? 'rgba(32,16,44,0.88)' : 'rgba(14,8,22,0.82)';
+      ctx.fillRect(artX + 10, artY + 10, tw, 28);
+      ctx.strokeStyle = borderCol; ctx.lineWidth = 1.8;
+      ctx.strokeRect(artX + 10, artY + 10, tw, 28);
+      ctx.fillStyle = isLeg ? '#ffe79e' : '#f5e8cc';
+      ctx.fillText(tagTxt, artX + 20, artY + 25);
 
       // Relógio de Superaquecimento (4 quartos vermelhos) no canto superior direito da carta em campo!
       if (isBoardTok && live && live.maxHeat > 0) {
         drawHeatClock(ctx, artX + artW - 56, artY + 56, 46, live.heat || 0, live.maxHeat);
       }
 
-      // Se é uma criatura no tabuleiro: barra de PV glossy grande + Cargas acopladas + Relíquia + Condições + ataques resumidos
-      let cy = artY + artH + 14;
+      // 5. Corpo da Carta (unificado com o pergaminho quente + acentos de afinidade)
+      let cy = artY + artH + 10;
       if (isBoardTok) {
         const pct = clamp(live.leftHp / Math.max(1, live.maxHp), 0, 1);
-        const bx = 26, bw = W - 52, bh = 38;
-        ctx.fillStyle = '#140c1c';
-        this.roundRect(ctx, bx, cy, bw, bh, 12); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.stroke();
+        const bx = inX + 12, bw = inW - 24, bh = 36;
+        ctx.fillStyle = '#241710';
+        this.roundRect(ctx, bx, cy, bw, bh, 11); ctx.fill();
+        ctx.strokeStyle = ac; ctx.lineWidth = 2.4; ctx.stroke();
 
         const fillW = Math.max(0, (bw - 4) * pct);
         if (fillW > 2) {
@@ -601,18 +661,17 @@
           else if (pct < 0.52) { hpG.addColorStop(0, '#ffe48a'); hpG.addColorStop(0.5, '#e09822'); hpG.addColorStop(1, '#854e0b'); }
           else { hpG.addColorStop(0, '#8ff5a6'); hpG.addColorStop(0.48, '#2cb85a'); hpG.addColorStop(1, '#156634'); }
           ctx.fillStyle = hpG;
-          this.roundRect(ctx, bx + 2, cy + 2, fillW, bh - 4, 10); ctx.fill();
-          // Reflexo glossy superior
+          this.roundRect(ctx, bx + 2, cy + 2, fillW, bh - 4, 9); ctx.fill();
           ctx.fillStyle = 'rgba(255,255,255,0.28)';
           this.roundRect(ctx, bx + 4, cy + 4, Math.max(0, fillW - 4), (bh - 8) * 0.42, 6); ctx.fill();
         }
         ctx.fillStyle = '#ffffff';
-        ctx.font = '700 24px "Alegreya Sans", sans-serif';
+        ctx.font = '700 23px "Alegreya Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 5;
         ctx.fillText(live.leftHp + ' / ' + live.maxHp, W / 2, cy + bh / 2 + 1);
         ctx.shadowBlur = 0; ctx.textAlign = 'left';
-        cy += bh + 16;
+        cy += bh + 12;
 
         // Cargas acopladas (gemas luminosas)
         const atts = live.att || [];
@@ -621,111 +680,115 @@
           const sx = W / 2 - ((atts.length - 1) * step) / 2;
           atts.forEach((aff, idx) => {
             const ca = G.AFF[aff] || G.AFF.neu;
-            const px = sx + idx * step, py = cy + 14;
+            const px = sx + idx * step, py = cy + 13;
             const rg = ctx.createRadialGradient(px - 3, py - 3, 2, px, py, 14);
             rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.45, ca.glow || ca.color); rg.addColorStop(1, ca.color);
             ctx.fillStyle = rg;
             ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = 'rgba(24,14,8,0.75)'; ctx.lineWidth = 2.2; ctx.stroke();
           });
-          cy += 38;
+          cy += 34;
         }
 
         // Condições e Buffs ativos
         const badges = live.badges || [];
         if (badges.length) {
-          let bx2 = 26;
+          let bx2 = inX + 12;
           ctx.font = '700 18px "Alegreya Sans", sans-serif';
           badges.slice(0, 5).forEach((b) => {
             const bw2 = ctx.measureText(b.txt).width + 18;
-            if (bx2 + bw2 > W - 24) return;
-            ctx.fillStyle = 'rgba(18,10,28,0.92)';
+            if (bx2 + bw2 > W - inX - 10) return;
+            ctx.fillStyle = 'rgba(24,14,32,0.92)';
             this.roundRect(ctx, bx2, cy, bw2, 26, 7); ctx.fill();
-            ctx.strokeStyle = b.col || '#d8b468'; ctx.lineWidth = 1.8; ctx.stroke();
+            ctx.strokeStyle = b.col || '#d8b468'; ctx.lineWidth = 2; ctx.stroke();
             ctx.fillStyle = b.col || '#f5e8cc';
             ctx.fillText(b.txt, bx2 + 9, cy + 14);
             bx2 += bw2 + 7;
           });
-          cy += 34;
+          cy += 32;
         }
 
-        // Lista compacta e super legível de ataques da criatura (suporta até 3 habilidades, ex.: Timmy!)
+        // Lista compacta e super legível de ataques da criatura (sobre pergaminho quente)
         const isAtk3 = (c.attacks || []).length >= 3;
-        const rowH = isAtk3 ? 34 : 42, rowStep = isAtk3 ? 38 : 48;
+        const rowH = isAtk3 ? 32 : 38, rowStep = isAtk3 ? 36 : 43;
         (c.attacks || []).slice(0, 3).forEach((atk) => {
-          if (cy > H - 30) return;
-          ctx.fillStyle = 'rgba(240,224,195,0.08)';
-          this.roundRect(ctx, 26, cy, W - 52, rowH, 8); ctx.fill();
-          ctx.fillStyle = '#f7ecd6';
+          if (cy > H - inY - 20) return;
+          ctx.fillStyle = 'rgba(255,250,235,0.55)';
+          this.roundRect(ctx, inX + 12, cy, inW - 24, rowH, 8); ctx.fill();
+          ctx.strokeStyle = ac; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.fillStyle = '#1e130c';
           ctx.font = (isAtk3 ? '700 19px' : '700 21px') + ' "Alegreya Sans", sans-serif';
-          ctx.fillText(G.L(atk.name), 38, cy + rowH * 0.54);
+          ctx.fillText(G.L(atk.name), inX + 24, cy + rowH * 0.54);
           if (atk.dmg) {
             const hasPlus = atk.fx && atk.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance', 'perHeat', 'coins'].includes(f.t));
             ctx.textAlign = 'right';
-            ctx.fillStyle = '#ffd978';
+            ctx.fillStyle = '#7c1420';
             ctx.font = (isAtk3 ? '700 21px' : '700 24px') + ' "Alegreya Sans", sans-serif';
-            ctx.fillText(String(atk.dmg) + (hasPlus ? '+' : ''), W - 38, cy + rowH * 0.54);
+            ctx.fillText(String(atk.dmg) + (hasPlus ? '+' : ''), W - inX - 24, cy + rowH * 0.54);
             ctx.textAlign = 'left';
           } else if (atk.fx && atk.fx.some((f) => f.t === 'coolDown')) {
             ctx.textAlign = 'right';
-            ctx.fillStyle = '#9fe8ff';
+            ctx.fillStyle = '#0e5a8a';
             ctx.font = '700 19px "Alegreya Sans", sans-serif';
-            ctx.fillText('❄️ 0/' + ((c.ab && c.ab.max) || 4), W - 38, cy + rowH * 0.54);
+            ctx.fillText('❄️ 0/' + ((c.ab && c.ab.max) || 4), W - inX - 24, cy + rowH * 0.54);
             ctx.textAlign = 'left';
           }
           cy += rowStep;
         });
-
-        // Relíquia equipada agora aparece como medalhão 3D brilhante com arte real sobre a carta!
       } else {
-        // Carta na mão / vitrine / domínio / efeito contínuo: caixa de texto nítida em pergaminho quente (sem estourar branco!)
-        ctx.fillStyle = '#ead9b7';
-        this.roundRect(ctx, 24, cy, W - 48, H - cy - 26, 10); ctx.fill();
-        ctx.strokeStyle = borderCol; ctx.lineWidth = 3; ctx.stroke();
-
-        let ty = cy + 22;
+        // Barra de tipo com cor da afinidade (como .ctype no clássico)
+        if (c.kind === 'creature') {
+          ctx.fillStyle = 'rgba(0,0,0,0.08)';
+          this.roundRect(ctx, inX + 12, cy, inW - 24, 24, 5); ctx.fill();
+          ctx.fillStyle = '#2b1c10';
+          ctx.font = '700 15px "Alegreya Sans", sans-serif';
+          ctx.fillText((G.kindLabel ? G.kindLabel(c) : '') + ' · ' + G.L(A), inX + 20, cy + 13);
+          cy += 30;
+        }
+        let ty = cy + 12;
         if (c.kind === 'creature') {
           if (c.ab) {
-            ctx.fillStyle = '#8b1e3f';
-            ctx.font = '700 20px "Alegreya Sans", sans-serif';
-            ty = this.wrapText(ctx, t('gift') + ': ' + G.L(c.ab.name) + ' — ' + G.abilityText(c.ab, G.lang), 36, ty, W - 72, 23, 3) + 6;
+            ctx.fillStyle = ac;
+            ctx.fillRect(inX + 14, ty - 11, 5, 44);
+            ctx.fillStyle = '#6e1420';
+            ctx.font = '700 19px "Alegreya Sans", sans-serif';
+            ty = this.wrapText(ctx, t('gift') + ': ' + G.L(c.ab.name) + ' — ' + G.abilityText(c.ab, G.lang), inX + 26, ty, inW - 42, 22, 3) + 6;
           }
           (c.attacks || []).forEach((atk) => {
-            if (ty > H - 58) return;
-            // Custo em mini-orbes
-            let ox = 44;
+            if (ty > H - inY - 36) return;
+            let ox = inX + 24;
             (atk.cost || []).forEach((ca) => {
               const aa = G.AFF[ca] || G.AFF.neu;
               ctx.fillStyle = aa.color;
               ctx.beginPath(); ctx.arc(ox, ty, 8, 0, Math.PI * 2); ctx.fill();
               ox += 19;
             });
-            ctx.fillStyle = '#1b1124';
-            ctx.font = '700 22px "Alegreya Sans", sans-serif';
+            ctx.fillStyle = '#1b110c';
+            ctx.font = '700 21px "Alegreya Sans", sans-serif';
             ctx.fillText(G.L(atk.name), ox + 6, ty + 1);
             let dmgStr = atk.dmg ? String(atk.dmg) : '';
             if (atk.fx && atk.fx.some((f) => f.t === 'coins')) dmgStr = atk.dmg ? atk.dmg + '+' : atk.fx.find((f) => f.t === 'coins').v + '×';
             else if (atk.fx && atk.dmg && atk.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance', 'perHeat'].includes(f.t))) dmgStr += '+';
             if (dmgStr) {
               ctx.textAlign = 'right'; ctx.fillStyle = '#7d2018';
-              ctx.font = '700 24px "Alegreya Sans", sans-serif';
-              ctx.fillText(dmgStr, W - 36, ty + 1);
+              ctx.font = '700 23px "Alegreya Sans", sans-serif';
+              ctx.fillText(dmgStr, W - inX - 18, ty + 1);
               ctx.textAlign = 'left';
             }
-            ty += 25;
+            ty += 24;
             const desc = G.attackText ? G.attackText(atk, G.lang) : '';
-            if (desc && ty < H - 44) {
-              ctx.fillStyle = '#3a2c44'; ctx.font = '500 18px "Alegreya Sans", sans-serif';
-              ty = this.wrapText(ctx, desc, 36, ty, W - 72, 20, 2) + 8;
+            if (desc && ty < H - inY - 24) {
+              ctx.fillStyle = '#3b2b1c'; ctx.font = '500 17px "Alegreya Sans", sans-serif';
+              ty = this.wrapText(ctx, desc, inX + 18, ty, inW - 36, 19, 2) + 7;
             } else {
-              ty += 10;
+              ty += 9;
             }
           });
         } else {
           const desc = G.cardText ? G.cardText(c, G.lang) : G.L(c.text || c.flavor || '');
-          ctx.fillStyle = '#1c1226';
+          ctx.fillStyle = c.kind === 'charge' ? '#e8dcc2' : '#1d140c';
           ctx.font = '600 22px "Alegreya Sans", sans-serif';
-          this.wrapText(ctx, desc, 38, ty + 6, W - 76, 27, 7);
+          this.wrapText(ctx, desc, inX + 20, ty + 6, inW - 40, 27, 7);
         }
       }
     }
@@ -839,7 +902,8 @@
 
       const c = G.CARDS[cardId] || {};
       const A = G.AFF[c.aff] || G.AFF.neu;
-      const edgeCol = c.legend ? 0xe8c468 : hexToInt((KIND_COLORS[c.kind] || [0, A.color])[1] || A.color);
+      this.isLegend = !!(c.legend || c.rarity === 'L');
+      const edgeCol = this.isLegend ? 0xffd978 : hexToInt(c.kind === 'creature' ? A.color : ((KIND_COLORS[c.kind] || [0, A.color])[1] || A.color));
 
       const initTex = texFac.getStaticCardTex(cardId);
       this.edgeMat = new THREE.MeshStandardMaterial({
@@ -900,6 +964,20 @@
       this.pulseColor = new THREE.Color(0xffd978);
 
       this.mesh.rotation.order = 'YXZ';
+      // Brilho cortante percorrendo a borda das cartas Lendárias de tempos em tempos!
+      if (this.isLegend) {
+        const gTex = texFac.getGlowTex();
+        const headMat = new THREE.SpriteMaterial({
+          map: gTex, color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        });
+        const tailMat = new THREE.SpriteMaterial({
+          map: gTex, color: 0xffd978, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        });
+        const headSp = new THREE.Sprite(headMat); headSp.scale.set(0.46, 0.46, 1);
+        const tailSp = new THREE.Sprite(tailMat); tailSp.scale.set(0.68, 0.68, 1);
+        this.mesh.add(headSp); this.mesh.add(tailSp);
+        this.legendGlint = { headSp, headMat, tailSp, tailMat, phase: Math.random() * 3800 };
+      }
       scene.add(this.mesh);
     }
     setSize(active) {
@@ -1004,38 +1082,50 @@
 
       const has = (k) => list.includes(k);
 
-      // 1. VENENO: bolhas tóxicas verde-esmeralda subindo + névoa venenosa
+      // 1. VENENO: muito mais verde e nocivo — duplo anel ácido + bolhas 3D venenosas + névoa tóxica verde-neon
       if (has('poison')) {
-        const ring = addRing(0x46e63c, w + 0.55, h + 0.55, 0.04);
+        const ring = addRing(0x39ff14, w + 0.68, h + 0.68, 0.04);
+        const ring2 = addRing(0x16a34a, w + 0.36, h + 0.36, 0.055);
         const wisps = [];
-        for (let i = 0; i < 8; i++) wisps.push({ ...addSprite(i % 2 ? 0x52ff44 : 0x9bff66, 0.42), ph: i * 0.78, ang: (i / 8) * Math.PI * 2 });
-        this.statusParts.push({ kind: 'poison', ring, wisps, w, h });
+        for (let i = 0; i < 12; i++) wisps.push({ ...addSprite(i % 3 === 0 ? 0x39ff14 : (i % 3 === 1 ? 0xa3ff00 : 0x16a34a), 0.56), ph: i * 0.52, ang: (i / 12) * Math.PI * 2 });
+        const bubbles = [];
+        const bGeo = new THREE.SphereGeometry(0.11, 10, 10);
+        for (let i = 0; i < 7; i++) {
+          const bMat = new THREE.MeshBasicMaterial({ color: i % 2 ? 0x39ff14 : 0xa3ff00, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+          const bm = new THREE.Mesh(bGeo, bMat);
+          this.statusGroup.add(bm);
+          bubbles.push({ m: bm, geo: bGeo, mat: bMat, ph: i * 0.73, ox: (Math.random() - 0.5) * w * 0.72, oz: (Math.random() - 0.5) * h * 0.72 });
+        }
+        this.statusParts.push({ kind: 'poison', ring, ring2, wisps, bubbles, w, h });
       }
-      // 2. QUEIMADURA: chamas alaranjado-douradas tremulando nas bordas da carta
+      // 2. QUEIMADURA: chamas alaranjado-rubras intensas + brasas subindo pelas bordas
       if (has('burn')) {
-        const ring = addRing(0xff5216, w + 0.5, h + 0.5, 0.05);
+        const ring = addRing(0xff4500, w + 0.62, h + 0.62, 0.05);
         const wisps = [];
-        for (let i = 0; i < 10; i++) wisps.push({ ...addSprite(i % 2 ? 0xff5a18 : 0xffd24a, 0.48), ph: i * 0.63, side: i % 2 ? 1 : -1, zf: ((i % 5) / 4 - 0.5) * h * 0.85 });
+        for (let i = 0; i < 14; i++) wisps.push({ ...addSprite(i % 3 === 0 ? 0xff2a00 : (i % 3 === 1 ? 0xff7a18 : 0xffe066), 0.54), ph: i * 0.45, side: i % 2 ? 1 : -1, zf: ((i % 7) / 6 - 0.5) * h * 0.88 });
         this.statusParts.push({ kind: 'burn', ring, wisps, w, h });
       }
-      // 3. TRANSE: anéis hipnóticos azul-violeta contra-rotativos flutuando
+      // 3. TRANSE: 3 anéis hipnóticos azul-violeta contra-rotativos flutuando
       if (has('trance')) {
-        const r1 = addRing(0x88a8ff, w * 1.15, w * 1.15, 0.24);
-        const r2 = addRing(0xd4a8ff, w * 0.82, w * 0.82, 0.52);
-        this.statusParts.push({ kind: 'trance', r1, r2 });
+        const r1 = addRing(0x7c9bff, w * 1.2, w * 1.2, 0.22);
+        const r2 = addRing(0xc4b5fd, w * 0.88, w * 0.88, 0.50);
+        const r3 = addRing(0x4f46e5, w * 0.58, w * 0.58, 0.76);
+        this.statusParts.push({ kind: 'trance', r1, r2, r3 });
       }
-      // 4. ATORDOADO: faíscas douradas orbitando em halo inclinado no topo
+      // 4. ATORDOADO: halo elétrico dourado + faíscas rápidas orbitando no topo
       if (has('stun')) {
+        const ring = addRing(0xffe033, w * 0.96, w * 0.96, 0.56);
         const stars = [];
-        for (let i = 0; i < 6; i++) stars.push({ ...addSprite(i % 2 ? 0xffe84a : 0xffffff, 0.36), ph: (i / 6) * Math.PI * 2 });
-        this.statusParts.push({ kind: 'stun', stars, w, h });
+        for (let i = 0; i < 8; i++) stars.push({ ...addSprite(i % 2 ? 0xffe033 : 0xffffff, 0.42), ph: (i / 8) * Math.PI * 2 });
+        this.statusParts.push({ kind: 'stun', ring, stars, w, h });
       }
-      // 5. LOUCURA: vórtice errático magenta-roxo pulsante
+      // 5. LOUCURA: duplo vórtice errático magenta-roxo pulsante
       if (has('madness')) {
-        const ring = addRing(0xd83cff, w + 0.6, h + 0.6, 0.08);
+        const ring = addRing(0xd946ef, w + 0.68, h + 0.68, 0.08);
+        const ring2 = addRing(0x7e22ce, w * 0.85, h * 0.85, 0.28);
         const wisps = [];
-        for (let i = 0; i < 8; i++) wisps.push({ ...addSprite(i % 2 ? 0xe040ff : 0xff2c88, 0.42), ph: i * 0.85 });
-        this.statusParts.push({ kind: 'madness', ring, wisps, w, h });
+        for (let i = 0; i < 10; i++) wisps.push({ ...addSprite(i % 2 ? 0xe040ff : 0xff2c88, 0.48), ph: i * 0.68 });
+        this.statusParts.push({ kind: 'madness', ring, ring2, wisps, w, h });
       }
       // 6. FORÇA / ATAQUE+: aura flamejante rubro-dourada nas laterais (sem cobrir o rosto da carta!)
       if (has('force') || has('atk')) {
@@ -1098,6 +1188,10 @@
         if (p.r2) { this.statusGroup.remove(p.r2.m); p.r2.geo.dispose(); p.r2.mat.dispose(); }
         if (p.dome) { this.statusGroup.remove(p.dome); p.domeGeo.dispose(); p.domeMat.dispose(); }
         (p.wisps || p.stars || []).forEach((w) => { this.statusGroup.remove(w.sp); w.mat.dispose(); });
+        (p.bubbles || []).forEach((b) => { this.statusGroup.remove(b.m); b.mat.dispose(); });
+        if (p.bubbles && p.bubbles[0]) p.bubbles[0].geo.dispose();
+        if (p.ring2) { this.statusGroup.remove(p.ring2.m); p.ring2.geo.dispose(); p.ring2.mat.dispose(); }
+        if (p.r3) { this.statusGroup.remove(p.r3.m); p.r3.geo.dispose(); p.r3.mat.dispose(); }
       });
       this.statusParts = [];
       this.statusSig = '';
@@ -1107,42 +1201,56 @@
       for (let i = 0; i < this.statusParts.length; i++) {
         const p = this.statusParts[i];
         if (p.kind === 'poison') {
-          p.ring.mat.opacity = 0.35 + 0.22 * Math.sin(tt * 3.1);
+          p.ring.m.rotation.y = tt * 0.85;
+          p.ring.mat.opacity = 0.52 + 0.32 * Math.sin(tt * 3.6);
+          if (p.ring2) { p.ring2.m.rotation.y = -tt * 1.25; p.ring2.mat.opacity = 0.42 + 0.25 * Math.cos(tt * 4.2); }
           p.wisps.forEach((w) => {
-            const c = (tt * 0.65 + w.ph) % 1;
-            const rad = 0.62 + Math.sin(c * Math.PI) * 0.32;
-            w.sp.position.set(Math.cos(w.ang + tt) * p.w * 0.42 * rad, 0.08 + c * 1.15, Math.sin(w.ang + tt) * p.h * 0.42 * rad);
-            w.mat.opacity = Math.sin(c * Math.PI) * 0.85;
-          });
-        } else if (p.kind === 'burn') {
-          p.ring.mat.opacity = 0.48 + 0.28 * Math.sin(tt * 9.5);
-          p.wisps.forEach((w) => {
-            const c = (tt * 1.25 + w.ph) % 1;
-            w.sp.position.set(w.side * (p.w * 0.48 + Math.sin(tt * 10 + w.ph) * 0.08), 0.08 + c * 1.35, w.zf);
-            const sc = (1 - c * 0.6) * 0.56;
-            w.sp.scale.set(sc, sc * 1.25, 1);
+            const c = (tt * 0.72 + w.ph) % 1;
+            const rad = 0.65 + Math.sin(c * Math.PI) * 0.38;
+            w.sp.position.set(Math.cos(w.ang + tt * 1.1) * p.w * 0.44 * rad, 0.08 + c * 1.45, Math.sin(w.ang + tt * 1.1) * p.h * 0.44 * rad);
+            const sc = 0.42 + Math.sin(c * Math.PI) * 0.36;
+            w.sp.scale.set(sc, sc, 1);
             w.mat.opacity = Math.sin(c * Math.PI) * 0.92;
           });
+          (p.bubbles || []).forEach((b) => {
+            const c = (tt * 0.88 + b.ph) % 1;
+            b.m.position.set(b.ox + Math.sin(tt * 4 + b.ph) * 0.08, 0.08 + c * 1.18, b.oz);
+            const sc = c < 0.85 ? (0.45 + c * 1.05) : Math.max(0.05, (1 - c) * 9);
+            b.m.scale.setScalar(sc);
+            b.mat.opacity = Math.sin(c * Math.PI) * 0.86;
+          });
+        } else if (p.kind === 'burn') {
+          p.ring.mat.opacity = 0.55 + 0.32 * Math.sin(tt * 10.5);
+          p.wisps.forEach((w) => {
+            const c = (tt * 1.4 + w.ph) % 1;
+            w.sp.position.set(w.side * (p.w * 0.48 + Math.sin(tt * 12 + w.ph) * 0.1), 0.08 + c * 1.55, w.zf);
+            const sc = (1 - c * 0.58) * 0.62;
+            w.sp.scale.set(sc, sc * 1.35, 1);
+            w.mat.opacity = Math.sin(c * Math.PI) * 0.96;
+          });
         } else if (p.kind === 'trance') {
-          p.r1.m.rotation.y = tt * 1.1;
-          p.r2.m.rotation.y = -tt * 1.65;
-          p.r1.m.position.y = 0.24 + Math.sin(tt * 2.2) * 0.08;
-          p.r2.m.position.y = 0.54 + Math.cos(tt * 2.6) * 0.09;
-          p.r1.mat.opacity = 0.52 + 0.22 * Math.sin(tt * 2.5);
-          p.r2.mat.opacity = 0.48 + 0.24 * Math.cos(tt * 3.0);
+          p.r1.m.rotation.y = tt * 1.15;
+          p.r2.m.rotation.y = -tt * 1.75;
+          p.r1.m.position.y = 0.22 + Math.sin(tt * 2.2) * 0.09;
+          p.r2.m.position.y = 0.50 + Math.cos(tt * 2.6) * 0.10;
+          p.r1.mat.opacity = 0.58 + 0.24 * Math.sin(tt * 2.5);
+          p.r2.mat.opacity = 0.52 + 0.26 * Math.cos(tt * 3.0);
+          if (p.r3) { p.r3.m.rotation.y = tt * 2.3; p.r3.m.position.y = 0.78 + Math.sin(tt * 3.1) * 0.08; p.r3.mat.opacity = 0.45 + 0.25 * Math.sin(tt * 3.5); }
         } else if (p.kind === 'stun') {
+          if (p.ring) { p.ring.m.rotation.y = tt * 5.2; p.ring.mat.opacity = 0.35 + 0.35 * Math.abs(Math.sin(tt * 14)); }
           p.stars.forEach((s) => {
-            const a = s.ph + tt * 3.8;
-            s.sp.position.set(Math.cos(a) * p.w * 0.42, 0.62 + Math.sin(a * 2) * 0.14, -p.h * 0.22 + Math.sin(a) * 0.44);
-            const sc = 0.34 + 0.16 * Math.sin(tt * 12 + s.ph);
+            const a = s.ph + tt * 4.4;
+            s.sp.position.set(Math.cos(a) * p.w * 0.44, 0.62 + Math.sin(a * 2) * 0.16, -p.h * 0.20 + Math.sin(a) * 0.46);
+            const sc = 0.38 + 0.18 * Math.sin(tt * 14 + s.ph);
             s.sp.scale.set(sc, sc, 1);
           });
         } else if (p.kind === 'madness') {
-          p.ring.m.rotation.y = -tt * 2.2;
-          p.ring.mat.opacity = 0.4 + 0.35 * Math.abs(Math.sin(tt * 5.2));
+          p.ring.m.rotation.y = -tt * 2.4;
+          p.ring.mat.opacity = 0.48 + 0.38 * Math.abs(Math.sin(tt * 5.5));
+          if (p.ring2) { p.ring2.m.rotation.y = tt * 3.2; p.ring2.mat.opacity = 0.38 + 0.3 * Math.abs(Math.cos(tt * 6.2)); }
           p.wisps.forEach((w) => {
-            const a = w.ph + tt * 2.6;
-            w.sp.position.set(Math.cos(a * 1.7) * p.w * 0.48, 0.22 + Math.abs(Math.sin(tt * 4 + w.ph)) * 0.85, Math.sin(a * 1.3) * p.h * 0.44);
+            const a = w.ph + tt * 3.0;
+            w.sp.position.set(Math.cos(a * 1.7) * p.w * 0.50, 0.20 + Math.abs(Math.sin(tt * 4.5 + w.ph)) * 0.95, Math.sin(a * 1.3) * p.h * 0.46);
           });
         } else if (p.kind === 'force') {
           p.ring.m.rotation.y = tt * 1.1;
@@ -1283,6 +1391,38 @@
       } else {
         this.auraMat.opacity = 0;
         this.edgeMat.emissiveIntensity = 0.14;
+      }
+      // Brilho cortante percorrendo o perímetro da borda das cartas Lendárias periodicamente
+      if (this.legendGlint && !this.faceDown) {
+        const cyc = ((now + this.legendGlint.phase) % 3800) / 3800;
+        if (cyc < 0.78) {
+          const p = cyc / 0.78;
+          const fade = p < 0.1 ? p / 0.1 : (p > 0.88 ? (1 - p) / 0.12 : 1);
+          const w = (this.isActive ? AW : CW) * 0.5;
+          const h = (this.isActive ? AH : CH) * 0.5;
+          const yTop = (this.isActive ? AT : CT) * 0.5 + 0.025;
+          const ptOnBorder = (u) => {
+            const uu = ((u % 1) + 1) % 1;
+            const perim = 4 * (w + h);
+            let d = uu * perim;
+            if (d < 2 * w) return [lerp(-w, w, d / (2 * w)), -h];
+            d -= 2 * w;
+            if (d < 2 * h) return [w, lerp(-h, h, d / (2 * h))];
+            d -= 2 * h;
+            if (d < 2 * w) return [lerp(w, -w, d / (2 * w)), h];
+            d -= 2 * w;
+            return [-w, lerp(h, -h, d / (2 * h))];
+          };
+          const [hx, hz] = ptOnBorder(p);
+          const [tx, tz] = ptOnBorder(p - 0.032);
+          this.legendGlint.headSp.position.set(hx, yTop, hz);
+          this.legendGlint.tailSp.position.set(tx, yTop, tz);
+          this.legendGlint.headMat.opacity = 0.96 * fade;
+          this.legendGlint.tailMat.opacity = 0.68 * fade;
+        } else {
+          this.legendGlint.headMat.opacity = 0;
+          this.legendGlint.tailMat.opacity = 0;
+        }
       }
       this.updateStatuses(now);
     }
@@ -1684,45 +1824,130 @@
         old.dispose();
       }
     }
-    // Animação 3D de energização ao acoplar Carga (espirais elementais luminosas em torno da borda da carta!)
-    chargeSpiral(pos, aff, dur) {
+    // Animação 3D detalhada de inserção de Carga em 3 atos (estilo Mobile em 3D):
+    // Ato 1: ignição no ponto de entrada da afinidade + recuo tátil 3D da carta
+    // Ato 2: dois fluxos elementais opostos percorrem dinamicamente toda a moldura 3D (com forma temática por afinidade)
+    // Ato 3: convergência explosiva no extremo oposto + selamento luminoso na borda
+    chargeSpiral(pos, aff, dur, c3) {
+      aff = aff || 'neu';
+      dur = dur || 760;
       const A = G.AFF[aff] || G.AFF.neu;
       const c1 = hexToInt(A.color), c2 = hexToInt(A.glow || '#ffffff');
-      const count = 28;
+      const hw = ((c3 && c3.isActive) ? AW : CW) * 0.52;
+      const hh = ((c3 && c3.isActive) ? AH : CH) * 0.52;
+      const yBase = pos.y + ((c3 && c3.isActive) ? AT : CT) * 0.5 + 0.08;
+
+      // Trilhas normalizadas [-1..1, -1..1] fiéis às trilhas do mobile para cada afinidade
+      const PATHS = {
+        ign: {
+          s1: [[0, 1], [-0.65, 1], [-1.05, 0.72], [-0.95, 0.35], [-1.08, -0.05], [-0.92, -0.48], [-0.78, -0.92], [0, -1]],
+          s2: [[0, 1], [0.65, 1], [1.05, 0.72], [0.95, 0.35], [1.08, -0.05], [0.92, -0.48], [0.78, -0.92], [0, -1]]
+        },
+        ene: {
+          s1: [[-0.95, -0.95], [-0.35, -1.08], [0.15, -0.9], [0.75, -1.06], [1.02, -0.6], [0.88, -0.15], [1.08, 0.35], [0.92, 0.8], [0.95, 0.95]],
+          s2: [[-0.95, -0.95], [-1.08, -0.42], [-0.88, 0.05], [-1.06, 0.52], [-0.85, 0.96], [-0.28, 1.08], [0.32, 0.9], [0.78, 1.05], [0.95, 0.95]]
+        },
+        occ: {
+          s1: [[0, 1], [-0.62, 1.05], [-1.02, 0.7], [-0.86, 0.24], [-1.06, -0.22], [-0.88, -0.68], [-0.45, -1.02], [0, -1]],
+          s2: [[0, 1], [0.62, 1.05], [1.02, 0.7], [0.86, 0.24], [1.06, -0.22], [0.88, -0.68], [0.45, -1.02], [0, -1]]
+        },
+        sac: {
+          s1: [[0, -1], [-0.82, -1], [-1, -0.82], [-1, 0.82], [-0.82, 1], [0, 1]],
+          s2: [[0, -1], [0.82, -1], [1, -0.82], [1, 0.82], [0.82, 1], [0, 1]]
+        },
+        pri: {
+          s1: [[0, 1], [-0.75, 0.96], [-1.06, 0.56], [-0.9, 0.12], [-1.08, -0.32], [-0.88, -0.78], [0, -1]],
+          s2: [[0, 1], [0.75, 0.96], [1.06, 0.56], [0.9, 0.12], [1.08, -0.32], [0.88, -0.78], [0, -1]]
+        },
+        neu: {
+          s1: [[-1, 0], [-1, -0.85], [-0.85, -1], [0.85, -1], [1, -0.85], [1, 0]],
+          s2: [[-1, 0], [-1, 0.85], [-0.85, 1], [0.85, 1], [1, 0.85], [1, 0]]
+        }
+      };
+      const def = PATHS[aff] || PATHS.neu;
+      const toVecs = (pts) => pts.map(([nx, nz]) => new THREE.Vector3(pos.x + nx * hw, yBase, pos.z + nz * hh));
+      const cA = new THREE.CatmullRomCurve3(toVecs(def.s1));
+      const cB = new THREE.CatmullRomCurve3(toVecs(def.s2));
+      const ignPt = cA.getPoint(0);
+      const sealPt = cA.getPoint(1);
+
       const group = new THREE.Group();
-      group.position.set(pos.x, pos.y + 0.1, pos.z);
-      const parts = [];
       const gTex = this.texFac.getGlowTex();
-      for (let i = 0; i < count; i++) {
-        const mat = new THREE.SpriteMaterial({
-          map: gTex, color: i % 3 === 0 ? c2 : c1,
-          transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
-        });
-        const m = new THREE.Sprite(mat);
+      const mkRibbon = (curve, col, radius) => {
+        const geo = new THREE.TubeGeometry(curve, 36, radius, 6, false);
+        const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+        const m = new THREE.Mesh(geo, mat);
+        geo.setDrawRange(0, 0);
         group.add(m);
-        parts.push({ m, mat, phase: (i / count) * Math.PI * 2, arm: i % 2, hOff: (i / count) });
-      }
+        return { m, geo, mat, maxIdx: geo.index ? geo.index.count : 0 };
+      };
+      const r1Outer = mkRibbon(cA, c1, 0.065);
+      const r2Outer = mkRibbon(cB, c1, 0.065);
+      const r1Core = mkRibbon(cA, 0xffffff, 0.026);
+      const r2Core = mkRibbon(cB, 0xffffff, 0.026);
+
+      const mkHead = (col, sc) => {
+        const mat = new THREE.SpriteMaterial({ map: gTex, color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+        const sp = new THREE.Sprite(mat); sp.scale.set(sc, sc, 1); group.add(sp);
+        return { sp, mat };
+      };
+      const h1 = mkHead(c2, 0.72), h2 = mkHead(c2, 0.72);
+      const ignSp = mkHead(c2, 1.15); ignSp.sp.position.copy(ignPt);
+      const sealSp = mkHead(0xffffff, 1.35); sealSp.sp.position.copy(sealPt); sealSp.mat.opacity = 0;
+
       this.scene.add(group);
-      this.flashLight(pos, A.glow, 4.5, 8.0, dur);
-      this.ring(pos, A.color, 0.9, 3.8, dur);
+      // Ato 1: Ignição na entrada + pulso luminoso
+      this.flashLight(ignPt, A.glow, 4.8, 7.5, dur * 0.45);
+      this.burst(ignPt, { n: 16, colors: [A.color, A.glow, '#ffffff'], spd: 3.2, up: 1.8, dur: Math.round(dur * 0.45) });
+
       const t0 = performance.now();
+      let sealed = false;
       this.add({
         update: (now) => {
           const k = clamp((now - t0) / dur, 0, 1);
-          parts.forEach((p) => {
-            const prog = clamp(k * 1.45 - p.hOff * 0.45, 0, 1);
-            const ang = p.phase + k * Math.PI * (aff === 'ene' ? 5.2 : 3.2) + p.arm * Math.PI;
-            const rx = lerp(1.65, 1.05, prog) + (aff === 'ene' ? (Math.random() - 0.5) * 0.24 : 0);
-            const rz = lerp(2.15, 1.42, prog);
-            const py = aff === 'sac' ? lerp(2.6, 0.08, prog) : lerp(0.08, 2.35, prog);
-            p.m.position.set(Math.cos(ang) * rx, py, Math.sin(ang) * rz);
-            const sc = Math.max(0.05, Math.sin(prog * Math.PI) * 0.72);
-            p.m.scale.set(sc, sc, 1);
-            p.mat.opacity = Math.sin(prog * Math.PI);
+          // Ato 1: flash de ignição
+          ignSp.mat.opacity = k < 0.28 ? Math.sin((k / 0.28) * Math.PI) : 0;
+          ignSp.sp.scale.setScalar(0.6 + k * 1.8);
+
+          // Recuo tátil 3D na carta (como o scale3d do mobile!)
+          if (c3 && !c3.dragging && !c3.anim) {
+            const sc = k < 0.16 ? lerp(1, 0.94, k / 0.16)
+              : k < 0.68 ? lerp(0.94, 1.06, (k - 0.16) / 0.52)
+                : lerp(1.06, 1.0, (k - 0.68) / 0.32);
+            c3.mesh.scale.set(sc, sc, sc);
+          }
+
+          // Ato 2: dois fluxos percorrendo as duas metades da borda 3D
+          const pFlow = clamp((k - 0.08) / 0.60, 0, 1);
+          const fadeOut = k > 0.72 ? clamp(1 - (k - 0.72) / 0.28, 0, 1) : 1;
+          [r1Outer, r2Outer, r1Core, r2Core].forEach((r) => {
+            r.geo.setDrawRange(0, Math.floor(r.maxIdx * pFlow));
+            r.mat.opacity = 0.92 * fadeOut;
           });
+          const pos1 = cA.getPoint(pFlow), pos2 = cB.getPoint(pFlow);
+          h1.sp.position.copy(pos1); h2.sp.position.copy(pos2);
+          h1.mat.opacity = h2.mat.opacity = pFlow > 0 && pFlow < 1 ? 0.98 : 0.45 * fadeOut;
+
+          // Ato 3: Convergência explosiva no extremo oposto
+          if (k >= 0.66 && !sealed) {
+            sealed = true;
+            this.ring(sealPt, A.glow, 0.4, 3.6, Math.round(dur * 0.48));
+            this.flashLight(sealPt, A.glow, 5.5, 9.0, Math.round(dur * 0.42));
+            this.burst(sealPt, { n: 22, colors: ['#ffffff', A.glow, A.color], spd: 4.0, up: 2.2, dur: Math.round(dur * 0.45) });
+          }
+          if (k >= 0.66) {
+            const sk = (k - 0.66) / 0.34;
+            sealSp.mat.opacity = Math.sin(sk * Math.PI);
+            sealSp.sp.scale.setScalar(0.8 + sk * 1.6);
+          }
           return k < 1;
         },
-        dispose: () => { this.scene.remove(group); parts.forEach((p) => p.mat.dispose()); }
+        dispose: () => {
+          this.scene.remove(group);
+          [r1Outer, r2Outer, r1Core, r2Core].forEach((r) => { r.geo.dispose(); r.mat.dispose(); });
+          [h1, h2, ignSp, sealSp].forEach((h) => h.mat.dispose());
+          if (c3 && !c3.dragging) c3.mesh.scale.copy(c3.targetScale);
+        }
       });
     }
     // Coluna de luz 3D (Ascensão / Invocação de Deus)
@@ -3833,7 +4058,7 @@
           this.render();
           const tgtPos = this.worldPosOf(d.target);
           if (srcPos) await this.fx3.orb(srcPos, tgtPos, A.glow, '#ffffff', this.dur(360));
-          this.fx3.chargeSpiral(tgtPos, chAff, this.dur(740));
+          this.fx3.chargeSpiral(tgtPos, chAff, this.dur(760), this.cards3d.get(d.target));
           this.pulseCard(d.target, A.glow);
           this.shakeCard(d.target, 0.16);
           if (d.steal) { this.floatAtUid(d.target, t('d.stolen'), 'txt'); await this.wait(420); }
@@ -4081,10 +4306,32 @@
         case 'cond': {
           this.render(); G.audio.play('cond');
           const pos = this.worldPosOf(d.u);
-          this.fx3.ring(pos, CC[d.k] || '#d07aff', 0.8, 4.0, 560);
-          this.pulseCard(d.u, CC[d.k] || '#d07aff');
+          const col = CC[d.k] || '#39ff14';
+          if (d.k === 'poison') {
+            this.fx3.ring(pos, '#39ff14', 0.6, 4.6, 680);
+            this.fx3.ring(pos, '#16a34a', 1.1, 3.8, 760);
+            this.fx3.burst(pos, { n: 34, colors: ['#39ff14', '#a3ff00', '#16a34a', '#0a4a16'], spd: 2.8, up: 3.4, grav: -1.1, dur: 740 });
+            this.fx3.flashLight(pos, '#39ff14', 5.2, 10, 680);
+          } else if (d.k === 'burn') {
+            this.fx3.ring(pos, '#ff4500', 0.7, 4.4, 620);
+            this.fx3.burst(pos, { n: 32, colors: ['#ff2a00', '#ff7a18', '#ffe066'], spd: 3.2, up: 4.2, grav: -1.4, dur: 640 });
+            this.fx3.flashLight(pos, '#ff5a1f', 5.0, 9.5, 600);
+          } else if (d.k === 'stun') {
+            this.fx3.ring(pos, '#ffe033', 0.6, 4.2, 520);
+            this.fx3.burst(pos, { n: 28, colors: ['#ffe033', '#ffffff', '#f59e0b'], spd: 4.4, up: 2.8, dur: 480 });
+            this.fx3.flashLight(pos, '#ffe033', 5.2, 9.5, 480);
+          } else if (d.k === 'madness') {
+            this.fx3.ring(pos, '#d946ef', 0.7, 4.5, 640);
+            this.fx3.burst(pos, { n: 30, colors: ['#d946ef', '#7e22ce', '#ff2c88'], spd: 3.2, up: 3.0, dur: 660 });
+            this.fx3.flashLight(pos, '#d946ef', 4.8, 9.5, 620);
+          } else {
+            this.fx3.ring(pos, col, 0.8, 4.2, 620);
+            this.fx3.burst(pos, { n: 24, colors: [col, '#c4b5fd', '#ffffff'], spd: 2.2, up: 3.0, dur: 640 });
+            this.fx3.flashLight(pos, col, 4.2, 8.5, 580);
+          }
+          this.pulseCard(d.u, col);
           this.floatAtUid(d.u, G.L(G.COND[d.k]), 'txt');
-          return this.wait(400);
+          return this.wait(440);
         }
         case 'ko': {
           const c3 = this.cards3d.get(d.u);

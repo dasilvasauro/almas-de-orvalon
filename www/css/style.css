@@ -429,12 +429,21 @@ body.induel #bgfx{z-index:2;opacity:.5}
 .pile.low{color:#ff6a5a;animation:lowp 1s ease-in-out infinite}
 @keyframes lowp{50%{opacity:.45}}
 
-/* ===== 1.2: design das cartas ===== */
-.card.a-ign{--ac:#e2582b}.card.a-sac{--ac:#d6a12e}.card.a-occ{--ac:#8e43cf}.card.a-ene{--ac:#3a86e8}.card.a-pri{--ac:#4f9a40}.card.a-neu{--ac:#8d949e}
+/* ===== 1.2: design das cartas (afinidade destacada + Lendárias borderless com brilho cortante) ===== */
+.card.a-ign{--ac:#e2582b;--ac2:#691b0a;--ac-bg:rgba(226,88,43,.16)}
+.card.a-sac{--ac:#dfb23a;--ac2:#6e4b0e;--ac-bg:rgba(223,178,58,.18)}
+.card.a-occ{--ac:#9a4fd6;--ac2:#3b1463;--ac-bg:rgba(154,79,214,.18)}
+.card.a-ene{--ac:#3a86e8;--ac2:#11356e;--ac-bg:rgba(58,134,232,.18)}
+.card.a-pri{--ac:#4fa840;--ac2:#184a16;--ac-bg:rgba(79,168,64,.18)}
+.card.a-neu{--ac:#8e99aa;--ac2:#323945;--ac-bg:rgba(142,153,170,.18)}
 .card .cin>*{position:relative;z-index:1}
-.card.k-creature .cin{background:linear-gradient(180deg,#f4e9cd,#e3d1a7)}
-.card.k-creature .cin::before{content:"";position:absolute;left:0;right:0;top:0;height:2.55em;z-index:0;background:linear-gradient(180deg,var(--ac) 0%,var(--ac) 40%,transparent 100%);opacity:.92}
-.card.k-creature .cname,.card.k-creature .csub{color:#fffaf0;text-shadow:0 1px 2px rgba(0,0,0,.85)}
+.card.k-creature{background:linear-gradient(155deg,var(--ac,#8c6d3f) 0%,var(--ac2,#3a2812) 100%);box-shadow:0 .25em .95em rgba(0,0,0,.7),inset 0 0 0 .08em rgba(255,255,255,.32),0 0 .55em color-mix(in srgb,var(--ac,#8c6d3f) 42%,transparent)}
+.card.k-creature .cin{background:linear-gradient(180deg,color-mix(in srgb,var(--ac,#8c6d3f) 24%,#f5ead0) 0%,#f0e2c0 38%,color-mix(in srgb,var(--ac,#8c6d3f) 18%,#d7c296) 100%);box-shadow:inset 0 0 0 .08em color-mix(in srgb,var(--ac,#8c6d3f) 65%,transparent),inset 0 0 .55em rgba(40,22,10,.45)}
+.card.k-creature .cin::before{content:"";position:absolute;left:0;right:0;top:0;height:2.75em;z-index:0;background:linear-gradient(180deg,var(--ac) 0%,color-mix(in srgb,var(--ac) 82%,#000) 58%,transparent 100%);opacity:.96}
+.card.k-creature .cart{border:.1em solid var(--ac,#4a3216);box-shadow:0 0 0 .05em rgba(255,244,214,.75),0 .12em .4em rgba(0,0,0,.45)}
+.card.k-creature .ctype{background:color-mix(in srgb,var(--ac,#8c6d3f) 20%,transparent);border-radius:.2em;padding:.1em .3em;border-bottom:.07em solid color-mix(in srgb,var(--ac,#8c6d3f) 55%,transparent);color:#2b1c10}
+.card.k-creature .cab{background:color-mix(in srgb,var(--ac,#a11d2c) 14%,rgba(255,255,255,.35));border-left:.26em solid var(--ac,#a11d2c)}
+.card.k-creature .cname,.card.k-creature .csub{color:#fffaf0;text-shadow:0 1px 2px rgba(0,0,0,.9)}
 .card.k-creature .chp{color:#fff;text-shadow:0 1px 2px #000}.card.k-creature .chp small{color:#ffeccc}
 .card.k-effect .cin{background:radial-gradient(circle at 15% 8%,rgba(255,255,255,.55),transparent 40%),repeating-linear-gradient(45deg,rgba(20,110,100,.07) 0 6px,transparent 6px 12px),linear-gradient(180deg,#e4f3ee,#bcdcd1)}
 .card.k-relic .cin{background:repeating-radial-gradient(circle at 50% 40%,rgba(120,20,60,.06) 0 3px,transparent 3px 10px),linear-gradient(180deg,#f3e3e7,#d7b5c0)}
@@ -444,11 +453,17 @@ body.induel #bgfx{z-index:2;opacity:.5}
 .card.r-E{box-shadow:0 0 0 .07em #d6b3ff,0 0 1em rgba(181,124,255,.5),0 .25em .9em rgba(0,0,0,.65)}
 .card.r-E:not(.k-god)::after{content:"";position:absolute;inset:0;border-radius:.6em;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(214,179,255,.5) 48%,transparent 62%);background-size:260% 100%;mix-blend-mode:screen;animation:holo 4.5s linear infinite;z-index:3}
 @property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
-.card.r-L{background:conic-gradient(from var(--ang),#ff9a4d,#ffe08a,#b98aff,#6fe3d6,#ff6a8a,#ff9a4d);animation:ang 6s linear infinite;box-shadow:0 0 1.4em rgba(255,190,110,.55),0 .25em .9em rgba(0,0,0,.65)}
+@property --edge-ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+.card.r-L,.card.legend{background:linear-gradient(155deg,color-mix(in srgb,var(--ac,#e8b84a) 68%,#ffd978) 0%,var(--ac2,#3d1a54) 55%,#23102e 100%);box-shadow:0 0 1.45em color-mix(in srgb,var(--ac,#ffb85c) 60%,rgba(255,210,120,.45)),0 .25em .95em rgba(0,0,0,.78);padding:.22em}
+.card.r-L .cin,.card.legend .cin{padding:.22em .24em .24em;border-radius:.48em}
+.card.r-L:not(.mini) .cart,.card.legend:not(.mini) .cart{aspect-ratio:16/11.8;margin-left:-.38em;margin-right:-.38em;border-radius:0;border-left:0;border-right:0;border-top:.09em solid #ffe08a;border-bottom:.09em solid #ffe08a;box-shadow:0 .12em .45em rgba(0,0,0,.6),0 0 .45em rgba(255,220,130,.45)}
+.card.r-L.mini .cart,.card.legend.mini .cart{margin-left:-.34em;margin-right:-.34em;border-radius:0;border-left:0;border-right:0;border-top:.08em solid #ffe08a;border-bottom:.08em solid #ffe08a}
+.card.r-L::before,.card.legend::before{content:"";position:absolute;inset:-.04em;border-radius:.64em;padding:.16em;pointer-events:none;z-index:5;background:conic-gradient(from var(--edge-ang),transparent 0deg,transparent 298deg,rgba(255,224,138,.45) 322deg,#ffffff 338deg,#ffe27a 348deg,rgba(255,200,90,.25) 356deg,transparent 360deg);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:edgeGlint 3.8s cubic-bezier(.45,.05,.55,.95) infinite;filter:drop-shadow(0 0 .25em rgba(255,240,180,.9))}
 @keyframes ang{to{--ang:360deg}}
-.card.r-L .cart::before{background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%),radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(0,0,0,.5));background-size:300% 100%,auto;animation:holo 3.2s linear infinite}
-.card.variant{--kc:#5fc9c0;--kc2:#1d3f52}
-.card.variant .cin{box-shadow:inset 0 0 0 .1em rgba(95,201,192,.7),inset 0 0 .5em rgba(80,50,20,.45)}
+@keyframes edgeGlint{0%{--edge-ang:0deg;opacity:0}8%{opacity:1}76%{--edge-ang:360deg;opacity:1}86%{--edge-ang:360deg;opacity:0}100%{--edge-ang:360deg;opacity:0}}
+.card.r-L .cart::before,.card.legend .cart::before{background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%),radial-gradient(120% 90% at 50% 45%,transparent 58%,rgba(0,0,0,.45));background-size:300% 100%,auto;animation:holo 3.6s linear infinite}
+.card.variant{box-shadow:0 0 0 .08em rgba(95,201,192,.78),0 .25em .95em rgba(0,0,0,.72)}
+.card.variant .cin{box-shadow:inset 0 0 0 .11em rgba(95,201,192,.75),inset 0 0 .5em rgba(80,50,20,.45)}
 .cbadge.var{left:auto;right:.2em;top:auto;bottom:.2em;background:linear-gradient(90deg,#5fc9c0,#c6f3ff);color:#062320}
 /* ===== mão em leque (alcança todas as cartas) ===== */
 .hand{overflow:visible!important;touch-action:none;justify-content:center}
@@ -1767,3 +1782,20 @@ body.induel .bgglow{display:none}
 .rwheel.big .rnode.t3{width:42px;height:42px;font-size:1.15rem}
 .rnode.req-lock{opacity:.38;filter:saturate(.4)}
 .rnode.on{box-shadow:0 0 16px #c084fc,0 0 0 2px #f0abfc!important;border-color:#f0abfc!important}
+
+/* ---------- Seletor Visual de Cartas no Mercado (estilo Coleção) ---------- */
+.mkt-pick-btn{display:flex;align-items:center;gap:.6rem;width:100%;padding:.45rem .6rem;border-radius:.65rem;border:1px solid var(--line);background:rgba(20,14,28,.85);color:var(--bone);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.mkt-pick-btn:hover{border-color:var(--gold);background:rgba(201,162,78,.09)}
+.mkt-pick-btn-info{min-width:0;display:flex;flex-direction:column;gap:.1rem}
+.mkt-pick-btn-info b{font-size:.94rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mkt-picker-modal{display:flex;flex-direction:column;gap:.65rem;width:min(860px,88vw);max-width:100%}
+.mkt-pick-bar{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.mkt-pick-bar .field{margin:0;min-width:130px}
+.mkt-pick-bar .field.grow{flex:1 1 200px}
+.mkt-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:.65rem;max-height:58vh;overflow-y:auto;padding:.35rem;border-radius:.7rem;background:rgba(0,0,0,.24);border:1px solid rgba(201,162,78,.18)}
+.mkt-pick-item{display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:.35rem;border-radius:.65rem;border:1px solid transparent;background:rgba(255,255,255,.02);cursor:pointer;transition:transform .14s,border-color .14s,background .14s}
+.mkt-pick-item:hover{transform:translateY(-2px);border-color:var(--gold);background:rgba(201,162,78,.09)}
+.mkt-pick-item.sel{border-color:var(--gold2);background:rgba(201,162,78,.16);box-shadow:0 0 14px rgba(201,162,78,.32)}
+.mkt-pick-cardwrap{position:relative;display:inline-flex}
+.mkt-pick-own{position:absolute;top:4px;right:4px;padding:.1em .45em;border-radius:99px;background:rgba(12,8,18,.88);border:1px solid var(--gold);color:var(--gold2);font-family:var(--sc);font-size:.72rem;font-weight:700;z-index:3}
+.mkt-pick-meta{display:flex;align-items:center;justify-content:center;gap:.35rem;width:100%;font-size:.82rem}
