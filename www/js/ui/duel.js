@@ -1077,6 +1077,7 @@
         case 'ability': txt = t('m.ability', { c: n(a.u) }); break;
         case 'retreat': txt = t('m.retreat', { c: n(g.P[p].active), b: n(a.target) }); break;
         case 'attack': {
+          if (G.HandCursor && d.p === this.localP) G.HandCursor.triggerAttack(900);
           const act = g.P[p].active; const atk = g.c(act).attacks[a.i]; const info = s.info || G.AIH.attackScore(g, p, a.i);
           const pv = g.previewAttack(act, a.i);
           txt = (info.ko ? t('m.attackKO', { a: G.L(atk.name), d: info.dmg, c: n(info.target), k: G.AIH.prizesFor(g, info.target) }) : t('m.attack', { a: G.L(atk.name), d: info.dmg, c: info.target ? n(info.target) : '' })) + (pv.weak ? ' ' + t('m.weak') : '');
@@ -1265,7 +1266,7 @@
     mcircle(n, color) { if (!n) return; const [x, y] = this.center(n); this.mcircleXY(x, y, color); }
     async outro(r) {
       const win = this.cfg.spectate ? null : (r.winner === this.localP ? true : r.winner === 1 - this.localP ? false : null);
-      document.body.classList.remove('cur-wait', 'cur-target');
+      document.body.classList.remove('cur-wait', 'cur-target', 'cur-hold', 'cur-attack');
       this.root.classList.add('ending');
       const title = this.cfg.spectate ? (r.winner != null ? t('log.win', { name: this.g.P[r.winner].name }) : t('res.draw')) : (win === true ? t('res.win') : win === false ? t('res.lose') : t('res.draw'));
       this.root.appendChild(el('div.endban', el('h1.' + (win === false ? 'lose' : 'win'), title), el('small', t('reason' + (win === true ? 'W.' : win === false ? 'L.' : '.') + (r.reason || 'prizes')))));
