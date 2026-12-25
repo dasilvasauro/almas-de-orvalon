@@ -456,18 +456,21 @@ body.induel #bgfx{z-index:2;opacity:.5}
 @property --edge-ang{syntax:'<angle>';initial-value:0deg;inherits:false}
 .card.r-L,.card.legend{background:linear-gradient(155deg,color-mix(in srgb,var(--ac,#e8b84a) 68%,#ffd978) 0%,var(--ac2,#3d1a54) 55%,#23102e 100%);box-shadow:0 0 1.45em color-mix(in srgb,var(--ac,#ffb85c) 60%,rgba(255,210,120,.45)),0 .25em .95em rgba(0,0,0,.78);padding:.22em}
 .card.r-L .cin,.card.legend .cin{padding:.22em .24em .24em;border-radius:.48em}
-/* Lendárias & Épicas (Full-Art): arte ocupa a carta TODA por baixo, com fade elegante + painel translúcido com blur para máxima legibilidade */
+/* Lendárias & Épicas (Full-Art): fundo ambiente com blur preenchendo 100% da carta + arte nítida sem cortes excessivos fundida com máscara suave + painel translúcido compacto */
 .card.fullart{padding:.22em}
 .card.fullart .cin{background:#0c0712!important;padding:.24em;border-radius:.46em}
-.card.fullart .cin::before{height:2.45em;opacity:.88;z-index:1}
-.card.fullart .cbg-img{position:absolute!important;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 24%;z-index:0!important;pointer-events:none;display:block}
-.card.fullart .cbg-fade{position:absolute!important;inset:0;z-index:0!important;pointer-events:none;background:linear-gradient(180deg,rgba(10,6,18,.62) 0%,rgba(10,6,18,.08) 18%,rgba(10,6,18,.04) 44%,rgba(10,6,18,.78) 60%,rgba(8,5,14,.92) 100%)}
-.card.fullart .cart{background:transparent!important;border:0!important;box-shadow:none!important;margin-left:0!important;margin-right:0!important}
+.card.fullart .cin::before{height:2.35em;opacity:.82;z-index:1}
+.card.fullart .cbg-blur{position:absolute!important;inset:-6%;width:112%;height:112%;object-fit:cover;object-position:50% 45%;filter:blur(13px) saturate(1.28) brightness(.72);z-index:0!important;pointer-events:none;display:block}
+.card.fullart .cbg-img{position:absolute!important;left:0;top:4%;width:100%;height:71%;object-fit:cover;object-position:50% 22%;z-index:0!important;pointer-events:none;display:block;-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 10%,#000 76%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0%,#000 10%,#000 76%,transparent 100%)}
+.card.fullart.mini .cbg-img{top:0;height:100%;-webkit-mask-image:none;mask-image:none}
+.card.fullart .cbg-fade{position:absolute!important;inset:0;z-index:0!important;pointer-events:none;background:linear-gradient(180deg,rgba(10,6,18,.56) 0%,rgba(10,6,18,.04) 17%,rgba(10,6,18,.02) 52%,rgba(10,6,18,.58) 72%,rgba(8,5,14,.86) 100%)}
+.card.fullart .cart{background:transparent!important;border:0!important;box-shadow:none!important;margin-left:0!important;margin-right:0!important;flex:1 1 auto;min-height:36%;aspect-ratio:auto!important}
+.card.fullart.mini .cart{aspect-ratio:4/3.6!important;min-height:0}
 .card.fullart .cart::before{display:none!important}
 .card.fullart .cname,.card.fullart .csub{color:#fffaf0!important;text-shadow:0 1px 3px rgba(0,0,0,.95)}
 .card.fullart .chp{color:#fff!important;text-shadow:0 1px 3px #000}.card.fullart .chp small{color:#ffe6a8!important}
-.card.fullart .ctype{background:rgba(12,7,20,.64);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border-radius:.22em;padding:.12em .32em;border:.06em solid color-mix(in srgb,var(--ac,#e7c873) 55%,rgba(255,255,255,.22));color:#f2e6cc}
-.card.fullart .cbody{background:rgba(10,6,18,.68);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);border-radius:.28em;padding:.24em .28em;border:.06em solid rgba(255,230,170,.24)}
+.card.fullart .ctype{background:rgba(12,7,20,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:.22em;padding:.12em .32em;border:.06em solid color-mix(in srgb,var(--ac,#e7c873) 55%,rgba(255,255,255,.22));color:#f2e6cc}
+.card.fullart .cbody{flex:0 1 auto!important;background:rgba(10,6,18,.64);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:.28em;padding:.24em .28em;border:.06em solid rgba(255,230,170,.24)}
 .card.fullart .cab{background:color-mix(in srgb,var(--ac,#c98bff) 26%,rgba(14,8,24,.72));border-left:.26em solid color-mix(in srgb,var(--ac,#ffd978) 85%,#fff);color:#f4ead4}
 .card.fullart .cab b{color:#ffe08a}
 .card.fullart .catk .an{color:#fff8e8;text-shadow:0 1px 2px rgba(0,0,0,.85)}

@@ -76,6 +76,7 @@
     const reg = c.region ? G.L(G.REGIONS[c.region].name) : '';
     const type = el('div.ctype', el('span', G.kindLabel(c) + (c.kind === 'creature' ? ' · ' + G.L(G.AFF[c.aff]) : '')), el('span', reg));
     const cin = el('div.cin',
+      isFullArt ? el('img.cbg-blur', { src: G.artUrl(c.art), alt: '', loading: o.grid ? 'lazy' : 'eager', decoding: 'async', draggable: 'false' }) : null,
       isFullArt ? el('img.cbg-img', { src: G.artUrl(c.art), alt: '', loading: o.grid ? 'lazy' : 'eager', decoding: 'async', draggable: 'false' }) : null,
       isFullArt ? el('div.cbg-fade') : null,
       head
