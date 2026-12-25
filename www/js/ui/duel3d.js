@@ -3723,7 +3723,7 @@
             c3.mesh.scale.set(1.06, 1.06, 1.06);
             if (G.HandCursor && G.HandCursor.setHoldAnchor) {
               c3.mesh.updateMatrixWorld();
-              const corner = new THREE.Vector3(CW * 0.46, 0.04, CH * 0.44).applyMatrix4(c3.mesh.matrixWorld);
+              const corner = new THREE.Vector3(CW * 0.50, 0.04, CH * 0.48).applyMatrix4(c3.mesh.matrixWorld);
               corner.project(this.camera);
               const rect = dom.getBoundingClientRect();
               G.HandCursor.setHoldAnchor(rect.left + (corner.x * 0.5 + 0.5) * rect.width, rect.top + (-corner.y * 0.5 + 0.5) * rect.height);
