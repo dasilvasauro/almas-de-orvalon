@@ -555,13 +555,18 @@
 
       const borderCol = isLeg ? '#ffd978' : ac;
 
-      // Nome grande e nítido
+      // Nome grande e nítido (ajusta fonte antes de truncar para nunca cortar nomes longos!)
       const lightHead = c.kind === 'creature' || c.kind === 'charge';
       ctx.fillStyle = lightHead ? (isLeg ? '#fff5cc' : '#fffaf0') : '#1d140c';
-      ctx.font = '700 31px "Grenze Gotisch", Georgia, serif';
       ctx.textBaseline = 'middle';
       const nm = G.L(c.name) || cardId;
       const maxNameW = c.kind === 'creature' ? W - 210 : W - 96;
+      let nmSize = 31;
+      ctx.font = `700 ${nmSize}px "Grenze Gotisch", Georgia, serif`;
+      while (nmSize > 21 && ctx.measureText(nm).width > maxNameW) {
+        nmSize -= 2;
+        ctx.font = `700 ${nmSize}px "Grenze Gotisch", Georgia, serif`;
+      }
       let drawNm = nm;
       while (drawNm.length > 4 && ctx.measureText(drawNm).width > maxNameW) drawNm = drawNm.slice(0, -1);
       if (drawNm !== nm) drawNm = drawNm.trim() + '…';
@@ -593,13 +598,23 @@
         ctx.textAlign = 'left';
       }
 
-      // 4. Moldura da Arte — Lendárias expandem ignorando parte das bordas laterais e ocupam mais espaço!
+      // 4. Moldura da Arte — Lendárias expandem ignorando parte das bordas laterais e adaptam altura à densidade do texto!
+      const isAtk3Card = c.kind === 'creature' && (c.attacks || []).length >= 3;
+      let bodyDense = 0;
+      if (c.kind === 'creature' && !isBoardTok) {
+        let sc = (c.attacks || []).length * 44;
+        if (c.ab) sc += 34 + (G.abilityText(c.ab, G.lang) || '').length * 0.72;
+        (c.attacks || []).forEach((a) => { sc += (G.attackText(a, G.lang) || '').length * 0.68; });
+        bodyDense = (isAtk3Card || sc > 205) ? 2 : (sc > 142 ? 1 : 0);
+      }
       const artX = isLeg ? 4 : (inX + 10);
       const artY = inY + headH + 2;
       const artW = isLeg ? (W - 8) : (inW - 20);
       const artH = isBoardTok
-        ? (isLeg ? 392 : 362)
-        : (c.kind === 'creature' ? (isLeg ? 338 : 298) : 332);
+        ? (isAtk3Card ? (isLeg ? 356 : 338) : (isLeg ? 380 : 356))
+        : (c.kind === 'creature'
+          ? (bodyDense === 2 ? (isLeg ? 248 : 238) : bodyDense === 1 ? (isLeg ? 278 : 268) : (isLeg ? 316 : 294))
+          : 332);
       ctx.fillStyle = '#0c0712';
       ctx.fillRect(artX, artY, artW, artH);
 
@@ -745,43 +760,54 @@
           ctx.fillText((G.kindLabel ? G.kindLabel(c) : '') + ' · ' + G.L(A), inX + 20, cy + 13);
           cy += 30;
         }
-        let ty = cy + 12;
+        let ty = cy + (bodyDense === 2 ? 8 : 11);
         if (c.kind === 'creature') {
+          const abFs = bodyDense === 2 ? 15 : (bodyDense === 1 ? 17 : 19);
+          const abLh = bodyDense === 2 ? 17 : (bodyDense === 1 ? 19 : 21);
+          const anFs = bodyDense === 2 ? 17 : (bodyDense === 1 ? 19 : 21);
+          const adFs = bodyDense === 2 ? 19 : (bodyDense === 1 ? 21 : 23);
+          const atFs = bodyDense === 2 ? 14 : (bodyDense === 1 ? 15.5 : 17);
+          const atLh = bodyDense === 2 ? 15.5 : (bodyDense === 1 ? 17.5 : 19);
+          const atkStep = bodyDense === 2 ? 19 : (bodyDense === 1 ? 21 : 24);
+          const orbR = bodyDense === 2 ? 6.5 : 7.5;
+          const orbGap = bodyDense === 2 ? 15 : 18;
           if (c.ab) {
-            ctx.fillStyle = ac;
-            ctx.fillRect(inX + 14, ty - 11, 5, 44);
+            const abStart = ty - 9;
             ctx.fillStyle = '#6e1420';
-            ctx.font = '700 19px "Alegreya Sans", sans-serif';
-            ty = this.wrapText(ctx, t('gift') + ': ' + G.L(c.ab.name) + ' — ' + G.abilityText(c.ab, G.lang), inX + 26, ty, inW - 42, 22, 3) + 6;
+            ctx.font = `700 ${abFs}px "Alegreya Sans", sans-serif`;
+            const abEnd = this.wrapText(ctx, t('gift') + ': ' + G.L(c.ab.name) + ' — ' + G.abilityText(c.ab, G.lang), inX + 26, ty, inW - 42, abLh, bodyDense === 2 ? 2 : 3);
+            ctx.fillStyle = ac;
+            ctx.fillRect(inX + 14, abStart, 5, Math.max(20, abEnd - abStart - 2));
+            ty = abEnd + (bodyDense === 2 ? 5 : 7);
           }
           (c.attacks || []).forEach((atk) => {
-            if (ty > H - inY - 36) return;
-            let ox = inX + 24;
+            if (ty > H - inY - 14) return;
+            let ox = inX + 22;
             (atk.cost || []).forEach((ca) => {
               const aa = G.AFF[ca] || G.AFF.neu;
               ctx.fillStyle = aa.color;
-              ctx.beginPath(); ctx.arc(ox, ty, 8, 0, Math.PI * 2); ctx.fill();
-              ox += 19;
+              ctx.beginPath(); ctx.arc(ox, ty, orbR, 0, Math.PI * 2); ctx.fill();
+              ox += orbGap;
             });
             ctx.fillStyle = '#1b110c';
-            ctx.font = '700 21px "Alegreya Sans", sans-serif';
-            ctx.fillText(G.L(atk.name), ox + 6, ty + 1);
+            ctx.font = `700 ${anFs}px "Alegreya Sans", sans-serif`;
+            ctx.fillText(G.L(atk.name), ox + 5, ty + 1);
             let dmgStr = atk.dmg ? String(atk.dmg) : '';
             if (atk.fx && atk.fx.some((f) => f.t === 'coins')) dmgStr = atk.dmg ? atk.dmg + '+' : atk.fx.find((f) => f.t === 'coins').v + '×';
             else if (atk.fx && atk.dmg && atk.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance', 'perHeat'].includes(f.t))) dmgStr += '+';
             if (dmgStr) {
               ctx.textAlign = 'right'; ctx.fillStyle = '#7d2018';
-              ctx.font = '700 23px "Alegreya Sans", sans-serif';
+              ctx.font = `700 ${adFs}px "Alegreya Sans", sans-serif`;
               ctx.fillText(dmgStr, W - inX - 18, ty + 1);
               ctx.textAlign = 'left';
             }
-            ty += 24;
+            ty += atkStep;
             const desc = G.attackText ? G.attackText(atk, G.lang) : '';
-            if (desc && ty < H - inY - 24) {
-              ctx.fillStyle = '#3b2b1c'; ctx.font = '500 17px "Alegreya Sans", sans-serif';
-              ty = this.wrapText(ctx, desc, inX + 18, ty, inW - 36, 19, 2) + 7;
+            if (desc && ty < H - inY - 14) {
+              ctx.fillStyle = '#3b2b1c'; ctx.font = `500 ${atFs}px "Alegreya Sans", sans-serif`;
+              ty = this.wrapText(ctx, desc, inX + 18, ty, inW - 36, atLh, 2) + (bodyDense === 2 ? 4 : 6);
             } else {
-              ty += 9;
+              ty += (bodyDense === 2 ? 5 : 8);
             }
           });
         } else {

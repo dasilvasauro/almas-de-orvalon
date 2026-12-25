@@ -456,8 +456,24 @@ body.induel #bgfx{z-index:2;opacity:.5}
 @property --edge-ang{syntax:'<angle>';initial-value:0deg;inherits:false}
 .card.r-L,.card.legend{background:linear-gradient(155deg,color-mix(in srgb,var(--ac,#e8b84a) 68%,#ffd978) 0%,var(--ac2,#3d1a54) 55%,#23102e 100%);box-shadow:0 0 1.45em color-mix(in srgb,var(--ac,#ffb85c) 60%,rgba(255,210,120,.45)),0 .25em .95em rgba(0,0,0,.78);padding:.22em}
 .card.r-L .cin,.card.legend .cin{padding:.22em .24em .24em;border-radius:.48em}
-.card.r-L:not(.mini) .cart,.card.legend:not(.mini) .cart{aspect-ratio:16/11.8;margin-left:-.38em;margin-right:-.38em;border-radius:0;border-left:0;border-right:0;border-top:.09em solid #ffe08a;border-bottom:.09em solid #ffe08a;box-shadow:0 .12em .45em rgba(0,0,0,.6),0 0 .45em rgba(255,220,130,.45)}
+.card.r-L:not(.mini) .cart,.card.legend:not(.mini) .cart{aspect-ratio:16/10.6;margin-left:-.38em;margin-right:-.38em;border-radius:0;border-left:0;border-right:0;border-top:.09em solid #ffe08a;border-bottom:.09em solid #ffe08a;box-shadow:0 .12em .45em rgba(0,0,0,.6),0 0 .45em rgba(255,220,130,.45)}
 .card.r-L.mini .cart,.card.legend.mini .cart{margin-left:-.34em;margin-right:-.34em;border-radius:0;border-left:0;border-right:0;border-top:.08em solid #ffe08a;border-bottom:.08em solid #ffe08a}
+.card.long-name .cname{font-size:.88em}
+.card.xlong-name .cname{font-size:.76em}
+.card.dense:not(.mini) .cart,.card.r-L.dense:not(.mini) .cart,.card.legend.dense:not(.mini) .cart{aspect-ratio:16/9.1}
+.card.dense .cbody{font-size:.53em;gap:.13em;line-height:1.12}
+.card.dense .cab{padding:.12em .26em;line-height:1.1}
+.card.dense .catk .an{font-size:1.16em}
+.card.dense .catk .ad{font-size:1.48em}
+.card.dense .cflav{font-size:.45em;line-height:1.08}
+.card.xdense:not(.mini) .cart,.card.r-L.xdense:not(.mini) .cart,.card.legend.xdense:not(.mini) .cart,.card.atk3:not(.mini) .cart,.card.r-L.atk3:not(.mini) .cart,.card.legend.atk3:not(.mini) .cart{aspect-ratio:16/8.0}
+.card.xdense .cbody,.card.atk3 .cbody{font-size:.47em;gap:.1em;line-height:1.08}
+.card.xdense .cab,.card.atk3 .cab{padding:.1em .24em;line-height:1.08}
+.card.xdense .catk,.card.atk3 .catk{gap:.04em .28em}
+.card.xdense .catk .an,.card.atk3 .catk .an{font-size:1.14em}
+.card.xdense .catk .ad,.card.atk3 .catk .ad{font-size:1.42em}
+.card.xdense .catk .at,.card.atk3 .catk .at{line-height:1.06}
+.card.xdense .cflav,.card.atk3 .cflav{display:none}
 .card.r-L::before,.card.legend::before{content:"";position:absolute;inset:-.04em;border-radius:.64em;padding:.16em;pointer-events:none;z-index:5;background:conic-gradient(from var(--edge-ang),transparent 0deg,transparent 298deg,rgba(255,224,138,.45) 322deg,#ffffff 338deg,#ffe27a 348deg,rgba(255,200,90,.25) 356deg,transparent 360deg);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:edgeGlint 3.8s cubic-bezier(.45,.05,.55,.95) infinite;filter:drop-shadow(0 0 .25em rgba(255,240,180,.9))}
 @keyframes ang{to{--ang:360deg}}
 @keyframes edgeGlint{0%{--edge-ang:0deg;opacity:0}8%{opacity:1}76%{--edge-ang:360deg;opacity:1}86%{--edge-ang:360deg;opacity:0}100%{--edge-ang:360deg;opacity:0}}
