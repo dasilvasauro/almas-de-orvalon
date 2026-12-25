@@ -468,6 +468,33 @@
     const shRgb = hexToRgb(skin.sh);
     const hiRgb = hexToRgb(skin.hi);
 
+    // Indicador preciso da ponta do cursor (hotspot exato em (-14, -24) para facilitar cliques enquanto aguarda o turno!)
+    ctx.save();
+    const hx = -14, hy = -24;
+    const hp = 0.85 + 0.15 * Math.sin(t * 5.0);
+    const hg = ctx.createRadialGradient(hx, hy, 0.5, hx, hy, 8.5 * hp);
+    hg.addColorStop(0, 'rgba(255, 240, 185, 0.92)');
+    hg.addColorStop(0.45, 'rgba(225, 178, 78, 0.40)');
+    hg.addColorStop(1, 'rgba(225, 178, 78, 0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 8.5 * hp, 0, Math.PI * 2);
+    ctx.fill();
+    // Ponta nítida estilo cursor dourado de Orvalon apontando exatamente para o ponto de clique
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(hx + 7.5, hy + 5.2);
+    ctx.lineTo(hx + 3.6, hy + 5.8);
+    ctx.lineTo(hx + 2.2, hy + 9.4);
+    ctx.closePath();
+    ctx.fillStyle = '#fff3c4';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(42, 24, 12, 0.85)';
+    ctx.lineWidth = 1.05;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+
     // Sombra macia da mão repousada sobre a mesa
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.34)';
@@ -814,6 +841,10 @@
             }
             tx = ax - sz * 0.5;
             ty = ay - sz * 0.5;
+          } else if (poseKey === 'wait') {
+            // Alinha o ponto de clique exatamente na ponta do indicador dourado (-14 * sc, -24 * sc)
+            tx = this.mx - (sz * 0.5 - 14 * sc);
+            ty = this.my - (sz * 0.5 - 24 * sc);
           } else {
             // Ponta do indicador fica em (-12 * sc, -42 * sc) relativo ao centro do canvas
             tx = this.mx - (sz * 0.5 - 12 * sc);
