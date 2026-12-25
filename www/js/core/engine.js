@@ -784,7 +784,11 @@
       this.busy = true;
       try {
         switch (a.type) {
-          case 'bench': await this.doBench(p, a.u); if (this.rk(p, 'instinct') && !this.rs(p).instinct) { this.rs(p).instinct = 1; await this.draw(p, 1); } if (this.rk(p, 'packKing') && !this.rs(p).packKing && this.P[p].bench.length >= 4) { this.rs(p).packKing = 1; await this.draw(p, 2); } break;
+          case 'bench':
+            await this.doBench(p, a.u);
+            if (this.rk(p, 'instinct') && !this.rs(p).instinct) { this.rs(p).instinct = 1; await this.triggerRune(p, 'instinct', '+1 carta', a.u); await this.draw(p, 1); }
+            if (this.rk(p, 'packKing') && !this.rs(p).packKing && this.P[p].bench.length >= 4) { this.rs(p).packKing = 1; await this.triggerRune(p, 'packKing', '+2 cartas', a.u); await this.draw(p, 2); }
+            break;
           case 'ascend': await this.doAscend(p, a.u, a.target); break;
           case 'attach': await this.doAttach(p, a.u, a.target); break;
           case 'relic': await this.doRelic(p, a.u, a.target); break;
@@ -1500,7 +1504,7 @@
             if (tr.triggered && tr.dmg != null) dealt = tr.dmg;
           }
           await this.emit('hit', { from: att, to: target, v: dealt, weak: r.weak, res: r.res, aff: this.c(att).aff, base, atkIdx: i });
-          { const S = this.rs(p); S.struck = 1; if (S.veng === 1) S.veng = 2; if (S.phoenixReady === 1) S.phoenixReady = 2; if (this.rk(p, 'charged') && (this.inst[att].att || []).length >= 4) S.charged = 1; if (this.rk(p, 'dread') && this.hasCond(target, 'poison')) S.dread = 1; if (this.rk(p, 'bloodlust') && (this.inst[target].dmg || 0) > 0) S.bloodTurn = this.turn; if (this.rk(p, 'supernova') && (this.inst[att].att || []).length >= 4 && (S.supernova || 0) < 2) { S.supernova = (S.supernova || 0) + 1; await this.draw(p, 1); } if (this.rk(p, 'wither') && this.P[1 - p].hand.length >= 3 && (S.wither || 0) < 2) S.wither = (S.wither || 0) + 1; if (this.relic(att) && this.rk(p, 'relicEdge')) this.inst[att].relicEdged = 1; if (dealt > 0) this.rs(this.inst[target].owner).shielded = 1; }
+          { const S = this.rs(p); S.struck = 1; if (S.veng === 1) S.veng = 2; if (S.phoenixReady === 1) S.phoenixReady = 2; if (this.rk(p, 'charged') && (this.inst[att].att || []).length >= 4) S.charged = 1; if (this.rk(p, 'dread') && this.hasCond(target, 'poison')) S.dread = 1; if (this.rk(p, 'bloodlust') && (this.inst[target].dmg || 0) > 0) S.bloodTurn = this.turn; if (this.rk(p, 'supernova') && (this.inst[att].att || []).length >= 4 && (S.supernova || 0) < 2) { S.supernova = (S.supernova || 0) + 1; await this.triggerRune(p, 'supernova', '+1 carta', att); await this.draw(p, 1); } if (this.rk(p, 'wither') && this.P[1 - p].hand.length >= 3 && (S.wither || 0) < 2) S.wither = (S.wither || 0) + 1; if (this.relic(att) && this.rk(p, 'relicEdge')) this.inst[att].relicEdged = 1; if (dealt > 0) this.rs(this.inst[target].owner).shielded = 1; }
           if (dealt > 0) this.placeDamage(target, dealt);
           this.addLog('dmg', { id: this.inst[target].id, v: dealt, weak: r.weak, res: r.res });
           pl.st.dmg += dealt; pl.st.maxHit = Math.max(pl.st.maxHit, dealt);
@@ -1765,8 +1769,8 @@
       for (const q of [ended, 1 - ended]) {
         const a = this.P[q].active; if (!a) continue;
         const I = this.inst[a];
-        if (this.rk(q, 'cleanse') && !this.rs(q).cleansed && this.anyCond(a)) { this.rs(q).cleansed = 1; I.conds = {}; await this.emit('sync', {}); }
-        if (q === ended && this.rk(q, 'sap') && !this.rs(q).sap && (I.dmg || 0) > 0) { this.rs(q).sap = 1; const h = this.heal(a, 10); if (h) await this.emit('heal', { u: a, v: h }); }
+        if (this.rk(q, 'cleanse') && !this.rs(q).cleansed && this.anyCond(a)) { this.rs(q).cleansed = 1; I.conds = {}; await this.triggerRune(q, 'cleanse', 'Purificado', a); await this.emit('sync', {}); }
+        if (q === ended && this.rk(q, 'sap') && !this.rs(q).sap && (I.dmg || 0) > 0) { this.rs(q).sap = 1; const h = this.heal(a, 10); if (h) { await this.triggerRune(q, 'sap', '+' + h + ' PV', a); await this.emit('heal', { u: a, v: h }); } }
         if (I.conds.poison) { const pv = 20 + this.runeTick(1 - q, 'poison') - (this.rk(q, 'roots') && this.P[q].bench.length >= 4 ? 10 : 0); this.placeDamage(a, pv); this.addLog('poisonTick', { id: I.id }); await this.emit('damage', { u: a, v: pv, placed: true, cond: 'poison' }); }
         if (I.conds.burn) {
           const bv = 20 + this.runeTick(1 - q, 'burn') - (this.rk(q, 'roots') && this.P[q].bench.length >= 4 ? 10 : 0); this.placeDamage(a, bv); this.addLog('burnTick', { id: I.id }); await this.emit('damage', { u: a, v: bv, placed: true, cond: 'burn' });

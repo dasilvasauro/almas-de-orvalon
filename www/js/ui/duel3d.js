@@ -319,6 +319,134 @@
       this.ringTex = this.makeTex(c, false);
       return this.ringTex;
     }
+    // Mandalas / sigilos detalhados desenhados em Canvas 256x256 para Cargas, Runas e Condições 3D
+    getSigilTex(kind) {
+      this._sigils = this._sigils || {};
+      if (this._sigils[kind]) return this._sigils[kind];
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const x = c.getContext('2d');
+      x.clearRect(0, 0, 256, 256);
+      const cx = 128, cy = 128;
+      // Halo difuso de base
+      const bg = x.createRadialGradient(cx, cy, 18, cx, cy, 124);
+      bg.addColorStop(0, 'rgba(255,255,255,0.22)');
+      bg.addColorStop(0.68, 'rgba(255,255,255,0.12)');
+      bg.addColorStop(0.86, 'rgba(255,255,255,0.52)');
+      bg.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = bg; x.fillRect(0, 0, 256, 256);
+
+      x.strokeStyle = '#ffffff'; x.fillStyle = '#ffffff';
+      // Duplo anel externo com traços rúnicos
+      x.lineWidth = 3.2; x.beginPath(); x.arc(cx, cy, 112, 0, Math.PI * 2); x.stroke();
+      x.lineWidth = 1.6; x.setLineDash([8, 6]); x.beginPath(); x.arc(cx, cy, 100, 0, Math.PI * 2); x.stroke();
+      x.setLineDash([]);
+
+      // Glifos orbitais no anel
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const rx = cx + Math.cos(a) * 106, ry = cy + Math.sin(a) * 106;
+        x.save(); x.translate(rx, ry); x.rotate(a + Math.PI / 2);
+        x.lineWidth = 1.8;
+        x.beginPath(); x.moveTo(-4, -3); x.lineTo(0, -6); x.lineTo(4, -3); x.moveTo(0, -6); x.lineTo(0, 5); x.stroke();
+        x.restore();
+      }
+
+      if (kind === 'ign' || kind === 'burn') {
+        // Estrela de 8 línguas de fogo serrilhadas
+        x.lineWidth = 2.6; x.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const r = i % 2 === 0 ? 96 : 52;
+          const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+          if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+        }
+        x.closePath(); x.stroke();
+      } else if (kind === 'ene' || kind === 'stun') {
+        // Raios elétricos ramificados + hexágono de alta voltagem
+        x.lineWidth = 2.5;
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          x.beginPath();
+          x.moveTo(cx + Math.cos(a) * 26, cy + Math.sin(a) * 26);
+          x.lineTo(cx + Math.cos(a + 0.14) * 62, cy + Math.sin(a + 0.14) * 62);
+          x.lineTo(cx + Math.cos(a - 0.12) * 84, cy + Math.sin(a - 0.12) * 84);
+          x.lineTo(cx + Math.cos(a) * 106, cy + Math.sin(a) * 106);
+          x.stroke();
+        }
+        x.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const px = cx + Math.cos(a) * 76, py = cy + Math.sin(a) * 76;
+          if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+        }
+        x.closePath(); x.stroke();
+      } else if (kind === 'occ' || kind === 'madness') {
+        // Pentagrama arcano + lua crescente
+        x.lineWidth = 2.4; x.beginPath();
+        for (let i = 0; i <= 5; i++) {
+          const a = ((i * 2) % 5) / 5 * Math.PI * 2 - Math.PI / 2;
+          const px = cx + Math.cos(a) * 92, py = cy + Math.sin(a) * 92;
+          if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+        }
+        x.stroke();
+        x.beginPath(); x.arc(cx, cy, 44, 0, Math.PI * 2); x.stroke();
+      } else if (kind === 'sac') {
+        // Rosácea de catedral com 12 raios solares
+        x.lineWidth = 2.2;
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          x.beginPath(); x.moveTo(cx + Math.cos(a) * 24, cy + Math.sin(a) * 24); x.lineTo(cx + Math.cos(a) * 98, cy + Math.sin(a) * 98); x.stroke();
+        }
+        x.beginPath(); x.arc(cx, cy, 64, 0, Math.PI * 2); x.stroke();
+      } else if (kind === 'pri') {
+        // Espiral orgânica de raízes e espinhos
+        x.lineWidth = 2.4;
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          x.beginPath();
+          x.moveTo(cx, cy);
+          x.quadraticCurveTo(cx + Math.cos(a + 0.5) * 58, cy + Math.sin(a + 0.5) * 58, cx + Math.cos(a) * 96, cy + Math.sin(a) * 96);
+          x.stroke();
+        }
+      } else if (kind === 'poison') {
+        // Círculo tóxico borbulhante com gotas ácidas e símbolo de perigo biológico
+        x.lineWidth = 3;
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
+          x.beginPath(); x.arc(cx + Math.cos(a) * 42, cy + Math.sin(a) * 42, 34, 0, Math.PI * 2); x.stroke();
+        }
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 + 0.2;
+          const r = 68 + (i % 2) * 22;
+          x.beginPath(); x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 5 + (i % 3) * 3, 0, Math.PI * 2); x.fill();
+        }
+      } else if (kind === 'rune') {
+        // Mandala da Roda dos Cinco (estrela de 5 pontas + anéis arcanos)
+        x.lineWidth = 3;
+        x.beginPath(); x.arc(cx, cy, 78, 0, Math.PI * 2); x.stroke();
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+          const px = cx + Math.cos(a) * 78, py = cy + Math.sin(a) * 78;
+          x.beginPath(); x.arc(px, py, 12, 0, Math.PI * 2); x.fill();
+          const b = ((i + 2) % 5) / 5 * Math.PI * 2 - Math.PI / 2;
+          x.beginPath(); x.moveTo(px, py); x.lineTo(cx + Math.cos(b) * 78, cy + Math.sin(b) * 78); x.stroke();
+        }
+      } else {
+        // Neutra / Transe: bússola arcana de 4 pontas + anéis concêntricos
+        x.lineWidth = 2.6;
+        x.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const r = i % 2 === 0 ? 96 : 36;
+          if (i === 0) x.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+          else x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+        x.closePath(); x.stroke();
+      }
+      const tx = this.makeTex(c, false);
+      this._sigils[kind] = tx;
+      return tx;
+    }
     getAuraTex() {
       if (this.auraTex) return this.auraTex;
       const c = document.createElement('canvas'); c.width = 256; c.height = 356;
@@ -472,7 +600,7 @@
       this[k] = tx;
       return tx;
     }
-    // Pinta a face da carta em alta definição (512x716) — layout 100% uniformizado com a versão clássica (sem bordas pretas, afinidade destacada e Lendárias com arte expandida)!
+    // Pinta a face da carta em alta definição (512x716) — 100% UNIFORME com a Collection (Full-Art em Épicas & Lendárias com fade + painéis translúcidos; subtítulo, badges, ctype, cfoot e cset completos)!
     drawCardFace(ctx, W, H, cardId, live) {
       const c = G.CARDS[cardId];
       if (!c) return;
@@ -480,6 +608,7 @@
       const kc = KIND_COLORS[c.kind] || KIND_COLORS.creature;
       const isBoardTok = !!(live && c.kind === 'creature');
       const isLeg = !!(c.legend || c.rarity === 'L');
+      const isFullArt = (isLeg || c.rarity === 'E') && c.kind !== 'charge';
       const ac = c.aff ? A.color : kc[1];
       const ac2 = c.aff ? (AFF_DARK[c.aff] || '#323945') : kc[0];
 
@@ -488,6 +617,10 @@
       if (isLeg) {
         frameG.addColorStop(0, '#ffd978');
         frameG.addColorStop(0.42, ac);
+        frameG.addColorStop(1, ac2);
+      } else if (c.rarity === 'E') {
+        frameG.addColorStop(0, '#d8b4fe');
+        frameG.addColorStop(0.45, ac);
         frameG.addColorStop(1, ac2);
       } else if (c.kind === 'creature') {
         frameG.addColorStop(0, ac);
@@ -499,106 +632,123 @@
       ctx.fillStyle = frameG;
       ctx.fillRect(0, 0, W, H);
 
-      // Filete luminoso externo sutil
-      ctx.strokeStyle = isLeg ? 'rgba(255,240,180,0.85)' : 'rgba(255,255,255,0.34)';
+      ctx.strokeStyle = isLeg ? 'rgba(255,240,180,0.9)' : (c.rarity === 'E' ? 'rgba(216,180,254,0.8)' : 'rgba(255,255,255,0.34)');
       ctx.lineWidth = isLeg ? 4 : 3;
       ctx.strokeRect(3, 3, W - 6, H - 6);
 
-      // 2. Painel interno (pergaminho quente tingido pela afinidade / estilo por tipo, igual ao CSS clássico!)
-      const pad = isLeg ? 10 : 14;
+      // 2. Painel interno (.cin) — Full-Art nas Épicas e Lendárias, pergaminho/afinidade nas demais!
+      const pad = isFullArt ? 10 : 14;
       const inX = pad, inY = pad, inW = W - pad * 2, inH = H - pad * 2;
-      const inG = ctx.createLinearGradient(0, inY, 0, inY + inH);
-      if (c.kind === 'charge') {
-        inG.addColorStop(0, '#2a2234'); inG.addColorStop(1, '#120d1a');
-      } else if (c.kind === 'effect') {
-        inG.addColorStop(0, '#e4f3ee'); inG.addColorStop(1, '#bcdcd1');
-      } else if (c.kind === 'relic') {
-        inG.addColorStop(0, '#f3e3e7'); inG.addColorStop(1, '#d7b5c0');
-      } else if (c.kind === 'god') {
-        inG.addColorStop(0, '#fff9e0'); inG.addColorStop(0.55, '#f2da8f'); inG.addColorStop(1, '#c9a24e');
-      } else if (c.kind === 'action') {
-        inG.addColorStop(0, '#e8eefb'); inG.addColorStop(1, '#b9c9eb');
-      } else if (c.kind === 'marker') {
-        inG.addColorStop(0, '#eceef2'); inG.addColorStop(1, '#c3c8d0');
-      } else if (c.kind === 'trap') {
-        inG.addColorStop(0, '#f4dce6'); inG.addColorStop(1, '#d4a6ba');
-      } else {
-        const tint = AFF_PARCH[c.aff] || '#f4e9cd';
-        inG.addColorStop(0, tint);
-        inG.addColorStop(0.45, '#f0e2c0');
-        inG.addColorStop(1, tint);
-      }
-      ctx.fillStyle = inG;
-      this.roundRect(ctx, inX, inY, inW, inH, 12);
-      ctx.fill();
-      ctx.strokeStyle = isLeg ? '#ffe08a' : ac;
-      ctx.lineWidth = isLeg ? 3.5 : 3;
-      ctx.stroke();
+      const url = G.artUrl(c.art);
+      const rec = this.loadImg(url);
 
-      // 3. Faixa de Cabeçalho na cor da afinidade (criaturas) ou tipo
-      const headH = 66;
-      const hg = ctx.createLinearGradient(inX, inY, inX, inY + headH + 14);
-      if (c.kind === 'creature') {
-        hg.addColorStop(0, ac);
-        hg.addColorStop(0.72, ac2);
-        hg.addColorStop(1, 'rgba(0,0,0,0)');
-      } else if (c.kind === 'charge') {
-        hg.addColorStop(0, ac); hg.addColorStop(1, 'rgba(18,13,26,0)');
-      } else {
-        hg.addColorStop(0, 'rgba(0,0,0,0.08)'); hg.addColorStop(1, 'rgba(0,0,0,0)');
-      }
       ctx.save();
-      this.roundRect(ctx, inX, inY, inW, inH, 12); ctx.clip();
+      this.roundRect(ctx, inX, inY, inW, inH, 12);
+      ctx.clip();
+
+      if (isFullArt) {
+        // Arte ocupa 100% do fundo da carta toda!
+        ctx.fillStyle = '#0c0712';
+        ctx.fillRect(inX, inY, inW, inH);
+        if (rec.img) {
+          const iw = rec.img.naturalWidth || 1, ih = rec.img.naturalHeight || 1;
+          const sc = Math.max(inW / iw, inH / ih);
+          const dw = iw * sc, dh = ih * sc;
+          ctx.drawImage(rec.img, inX + (inW - dw) / 2, inY + (inH - dh) * 0.22, dw, dh);
+        }
+        // Fade elegante na parte superior e inferior para manter a arte nítida e texto 100% legível
+        const fg = ctx.createLinearGradient(0, inY, 0, inY + inH);
+        fg.addColorStop(0, 'rgba(10,6,18,0.68)');
+        fg.addColorStop(0.16, 'rgba(10,6,18,0.10)');
+        fg.addColorStop(0.46, 'rgba(10,6,18,0.06)');
+        fg.addColorStop(0.62, 'rgba(10,6,18,0.78)');
+        fg.addColorStop(1, 'rgba(8,5,14,0.94)');
+        ctx.fillStyle = fg;
+        ctx.fillRect(inX, inY, inW, inH);
+      } else {
+        const inG = ctx.createLinearGradient(0, inY, 0, inY + inH);
+        if (c.kind === 'charge') { inG.addColorStop(0, '#2a2234'); inG.addColorStop(1, '#120d1a'); }
+        else if (c.kind === 'effect') { inG.addColorStop(0, '#e4f3ee'); inG.addColorStop(1, '#bcdcd1'); }
+        else if (c.kind === 'relic') { inG.addColorStop(0, '#f3e3e7'); inG.addColorStop(1, '#d7b5c0'); }
+        else if (c.kind === 'god') { inG.addColorStop(0, '#fff9e0'); inG.addColorStop(0.55, '#f2da8f'); inG.addColorStop(1, '#c9a24e'); }
+        else if (c.kind === 'action') { inG.addColorStop(0, '#e8eefb'); inG.addColorStop(1, '#b9c9eb'); }
+        else if (c.kind === 'marker') { inG.addColorStop(0, '#eceef2'); inG.addColorStop(1, '#c3c8d0'); }
+        else if (c.kind === 'trap') { inG.addColorStop(0, '#f4dce6'); inG.addColorStop(1, '#d4a6ba'); }
+        else {
+          const tint = AFF_PARCH[c.aff] || '#f4e9cd';
+          inG.addColorStop(0, tint); inG.addColorStop(0.45, '#f0e2c0'); inG.addColorStop(1, tint);
+        }
+        ctx.fillStyle = inG;
+        ctx.fillRect(inX, inY, inW, inH);
+      }
+
+      // 3. Faixa de Cabeçalho na cor da afinidade (idêntica à Collection!)
+      const hasSub = !!(c.sub && !isBoardTok);
+      const headH = hasSub ? 74 : 60;
+      const hg = ctx.createLinearGradient(inX, inY, inX, inY + headH + 14);
+      if (c.kind === 'creature' || c.kind === 'charge') {
+        hg.addColorStop(0, ac);
+        hg.addColorStop(0.68, isFullArt ? 'rgba(14,8,24,0.68)' : ac2);
+        hg.addColorStop(1, 'rgba(0,0,0,0)');
+      } else {
+        hg.addColorStop(0, isFullArt ? 'rgba(14,8,24,0.75)' : 'rgba(0,0,0,0.08)');
+        hg.addColorStop(1, 'rgba(0,0,0,0)');
+      }
       ctx.fillStyle = hg;
       ctx.fillRect(inX, inY, inW, headH + 14);
       ctx.restore();
 
-      const borderCol = isLeg ? '#ffd978' : ac;
+      // Borda do painel interno
+      this.roundRect(ctx, inX, inY, inW, inH, 12);
+      ctx.strokeStyle = isLeg ? '#ffe08a' : (c.rarity === 'E' ? '#d8b4fe' : ac);
+      ctx.lineWidth = isLeg ? 3.5 : 3;
+      ctx.stroke();
 
-      // Nome grande e nítido (ajusta fonte antes de truncar para nunca cortar nomes longos!)
-      const lightHead = c.kind === 'creature' || c.kind === 'charge';
-      ctx.fillStyle = lightHead ? (isLeg ? '#fff5cc' : '#fffaf0') : '#1d140c';
+      const borderCol = isLeg ? '#ffd978' : (c.rarity === 'E' ? '#d8b4fe' : ac);
+
+      // Nome grande e nítido (ajusta fonte antes de truncar)
+      const lightHead = c.kind === 'creature' || c.kind === 'charge' || isFullArt;
+      ctx.fillStyle = lightHead ? (isLeg ? '#fff6d0' : '#fffaf0') : '#1d140c';
       ctx.textBaseline = 'middle';
       const nm = G.L(c.name) || cardId;
-      const maxNameW = c.kind === 'creature' ? W - 210 : W - 96;
-      let nmSize = 31;
+      const maxNameW = c.kind === 'creature' ? W - 206 : W - 96;
+      let nmSize = 30;
       ctx.font = `700 ${nmSize}px "Grenze Gotisch", Georgia, serif`;
-      while (nmSize > 21 && ctx.measureText(nm).width > maxNameW) {
-        nmSize -= 2;
-        ctx.font = `700 ${nmSize}px "Grenze Gotisch", Georgia, serif`;
-      }
+      while (nmSize > 20 && ctx.measureText(nm).width > maxNameW) { nmSize -= 2; ctx.font = `700 ${nmSize}px "Grenze Gotisch", Georgia, serif`; }
       let drawNm = nm;
       while (drawNm.length > 4 && ctx.measureText(drawNm).width > maxNameW) drawNm = drawNm.slice(0, -1);
       if (drawNm !== nm) drawNm = drawNm.trim() + '…';
-      if (lightHead) { ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 4; }
-      ctx.fillText(drawNm, inX + 16, inY + 34);
+      if (lightHead) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4; }
+      ctx.fillText(drawNm, inX + 14, inY + 28);
+      if (hasSub) {
+        ctx.font = 'italic 600 16px "Alegreya Sans", sans-serif';
+        ctx.fillStyle = lightHead ? 'rgba(255,245,220,0.88)' : '#4b3a28';
+        ctx.fillText(G.L(c.sub), inX + 14, inY + 54);
+      }
       ctx.shadowBlur = 0;
 
       // Orbe de afinidade no canto superior direito
       if (c.aff && G.AFF[c.aff]) {
-        const ox = W - inX - 28, oy = inY + 34;
-        const og = ctx.createRadialGradient(ox - 4, oy - 4, 2, ox, oy, 18);
-        og.addColorStop(0, '#ffffff');
-        og.addColorStop(0.45, A.glow || A.color);
-        og.addColorStop(1, A.color);
+        const ox = W - inX - 26, oy = inY + 29;
+        const og = ctx.createRadialGradient(ox - 4, oy - 4, 2, ox, oy, 17);
+        og.addColorStop(0, '#ffffff'); og.addColorStop(0.45, A.glow || A.color); og.addColorStop(1, A.color);
         ctx.fillStyle = og;
-        ctx.beginPath(); ctx.arc(ox, oy, 17, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(ox, oy, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.2; ctx.stroke();
       }
       // PV no topo
       if (c.kind === 'creature') {
         const maxHp = live ? live.maxHp : c.hp;
         const leftHp = live ? live.leftHp : c.hp;
         ctx.fillStyle = leftHp < maxHp * 0.35 ? '#ffb0b0' : '#ffffff';
-        ctx.font = '700 28px "Alegreya Sans", sans-serif';
+        ctx.font = '700 26px "Alegreya Sans", sans-serif';
         ctx.textAlign = 'right';
         ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4;
-        ctx.fillText('PV ' + (live ? leftHp : maxHp), W - inX - 54, inY + 35);
-        ctx.shadowBlur = 0;
-        ctx.textAlign = 'left';
+        ctx.fillText('PV ' + (live ? leftHp : maxHp), W - inX - 50, inY + 30);
+        ctx.shadowBlur = 0; ctx.textAlign = 'left';
       }
 
-      // 4. Moldura da Arte — Lendárias expandem ignorando parte das bordas laterais e adaptam altura à densidade do texto!
+      // 4. Janela da Arte (em Full-Art ela fica aberta mostrando a arte de fundo!)
       const isAtk3Card = c.kind === 'creature' && (c.attacks || []).length >= 3;
       let bodyDense = 0;
       if (c.kind === 'creature' && !isBoardTok) {
@@ -607,67 +757,75 @@
         (c.attacks || []).forEach((a) => { sc += (G.attackText(a, G.lang) || '').length * 0.68; });
         bodyDense = (isAtk3Card || sc > 205) ? 2 : (sc > 142 ? 1 : 0);
       }
-      const artX = isLeg ? 4 : (inX + 10);
+      const artX = inX + 10;
       const artY = inY + headH + 2;
-      const artW = isLeg ? (W - 8) : (inW - 20);
+      const artW = inW - 20;
       const artH = isBoardTok
-        ? (isAtk3Card ? (isLeg ? 356 : 338) : (isLeg ? 380 : 356))
+        ? (isAtk3Card ? 336 : 360)
         : (c.kind === 'creature'
-          ? (bodyDense === 2 ? (isLeg ? 248 : 238) : bodyDense === 1 ? (isLeg ? 278 : 268) : (isLeg ? 316 : 294))
-          : 332);
-      ctx.fillStyle = '#0c0712';
-      ctx.fillRect(artX, artY, artW, artH);
+          ? (bodyDense === 2 ? 222 : bodyDense === 1 ? 250 : 278)
+          : 318);
 
-      const url = G.artUrl(c.art);
-      const rec = this.loadImg(url);
-      if (rec.img) {
-        const iw = rec.img.naturalWidth || 1, ih = rec.img.naturalHeight || 1;
-        const sc = Math.max(artW / iw, artH / ih);
-        const dw = iw * sc, dh = ih * sc;
-        ctx.save();
-        ctx.beginPath(); ctx.rect(artX, artY, artW, artH); ctx.clip();
-        ctx.drawImage(rec.img, artX + (artW - dw) / 2, artY + (artH - dh) / 2, dw, dh);
-        const vg = ctx.createLinearGradient(0, artY + artH - 58, 0, artY + artH);
-        vg.addColorStop(0, 'rgba(10,6,16,0)'); vg.addColorStop(1, 'rgba(10,6,16,0.72)');
-        ctx.fillStyle = vg; ctx.fillRect(artX, artY + artH - 58, artW, 58);
-        ctx.restore();
-      }
-      if (isLeg) {
-        // Bordas douradas luminosas apenas em cima e embaixo (arte sangra nas laterais!)
-        ctx.fillStyle = '#ffe08a';
-        ctx.fillRect(artX, artY, artW, 4);
-        ctx.fillRect(artX, artY + artH - 4, artW, 4);
-      } else {
-        ctx.strokeStyle = ac; ctx.lineWidth = 4;
+      if (!isFullArt) {
+        ctx.fillStyle = '#0c0712';
+        ctx.fillRect(artX, artY, artW, artH);
+        if (rec.img) {
+          const iw = rec.img.naturalWidth || 1, ih = rec.img.naturalHeight || 1;
+          const sc = Math.max(artW / iw, artH / ih);
+          const dw = iw * sc, dh = ih * sc;
+          ctx.save();
+          ctx.beginPath(); ctx.rect(artX, artY, artW, artH); ctx.clip();
+          ctx.drawImage(rec.img, artX + (artW - dw) / 2, artY + (artH - dh) / 2, dw, dh);
+          const vg = ctx.createLinearGradient(0, artY + artH - 54, 0, artY + artH);
+          vg.addColorStop(0, 'rgba(10,6,16,0)'); vg.addColorStop(1, 'rgba(10,6,16,0.68)');
+          ctx.fillStyle = vg; ctx.fillRect(artX, artY + artH - 54, artW, 54);
+          ctx.restore();
+        }
+        ctx.strokeStyle = ac; ctx.lineWidth = 3.5;
         ctx.strokeRect(artX, artY, artW, artH);
       }
 
-      // Etiqueta de estágio / tipo sobre a arte
-      const tagTxt = c.kind === 'creature'
-        ? (c.stage ? t('stage.asc') : t('stage.basic')).toUpperCase() + (c.legend ? ' · ' + t('legend').toUpperCase() : '')
-        : String(G.kindLabel ? G.kindLabel(c) : c.kind).toUpperCase();
-      ctx.font = '700 18px "Alegreya Sans", sans-serif';
-      const tw = ctx.measureText(tagTxt).width + 20;
-      ctx.fillStyle = isLeg ? 'rgba(32,16,44,0.88)' : 'rgba(14,8,22,0.82)';
-      ctx.fillRect(artX + 10, artY + 10, tw, 28);
-      ctx.strokeStyle = borderCol; ctx.lineWidth = 1.8;
-      ctx.strokeRect(artX + 10, artY + 10, tw, 28);
-      ctx.fillStyle = isLeg ? '#ffe79e' : '#f5e8cc';
-      ctx.fillText(tagTxt, artX + 20, artY + 25);
+      // Badges idênticos à Collection (Desperta/Ascendida à esquerda, Lenda à direita, Variante embaixo à direita)
+      const stageTxt = c.kind === 'creature' ? (c.stage ? t('stage.asc') : t('stage.basic')).toUpperCase() : String(G.kindLabel ? G.kindLabel(c) : c.kind).toUpperCase();
+      ctx.font = '700 16px "Alegreya Sans", sans-serif';
+      const sw = ctx.measureText(stageTxt).width + 18;
+      ctx.fillStyle = 'rgba(12,7,20,0.82)';
+      this.roundRect(ctx, artX + 6, artY + 6, sw, 25, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,220,150,0.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#f6e7c0'; ctx.fillText(stageTxt, artX + 15, artY + 19);
 
-      // Relógio de Superaquecimento (4 quartos vermelhos) no canto superior direito da carta em campo!
+      if (c.legend) {
+        const lt = t('legend').toUpperCase();
+        const lw = ctx.measureText(lt).width + 18;
+        const lg = ctx.createLinearGradient(artX + artW - lw - 6, artY + 6, artX + artW - 6, artY + 6);
+        lg.addColorStop(0, '#ff9a4d'); lg.addColorStop(0.5, '#ffd36e'); lg.addColorStop(1, '#b98aff');
+        ctx.fillStyle = lg;
+        this.roundRect(ctx, artX + artW - lw - 6, artY + 6, lw, 25, 6); ctx.fill();
+        ctx.fillStyle = '#1d1005'; ctx.fillText(lt, artX + artW - lw + 3, artY + 19);
+      }
+      if (c.variantOf) {
+        const vt = t('variant').toUpperCase();
+        const vw = ctx.measureText(vt).width + 18;
+        const vg2 = ctx.createLinearGradient(artX + artW - vw - 6, artY + artH - 31, artX + artW - 6, artY + artH - 31);
+        vg2.addColorStop(0, '#5fc9c0'); vg2.addColorStop(1, '#c6f3ff');
+        ctx.fillStyle = vg2;
+        this.roundRect(ctx, artX + artW - vw - 6, artY + artH - 31, vw, 25, 6); ctx.fill();
+        ctx.fillStyle = '#062320'; ctx.fillText(vt, artX + artW - vw + 3, artY + artH - 18);
+      }
+
+      // Relógio de Superaquecimento (Timmy)
       if (isBoardTok && live && live.maxHeat > 0) {
         drawHeatClock(ctx, artX + artW - 56, artY + 56, 46, live.heat || 0, live.maxHeat);
       }
 
-      // 5. Corpo da Carta (unificado com o pergaminho quente + acentos de afinidade)
-      let cy = artY + artH + 10;
+      // 5. Corpo da Carta (100% uniforme com Collection — translúcido escuro em Full-Art, pergaminho nas demais!)
+      let cy = artY + artH + 8;
       if (isBoardTok) {
         const pct = clamp(live.leftHp / Math.max(1, live.maxHp), 0, 1);
         const bx = inX + 12, bw = inW - 24, bh = 36;
-        ctx.fillStyle = '#241710';
+        ctx.fillStyle = isFullArt ? 'rgba(10,6,18,0.82)' : '#241710';
         this.roundRect(ctx, bx, cy, bw, bh, 11); ctx.fill();
-        ctx.strokeStyle = ac; ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.strokeStyle = borderCol; ctx.lineWidth = 2.4; ctx.stroke();
 
         const fillW = Math.max(0, (bw - 4) * pct);
         if (fillW > 2) {
@@ -688,7 +846,6 @@
         ctx.shadowBlur = 0; ctx.textAlign = 'left';
         cy += bh + 12;
 
-        // Cargas acopladas (gemas luminosas)
         const atts = live.att || [];
         if (atts.length) {
           const step = Math.min(34, (W - 60) / Math.max(1, atts.length));
@@ -705,7 +862,6 @@
           cy += 34;
         }
 
-        // Condições e Buffs ativos
         const badges = live.badges || [];
         if (badges.length) {
           let bx2 = inX + 12;
@@ -713,7 +869,7 @@
           badges.slice(0, 5).forEach((b) => {
             const bw2 = ctx.measureText(b.txt).width + 18;
             if (bx2 + bw2 > W - inX - 10) return;
-            ctx.fillStyle = 'rgba(24,14,32,0.92)';
+            ctx.fillStyle = 'rgba(18,10,28,0.92)';
             this.roundRect(ctx, bx2, cy, bw2, 26, 7); ctx.fill();
             ctx.strokeStyle = b.col || '#d8b468'; ctx.lineWidth = 2; ctx.stroke();
             ctx.fillStyle = b.col || '#f5e8cc';
@@ -723,27 +879,26 @@
           cy += 32;
         }
 
-        // Lista compacta e super legível de ataques da criatura (sobre pergaminho quente)
         const isAtk3 = (c.attacks || []).length >= 3;
         const rowH = isAtk3 ? 32 : 38, rowStep = isAtk3 ? 36 : 43;
         (c.attacks || []).slice(0, 3).forEach((atk) => {
           if (cy > H - inY - 20) return;
-          ctx.fillStyle = 'rgba(255,250,235,0.55)';
+          ctx.fillStyle = isFullArt ? 'rgba(10,6,18,0.76)' : 'rgba(255,250,235,0.58)';
           this.roundRect(ctx, inX + 12, cy, inW - 24, rowH, 8); ctx.fill();
-          ctx.strokeStyle = ac; ctx.lineWidth = 1.6; ctx.stroke();
-          ctx.fillStyle = '#1e130c';
+          ctx.strokeStyle = borderCol; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.fillStyle = isFullArt ? '#fff8e8' : '#1e130c';
           ctx.font = (isAtk3 ? '700 19px' : '700 21px') + ' "Alegreya Sans", sans-serif';
           ctx.fillText(G.L(atk.name), inX + 24, cy + rowH * 0.54);
           if (atk.dmg) {
             const hasPlus = atk.fx && atk.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance', 'perHeat', 'coins'].includes(f.t));
             ctx.textAlign = 'right';
-            ctx.fillStyle = '#7c1420';
+            ctx.fillStyle = isFullArt ? '#ffd978' : '#7c1420';
             ctx.font = (isAtk3 ? '700 21px' : '700 24px') + ' "Alegreya Sans", sans-serif';
             ctx.fillText(String(atk.dmg) + (hasPlus ? '+' : ''), W - inX - 24, cy + rowH * 0.54);
             ctx.textAlign = 'left';
           } else if (atk.fx && atk.fx.some((f) => f.t === 'coolDown')) {
             ctx.textAlign = 'right';
-            ctx.fillStyle = '#0e5a8a';
+            ctx.fillStyle = isFullArt ? '#9fe8ff' : '#0e5a8a';
             ctx.font = '700 19px "Alegreya Sans", sans-serif';
             ctx.fillText('❄️ 0/' + ((c.ab && c.ab.max) || 4), W - inX - 24, cy + rowH * 0.54);
             ctx.textAlign = 'left';
@@ -751,71 +906,104 @@
           cy += rowStep;
         });
       } else {
-        // Barra de tipo com cor da afinidade (como .ctype no clássico)
-        if (c.kind === 'creature') {
-          ctx.fillStyle = 'rgba(0,0,0,0.08)';
-          this.roundRect(ctx, inX + 12, cy, inW - 24, 24, 5); ctx.fill();
-          ctx.fillStyle = '#2b1c10';
-          ctx.font = '700 15px "Alegreya Sans", sans-serif';
-          ctx.fillText((G.kindLabel ? G.kindLabel(c) : '') + ' · ' + G.L(A), inX + 20, cy + 13);
-          cy += 30;
+        // Barra .ctype idêntica à Collection (Tipo · Afinidade à esquerda, Região à direita)
+        const regTxt = c.region && G.REGIONS[c.region] ? G.L(G.REGIONS[c.region].name).toUpperCase() : '';
+        ctx.fillStyle = isFullArt ? 'rgba(12,7,20,0.72)' : 'rgba(0,0,0,0.08)';
+        this.roundRect(ctx, inX + 10, cy, inW - 20, 24, 6); ctx.fill();
+        if (isFullArt) { ctx.strokeStyle = borderCol; ctx.lineWidth = 1.2; ctx.stroke(); }
+        ctx.fillStyle = isFullArt ? '#f2e6cc' : '#2b1c10';
+        ctx.font = '700 14px "Alegreya Sans", sans-serif';
+        const leftType = (G.kindLabel ? G.kindLabel(c) : '') + (c.kind === 'creature' ? ' · ' + G.L(A) : '');
+        ctx.fillText(leftType.toUpperCase(), inX + 18, cy + 13);
+        if (regTxt) { ctx.textAlign = 'right'; ctx.fillText(regTxt, W - inX - 18, cy + 13); ctx.textAlign = 'left'; }
+        cy += 30;
+
+        // Painel translúcido escuro fosco para Full-Art (mantém texto 100% legível sobre a arte)
+        const footReserve = c.kind === 'creature' ? 46 : 24;
+        const bodyH = Math.max(60, H - inY - footReserve - cy);
+        if (isFullArt) {
+          ctx.fillStyle = 'rgba(10,6,18,0.74)';
+          this.roundRect(ctx, inX + 10, cy, inW - 20, bodyH, 8); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,230,170,0.28)'; ctx.lineWidth = 1.4; ctx.stroke();
         }
-        let ty = cy + (bodyDense === 2 ? 8 : 11);
+
+        let ty = cy + (bodyDense === 2 ? 12 : 15);
         if (c.kind === 'creature') {
-          const abFs = bodyDense === 2 ? 15 : (bodyDense === 1 ? 17 : 19);
-          const abLh = bodyDense === 2 ? 17 : (bodyDense === 1 ? 19 : 21);
-          const anFs = bodyDense === 2 ? 17 : (bodyDense === 1 ? 19 : 21);
-          const adFs = bodyDense === 2 ? 19 : (bodyDense === 1 ? 21 : 23);
-          const atFs = bodyDense === 2 ? 14 : (bodyDense === 1 ? 15.5 : 17);
-          const atLh = bodyDense === 2 ? 15.5 : (bodyDense === 1 ? 17.5 : 19);
-          const atkStep = bodyDense === 2 ? 19 : (bodyDense === 1 ? 21 : 24);
-          const orbR = bodyDense === 2 ? 6.5 : 7.5;
-          const orbGap = bodyDense === 2 ? 15 : 18;
+          const abFs = bodyDense === 2 ? 14.5 : (bodyDense === 1 ? 16.5 : 18);
+          const abLh = bodyDense === 2 ? 16.5 : (bodyDense === 1 ? 18.5 : 20.5);
+          const anFs = bodyDense === 2 ? 16.5 : (bodyDense === 1 ? 18.5 : 20.5);
+          const adFs = bodyDense === 2 ? 18.5 : (bodyDense === 1 ? 20.5 : 22.5);
+          const atFs = bodyDense === 2 ? 13.5 : (bodyDense === 1 ? 15 : 16.5);
+          const atLh = bodyDense === 2 ? 15 : (bodyDense === 1 ? 17 : 18.5);
+          const atkStep = bodyDense === 2 ? 18 : (bodyDense === 1 ? 20 : 23);
+          const orbR = bodyDense === 2 ? 6 : 7;
+          const orbGap = bodyDense === 2 ? 14 : 17;
           if (c.ab) {
-            const abStart = ty - 9;
-            ctx.fillStyle = '#6e1420';
+            const abStart = ty - 8;
+            ctx.fillStyle = isFullArt ? '#ffe08a' : '#6e1420';
             ctx.font = `700 ${abFs}px "Alegreya Sans", sans-serif`;
-            const abEnd = this.wrapText(ctx, t('gift') + ': ' + G.L(c.ab.name) + ' — ' + G.abilityText(c.ab, G.lang), inX + 26, ty, inW - 42, abLh, bodyDense === 2 ? 2 : 3);
-            ctx.fillStyle = ac;
-            ctx.fillRect(inX + 14, abStart, 5, Math.max(20, abEnd - abStart - 2));
-            ty = abEnd + (bodyDense === 2 ? 5 : 7);
+            const abEnd = this.wrapText(ctx, t('gift') + ': ' + G.L(c.ab.name) + ' — ' + G.abilityText(c.ab, G.lang), inX + 26, ty, inW - 44, abLh, bodyDense === 2 ? 2 : 3);
+            ctx.fillStyle = isFullArt ? borderCol : ac;
+            ctx.fillRect(inX + 16, abStart, 4, Math.max(18, abEnd - abStart - 2));
+            ty = abEnd + (bodyDense === 2 ? 4 : 6);
           }
           (c.attacks || []).forEach((atk) => {
-            if (ty > H - inY - 14) return;
+            if (ty > cy + bodyH - 10) return;
             let ox = inX + 22;
             (atk.cost || []).forEach((ca) => {
               const aa = G.AFF[ca] || G.AFF.neu;
               ctx.fillStyle = aa.color;
               ctx.beginPath(); ctx.arc(ox, ty, orbR, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1.2; ctx.stroke();
               ox += orbGap;
             });
-            ctx.fillStyle = '#1b110c';
+            ctx.fillStyle = isFullArt ? '#fff8e8' : '#1b110c';
             ctx.font = `700 ${anFs}px "Alegreya Sans", sans-serif`;
             ctx.fillText(G.L(atk.name), ox + 5, ty + 1);
             let dmgStr = atk.dmg ? String(atk.dmg) : '';
             if (atk.fx && atk.fx.some((f) => f.t === 'coins')) dmgStr = atk.dmg ? atk.dmg + '+' : atk.fx.find((f) => f.t === 'coins').v + '×';
             else if (atk.fx && atk.dmg && atk.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance', 'perHeat'].includes(f.t))) dmgStr += '+';
             if (dmgStr) {
-              ctx.textAlign = 'right'; ctx.fillStyle = '#7d2018';
+              ctx.textAlign = 'right'; ctx.fillStyle = isFullArt ? '#ffd978' : '#7d2018';
               ctx.font = `700 ${adFs}px "Alegreya Sans", sans-serif`;
               ctx.fillText(dmgStr, W - inX - 18, ty + 1);
               ctx.textAlign = 'left';
             }
             ty += atkStep;
             const desc = G.attackText ? G.attackText(atk, G.lang) : '';
-            if (desc && ty < H - inY - 14) {
-              ctx.fillStyle = '#3b2b1c'; ctx.font = `500 ${atFs}px "Alegreya Sans", sans-serif`;
-              ty = this.wrapText(ctx, desc, inX + 18, ty, inW - 36, atLh, 2) + (bodyDense === 2 ? 4 : 6);
+            if (desc && ty < cy + bodyH - 8) {
+              ctx.fillStyle = isFullArt ? '#e8dcc6' : '#3b2b1c'; ctx.font = `500 ${atFs}px "Alegreya Sans", sans-serif`;
+              ty = this.wrapText(ctx, desc, inX + 18, ty, inW - 36, atLh, 2) + (bodyDense === 2 ? 3 : 5);
             } else {
-              ty += (bodyDense === 2 ? 5 : 8);
+              ty += (bodyDense === 2 ? 4 : 7);
             }
           });
+          // Rodapé .cfoot (Fraqueza | Resistência | Recuo) idêntico à Collection
+          const fy = H - inY - 38;
+          ctx.fillStyle = isFullArt ? 'rgba(10,6,18,0.68)' : 'rgba(60,40,20,0.08)';
+          this.roundRect(ctx, inX + 10, fy, inW - 20, 20, 4); ctx.fill();
+          ctx.fillStyle = isFullArt ? '#dfd0b4' : '#4b3a28';
+          ctx.font = '700 12px "Alegreya Sans", sans-serif';
+          const wk = G.WEAK && G.WEAK[c.aff] ? G.L(G.AFF[G.WEAK[c.aff]]) + ' +30' : '—';
+          const rs = c.res && G.AFF[c.res] ? G.L(G.AFF[c.res]) + ' −20' : '—';
+          ctx.fillText(t('weak').toUpperCase() + ' ' + wk, inX + 16, fy + 11);
+          ctx.textAlign = 'center'; ctx.fillText(t('resist').toUpperCase() + ' ' + rs, W / 2, fy + 11);
+          ctx.textAlign = 'right'; ctx.fillText(t('retreat').toUpperCase() + ' ' + (c.ret || 0), W - inX - 16, fy + 11);
+          ctx.textAlign = 'left';
         } else {
           const desc = G.cardText ? G.cardText(c, G.lang) : G.L(c.text || c.flavor || '');
-          ctx.fillStyle = c.kind === 'charge' ? '#e8dcc2' : '#1d140c';
-          ctx.font = '600 22px "Alegreya Sans", sans-serif';
-          this.wrapText(ctx, desc, inX + 20, ty + 6, inW - 40, 27, 7);
+          ctx.fillStyle = (c.kind === 'charge' || isFullArt) ? '#f0e4cc' : '#1d140c';
+          ctx.font = '600 21px "Alegreya Sans", sans-serif';
+          this.wrapText(ctx, desc, inX + 20, ty + 6, inW - 40, 26, 7);
         }
+        // Linha .cset (Raridade + número X/Total) idêntica à Collection
+        const sy = H - inY - 12;
+        ctx.fillStyle = isFullArt ? '#cbbba0' : '#6c5a43';
+        ctx.font = '700 11px "Alegreya Sans", sans-serif';
+        ctx.fillText('◆ ' + G.L(G.RARITY[c.rarity]).toUpperCase(), inX + 14, sy);
+        ctx.textAlign = 'right';
+        ctx.fillText((G.CARD_ORDER.indexOf(cardId) + 1) + '/' + G.CARD_ORDER.length, W - inX - 14, sy);
+        ctx.textAlign = 'left';
       }
     }
     roundRect(ctx, x, y, w, h, r) {
@@ -1850,7 +2038,32 @@
         old.dispose();
       }
     }
-    // Animação 3D detalhada de inserção de Carga em 3 atos (estilo Mobile em 3D):
+    // Projeta mandala/sigilo detalhado girando no chão da arena com luz refletindo no cenário!
+    sigil(pos, kind, color, r0, r1, dur, rotSpd) {
+      dur = dur || 820;
+      const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.texFac.getSigilTex(kind), color: hexToInt(color),
+        transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(pos.x, 0.045, pos.z);
+      this.scene.add(m);
+      this.flashLight(new THREE.Vector3(pos.x, 1.35, pos.z), color, 6.8, 14, dur);
+      const t0 = performance.now();
+      this.add({
+        update: (now) => {
+          const k = clamp((now - t0) / dur, 0, 1);
+          const sc = lerp(r0 || 1.2, r1 || 4.8, easeOutCubic(k));
+          m.scale.set(sc, 1, sc);
+          m.rotation.y = (rotSpd || 2.0) * k * Math.PI;
+          mat.opacity = k < 0.15 ? (k / 0.15) * 0.95 : (1 - (k - 0.15) / 0.85) * 0.95;
+          return k < 1;
+        },
+        dispose: () => { this.scene.remove(m); geo.dispose(); mat.dispose(); }
+      });
+    }
+    // Animação 3D detalhada de inserção de Carga em 3 atos (multi-camada com sigilo no cenário + luz refletida + 3 tubos concêntricos + partículas contínuas):
     // Ato 1: ignição no ponto de entrada da afinidade + recuo tátil 3D da carta
     // Ato 2: dois fluxos elementais opostos percorrem dinamicamente toda a moldura 3D (com forma temática por afinidade)
     // Ato 3: convergência explosiva no extremo oposto + selamento luminoso na borda
@@ -1907,70 +2120,88 @@
         group.add(m);
         return { m, geo, mat, maxIdx: geo.index ? geo.index.count : 0 };
       };
-      const r1Outer = mkRibbon(cA, c1, 0.065);
-      const r2Outer = mkRibbon(cB, c1, 0.065);
-      const r1Core = mkRibbon(cA, 0xffffff, 0.026);
-      const r2Core = mkRibbon(cB, 0xffffff, 0.026);
+      const r1Aura = mkRibbon(cA, c2, 0.115);
+      const r2Aura = mkRibbon(cB, c2, 0.115);
+      const r1Outer = mkRibbon(cA, c1, 0.068);
+      const r2Outer = mkRibbon(cB, c1, 0.068);
+      const r1Core = mkRibbon(cA, 0xffffff, 0.028);
+      const r2Core = mkRibbon(cB, 0xffffff, 0.028);
 
       const mkHead = (col, sc) => {
         const mat = new THREE.SpriteMaterial({ map: gTex, color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
         const sp = new THREE.Sprite(mat); sp.scale.set(sc, sc, 1); group.add(sp);
         return { sp, mat };
       };
-      const h1 = mkHead(c2, 0.72), h2 = mkHead(c2, 0.72);
-      const ignSp = mkHead(c2, 1.15); ignSp.sp.position.copy(ignPt);
-      const sealSp = mkHead(0xffffff, 1.35); sealSp.sp.position.copy(sealPt); sealSp.mat.opacity = 0;
+      const h1 = mkHead(c2, 0.88), h2 = mkHead(c2, 0.88);
+      const ignSp = mkHead(c2, 1.3); ignSp.sp.position.copy(ignPt);
+      const sealSp = mkHead(0xffffff, 1.55); sealSp.sp.position.copy(sealPt); sealSp.mat.opacity = 0;
+
+      // Luz dinâmica móvel que reflete o brilho da carga no tabuleiro e nas cartas vizinhas!
+      const moveLight = new THREE.PointLight(c2, 7.2, 14, 1.6);
+      moveLight.position.set(ignPt.x, 1.4, ignPt.z);
+      group.add(moveLight);
 
       this.scene.add(group);
+      // Camada de cenário: mandala elemental detalhada girando sob a carta!
+      this.sigil(pos, aff, A.glow || A.color, 1.1, 4.9, dur + 180, aff === 'ene' ? 3.4 : 1.9);
       // Ato 1: Ignição na entrada + pulso luminoso
-      this.flashLight(ignPt, A.glow, 4.8, 7.5, dur * 0.45);
-      this.burst(ignPt, { n: 16, colors: [A.color, A.glow, '#ffffff'], spd: 3.2, up: 1.8, dur: Math.round(dur * 0.45) });
+      this.burst(ignPt, { n: 22, colors: [A.color, A.glow, '#ffffff'], spd: 3.6, up: 2.2, dur: Math.round(dur * 0.48) });
 
       const t0 = performance.now();
-      let sealed = false;
+      let sealed = false, lastSpark = 0;
       this.add({
         update: (now) => {
           const k = clamp((now - t0) / dur, 0, 1);
           // Ato 1: flash de ignição
           ignSp.mat.opacity = k < 0.28 ? Math.sin((k / 0.28) * Math.PI) : 0;
-          ignSp.sp.scale.setScalar(0.6 + k * 1.8);
+          ignSp.sp.scale.setScalar(0.65 + k * 2.0);
 
           // Recuo tátil 3D na carta (como o scale3d do mobile!)
           if (c3 && !c3.dragging && !c3.anim) {
             const sc = k < 0.16 ? lerp(1, 0.94, k / 0.16)
-              : k < 0.68 ? lerp(0.94, 1.06, (k - 0.16) / 0.52)
-                : lerp(1.06, 1.0, (k - 0.68) / 0.32);
+              : k < 0.68 ? lerp(0.94, 1.07, (k - 0.16) / 0.52)
+                : lerp(1.07, 1.0, (k - 0.68) / 0.32);
             c3.mesh.scale.set(sc, sc, sc);
           }
 
-          // Ato 2: dois fluxos percorrendo as duas metades da borda 3D
+          // Ato 2: dois fluxos multi-camada percorrendo as duas metades da borda 3D
           const pFlow = clamp((k - 0.08) / 0.60, 0, 1);
           const fadeOut = k > 0.72 ? clamp(1 - (k - 0.72) / 0.28, 0, 1) : 1;
+          [r1Aura, r2Aura].forEach((r) => { r.geo.setDrawRange(0, Math.floor(r.maxIdx * pFlow)); r.mat.opacity = 0.34 * fadeOut; });
           [r1Outer, r2Outer, r1Core, r2Core].forEach((r) => {
             r.geo.setDrawRange(0, Math.floor(r.maxIdx * pFlow));
-            r.mat.opacity = 0.92 * fadeOut;
+            r.mat.opacity = 0.95 * fadeOut;
           });
           const pos1 = cA.getPoint(pFlow), pos2 = cB.getPoint(pFlow);
           h1.sp.position.copy(pos1); h2.sp.position.copy(pos2);
           h1.mat.opacity = h2.mat.opacity = pFlow > 0 && pFlow < 1 ? 0.98 : 0.45 * fadeOut;
+          // Move a luz dinâmica acompanhando a frente dos fluxos para refletir no cenário!
+          moveLight.position.set((pos1.x + pos2.x) * 0.5, 1.25 + Math.sin(k * Math.PI) * 0.7, (pos1.z + pos2.z) * 0.5);
+          moveLight.intensity = 7.5 * fadeOut;
+          if (pFlow > 0.05 && pFlow < 0.95 && now - lastSpark > 55) {
+            lastSpark = now;
+            this.burst(pos1, { n: 3, colors: ['#ffffff', A.glow, A.color], spd: 1.6, up: 1.1, dur: 260 });
+            this.burst(pos2, { n: 3, colors: ['#ffffff', A.glow, A.color], spd: 1.6, up: 1.1, dur: 260 });
+          }
 
           // Ato 3: Convergência explosiva no extremo oposto
           if (k >= 0.66 && !sealed) {
             sealed = true;
-            this.ring(sealPt, A.glow, 0.4, 3.6, Math.round(dur * 0.48));
-            this.flashLight(sealPt, A.glow, 5.5, 9.0, Math.round(dur * 0.42));
-            this.burst(sealPt, { n: 22, colors: ['#ffffff', A.glow, A.color], spd: 4.0, up: 2.2, dur: Math.round(dur * 0.45) });
+            this.ring(sealPt, A.glow, 0.4, 4.2, Math.round(dur * 0.52));
+            this.ring(sealPt, '#ffffff', 0.2, 2.8, Math.round(dur * 0.40));
+            this.flashLight(sealPt, A.glow, 8.5, 15.0, Math.round(dur * 0.48));
+            this.burst(sealPt, { n: 30, colors: ['#ffffff', A.glow, A.color], spd: 4.5, up: 3.0, dur: Math.round(dur * 0.52) });
           }
           if (k >= 0.66) {
             const sk = (k - 0.66) / 0.34;
             sealSp.mat.opacity = Math.sin(sk * Math.PI);
-            sealSp.sp.scale.setScalar(0.8 + sk * 1.6);
+            sealSp.sp.scale.setScalar(0.9 + sk * 1.9);
           }
           return k < 1;
         },
         dispose: () => {
           this.scene.remove(group);
-          [r1Outer, r2Outer, r1Core, r2Core].forEach((r) => { r.geo.dispose(); r.mat.dispose(); });
+          [r1Aura, r2Aura, r1Outer, r2Outer, r1Core, r2Core].forEach((r) => { r.geo.dispose(); r.mat.dispose(); });
           [h1, h2, ignSp, sealSp].forEach((h) => h.mat.dispose());
           if (c3 && !c3.dragging) c3.mesh.scale.copy(c3.targetScale);
         }
@@ -4323,41 +4554,42 @@
           const u = d.u != null ? d.u : (g.P[d.p] && g.P[d.p].active);
           const pos = u != null ? this.worldPosOf(u) : new THREE.Vector3(0, 0.2, d.p === this.viewP ? 2.6 : -2.6);
           const label = '✦ ' + (d.name ? G.L(d.name) : 'Runa') + (d.detail ? ' · ' + d.detail : '');
-          this.fx3.burst(pos, { n: 24, colors: [rc, '#f0abfc', '#ffffff'], spd: 2.4, up: 4.0, grav: -1.2, dur: 620 });
-          this.fx3.ring(pos, rc, 0.8, 4.2, 620);
+          // Mandala violeta rúnica girando no chão + luz violeta refletida no cenário + banner claro no topo
+          this.fx3.sigil(pos, 'rune', rc, 1.0, 5.2, 860, 1.8);
+          this.fx3.burst(pos, { n: 32, colors: [rc, '#e879f9', '#f5d0fe', '#ffffff'], spd: 2.8, up: 4.6, grav: -1.1, dur: 760 });
+          this.fx3.ring(pos, rc, 0.8, 4.6, 680);
           if (u != null) { this.pulseCard(u, rc); this.floatAtUid(u, label, 'rune', -24); }
+          const rb = el('div.rune-banner', label);
+          this.root.appendChild(rb);
+          setTimeout(() => rb.remove(), this.dur(1400));
           G.audio.play('charge');
-          return this.wait(300);
+          return this.wait(340);
         }
         case 'cond': {
           this.render(); G.audio.play('cond');
           const pos = this.worldPosOf(d.u);
           const col = CC[d.k] || '#39ff14';
+          this.fx3.sigil(pos, d.k, col, 1.0, 4.8, 780, d.k === 'stun' ? 3.5 : 1.7);
           if (d.k === 'poison') {
-            this.fx3.ring(pos, '#39ff14', 0.6, 4.6, 680);
-            this.fx3.ring(pos, '#16a34a', 1.1, 3.8, 760);
-            this.fx3.burst(pos, { n: 34, colors: ['#39ff14', '#a3ff00', '#16a34a', '#0a4a16'], spd: 2.8, up: 3.4, grav: -1.1, dur: 740 });
-            this.fx3.flashLight(pos, '#39ff14', 5.2, 10, 680);
+            this.fx3.ring(pos, '#39ff14', 0.6, 4.8, 720);
+            this.fx3.ring(pos, '#16a34a', 1.1, 4.0, 820);
+            this.fx3.burst(pos, { n: 40, colors: ['#39ff14', '#a3ff00', '#16a34a', '#0a4a16'], spd: 3.0, up: 3.8, grav: -1.1, dur: 800 });
           } else if (d.k === 'burn') {
-            this.fx3.ring(pos, '#ff4500', 0.7, 4.4, 620);
-            this.fx3.burst(pos, { n: 32, colors: ['#ff2a00', '#ff7a18', '#ffe066'], spd: 3.2, up: 4.2, grav: -1.4, dur: 640 });
-            this.fx3.flashLight(pos, '#ff5a1f', 5.0, 9.5, 600);
+            this.fx3.ring(pos, '#ff4500', 0.7, 4.6, 660);
+            this.fx3.burst(pos, { n: 38, colors: ['#ff2a00', '#ff7a18', '#ffe066'], spd: 3.5, up: 4.6, grav: -1.4, dur: 680 });
           } else if (d.k === 'stun') {
-            this.fx3.ring(pos, '#ffe033', 0.6, 4.2, 520);
-            this.fx3.burst(pos, { n: 28, colors: ['#ffe033', '#ffffff', '#f59e0b'], spd: 4.4, up: 2.8, dur: 480 });
-            this.fx3.flashLight(pos, '#ffe033', 5.2, 9.5, 480);
+            this.fx3.ring(pos, '#ffe033', 0.6, 4.4, 560);
+            this.fx3.burst(pos, { n: 34, colors: ['#ffe033', '#ffffff', '#f59e0b'], spd: 4.8, up: 3.0, dur: 520 });
           } else if (d.k === 'madness') {
-            this.fx3.ring(pos, '#d946ef', 0.7, 4.5, 640);
-            this.fx3.burst(pos, { n: 30, colors: ['#d946ef', '#7e22ce', '#ff2c88'], spd: 3.2, up: 3.0, dur: 660 });
-            this.fx3.flashLight(pos, '#d946ef', 4.8, 9.5, 620);
+            this.fx3.ring(pos, '#d946ef', 0.7, 4.7, 680);
+            this.fx3.burst(pos, { n: 36, colors: ['#d946ef', '#7e22ce', '#ff2c88'], spd: 3.4, up: 3.4, dur: 700 });
           } else {
-            this.fx3.ring(pos, col, 0.8, 4.2, 620);
-            this.fx3.burst(pos, { n: 24, colors: [col, '#c4b5fd', '#ffffff'], spd: 2.2, up: 3.0, dur: 640 });
-            this.fx3.flashLight(pos, col, 4.2, 8.5, 580);
+            this.fx3.ring(pos, col, 0.8, 4.4, 660);
+            this.fx3.burst(pos, { n: 28, colors: [col, '#c4b5fd', '#ffffff'], spd: 2.4, up: 3.2, dur: 680 });
           }
           this.pulseCard(d.u, col);
           this.floatAtUid(d.u, G.L(G.COND[d.k]), 'txt');
-          return this.wait(440);
+          return this.wait(460);
         }
         case 'ko': {
           const c3 = this.cards3d.get(d.u);

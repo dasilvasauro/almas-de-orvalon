@@ -64,17 +64,22 @@
       if ((c.attacks && c.attacks.length >= 3) || score > 205) denseCls = '.xdense';
       else if (score > 142) denseCls = '.dense';
     }
-    const node = el('div.card.k-' + c.kind + (c.legend ? '.legend' : '') + (c.variantOf ? '.variant' : '') + (c.aff ? '.a-' + c.aff : '') + '.r-' + c.rarity + (c.attacks && c.attacks.length >= 3 ? '.atk3' : '') + nameCls + denseCls + (o.mini ? '.mini' : '') + (o.grid ? '.static' : ''), { style: o.noW ? null : { '--cw': w + 'px' }, dataset: { id } });
+    const isFullArt = (c.rarity === 'L' || c.rarity === 'E' || !!c.legend) && c.kind !== 'charge';
+    const node = el('div.card.k-' + c.kind + (c.legend ? '.legend' : '') + (isFullArt ? '.fullart' : '') + (c.variantOf ? '.variant' : '') + (c.aff ? '.a-' + c.aff : '') + '.r-' + c.rarity + (c.attacks && c.attacks.length >= 3 ? '.atk3' : '') + nameCls + denseCls + (o.mini ? '.mini' : '') + (o.grid ? '.static' : ''), { style: o.noW ? null : { '--cw': w + 'px' }, dataset: { id } });
     const head = el('div.chead', el('span.cname', nm));
     if (c.kind === 'creature') head.appendChild(el('span.chp', el('small', t('hp')), String(c.hp + (o.hpBonus || 0))));
     if (c.kind === 'creature' || c.kind === 'charge' || c.kind === 'god') head.appendChild(G.orb(c.aff));
-    const art = el('div.cart', el('img.cart-img', { src: G.artUrl(c.art), alt: '', loading: o.grid ? 'lazy' : 'eager', decoding: 'async', draggable: 'false' }));
+    const art = el('div.cart', isFullArt ? null : el('img.cart-img', { src: G.artUrl(c.art), alt: '', loading: o.grid ? 'lazy' : 'eager', decoding: 'async', draggable: 'false' }));
     if (c.kind === 'creature') { art.appendChild(el('span.cbadge', c.stage ? t('stage.asc') : t('stage.basic'))); if (c.legend) art.appendChild(el('span.cbadge.leg', t('legend'))); if (c.variantOf) art.appendChild(el('span.cbadge.var', t('variant'))); if (c.faction && G.FACTIONS) art.appendChild(el('span.cfac.s-' + G.FACTIONS[c.faction].side, G.L(G.FACTIONS[c.faction].name))); }
     if (c.kind === 'effect' && c.mode === 'cont') art.appendChild(el('span.cbadge', t('cont')));
     if (c.kind === 'trap') art.appendChild(el('span.cbadge.trap', t('trap.badge')));
     const reg = c.region ? G.L(G.REGIONS[c.region].name) : '';
     const type = el('div.ctype', el('span', G.kindLabel(c) + (c.kind === 'creature' ? ' · ' + G.L(G.AFF[c.aff]) : '')), el('span', reg));
-    const cin = el('div.cin', head);
+    const cin = el('div.cin',
+      isFullArt ? el('img.cbg-img', { src: G.artUrl(c.art), alt: '', loading: o.grid ? 'lazy' : 'eager', decoding: 'async', draggable: 'false' }) : null,
+      isFullArt ? el('div.cbg-fade') : null,
+      head
+    );
     if (c.sub) cin.appendChild(el('div.csub', G.L(c.sub)));
     cin.appendChild(art); cin.appendChild(type);
     if (!o.mini) {

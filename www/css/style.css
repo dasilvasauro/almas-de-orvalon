@@ -456,8 +456,25 @@ body.induel #bgfx{z-index:2;opacity:.5}
 @property --edge-ang{syntax:'<angle>';initial-value:0deg;inherits:false}
 .card.r-L,.card.legend{background:linear-gradient(155deg,color-mix(in srgb,var(--ac,#e8b84a) 68%,#ffd978) 0%,var(--ac2,#3d1a54) 55%,#23102e 100%);box-shadow:0 0 1.45em color-mix(in srgb,var(--ac,#ffb85c) 60%,rgba(255,210,120,.45)),0 .25em .95em rgba(0,0,0,.78);padding:.22em}
 .card.r-L .cin,.card.legend .cin{padding:.22em .24em .24em;border-radius:.48em}
-.card.r-L:not(.mini) .cart,.card.legend:not(.mini) .cart{aspect-ratio:16/10.6;margin-left:-.38em;margin-right:-.38em;border-radius:0;border-left:0;border-right:0;border-top:.09em solid #ffe08a;border-bottom:.09em solid #ffe08a;box-shadow:0 .12em .45em rgba(0,0,0,.6),0 0 .45em rgba(255,220,130,.45)}
-.card.r-L.mini .cart,.card.legend.mini .cart{margin-left:-.34em;margin-right:-.34em;border-radius:0;border-left:0;border-right:0;border-top:.08em solid #ffe08a;border-bottom:.08em solid #ffe08a}
+.card.fullart{padding:.22em}
+.card.fullart .cin{background:#0c0712!important;padding:.24em;border-radius:.46em}
+.card.fullart .cin::before{height:2.45em;opacity:.88;z-index:1}
+.card.fullart .cbg-img{position:absolute!important;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 24%;z-index:0!important;pointer-events:none;display:block}
+.card.fullart .cbg-fade{position:absolute!important;inset:0;z-index:0!important;pointer-events:none;background:linear-gradient(180deg,rgba(10,6,18,.62) 0%,rgba(10,6,18,.08) 18%,rgba(10,6,18,.04) 44%,rgba(10,6,18,.78) 60%,rgba(8,5,14,.92) 100%)}
+.card.fullart .cart{background:transparent!important;border:0!important;box-shadow:none!important;margin-left:0!important;margin-right:0!important}
+.card.fullart .cart::before{display:none!important}
+.card.fullart .cname,.card.fullart .csub{color:#fffaf0!important;text-shadow:0 1px 3px rgba(0,0,0,.95)}
+.card.fullart .chp{color:#fff!important;text-shadow:0 1px 3px #000}.card.fullart .chp small{color:#ffe6a8!important}
+.card.fullart .ctype{background:rgba(12,7,20,.64);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border-radius:.22em;padding:.12em .32em;border:.06em solid color-mix(in srgb,var(--ac,#e7c873) 55%,rgba(255,255,255,.22));color:#f2e6cc}
+.card.fullart .cbody{background:rgba(10,6,18,.68);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);border-radius:.28em;padding:.24em .28em;border:.06em solid rgba(255,230,170,.24)}
+.card.fullart .cab{background:color-mix(in srgb,var(--ac,#c98bff) 26%,rgba(14,8,24,.72));border-left:.26em solid color-mix(in srgb,var(--ac,#ffd978) 85%,#fff);color:#f4ead4}
+.card.fullart .cab b{color:#ffe08a}
+.card.fullart .catk .an{color:#fff8e8;text-shadow:0 1px 2px rgba(0,0,0,.85)}
+.card.fullart .catk .ad{color:#ffd978;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+.card.fullart .catk .at,.card.fullart .ctext{color:#e8dcc6}
+.card.fullart .cfoot{color:#dfd0b4;border-top-color:rgba(255,224,150,.28);background:rgba(10,6,18,.58);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:.12em .24em;border-radius:.18em}
+.card.fullart .cflav{color:#cbbba0;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+.card.fullart .cset{color:#cbbba0;text-shadow:0 1px 2px rgba(0,0,0,.9)}
 .card.long-name .cname{font-size:.88em}
 .card.xlong-name .cname{font-size:.76em}
 .card.dense:not(.mini) .cart,.card.r-L.dense:not(.mini) .cart,.card.legend.dense:not(.mini) .cart{aspect-ratio:16/9.1}
@@ -521,11 +538,11 @@ body.induel #bgfx{z-index:2;opacity:.5}
 .introban em{font-style:normal;color:var(--blood2);font-size:.6em;margin:0 .3em}
 .introban small{font-family:var(--sc);color:var(--gold2);letter-spacing:.06em}
 .introban.out{transition:opacity .6s,transform .6s;opacity:0;transform:scale(1.08)}
-.endban{position:absolute;inset:0;z-index:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;pointer-events:none;text-align:center;padding:1rem;animation:fade .6s}
-.endban h1{font-size:clamp(3.4rem,15vw,8rem);animation:endpop 1s cubic-bezier(.2,1.4,.4,1)}
-.endban h1.win{background:linear-gradient(180deg,#fff3cf,#d9a947 60%,#7c4a14);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(255,190,90,.45))}
-.endban h1.lose{color:#a497aa;text-shadow:0 0 30px #000}
-.endban small{max-width:44ch;color:var(--bone2);animation:fade 1.4s}
+.endban{position:absolute;inset:0;z-index:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;pointer-events:none;text-align:center;padding:1.5rem;background:radial-gradient(ellipse at 50% 48%,rgba(14,8,24,.84) 0%,rgba(6,3,12,.94) 100%);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fade .55s}
+.endban h1{font-size:clamp(3.4rem,14vw,7.5rem);animation:endpop 1s cubic-bezier(.2,1.4,.4,1);padding:.1em .45em;border-radius:.3em}
+.endban h1.win{background:linear-gradient(180deg,#fff6d8,#e8b84b 58%,#8a5414);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 28px rgba(255,190,90,.65))}
+.endban h1.lose{color:#d8c9df;text-shadow:0 4px 32px rgba(180,24,42,.75),0 2px 14px #000}
+.endban small{max-width:46ch;color:#efe3cc;background:rgba(12,7,20,.72);border:1px solid rgba(201,162,78,.35);padding:.45rem 1rem;border-radius:99px;box-shadow:0 6px 24px rgba(0,0,0,.6);animation:fade 1.2s}
 @keyframes endpop{from{transform:scale(2.2);opacity:0;filter:blur(12px)}}
 .result>*{animation:scrIn .5s ease-out backwards}.result>*:nth-child(2){animation-delay:.08s}.result>*:nth-child(3){animation-delay:.16s}.result>*:nth-child(4){animation-delay:.24s}.result>*:nth-child(5){animation-delay:.32s}.result>*:nth-child(n+6){animation-delay:.4s}
 /* ===== carregamentos ===== */
@@ -1781,7 +1798,9 @@ body.induel .bgglow{display:none}
 .mkt-pulse-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.18rem .5rem;border-radius:99px;background:rgba(255,255,255,.04);border:1px solid rgba(201,162,78,.22);font-family:var(--sc);font-size:.74rem}
 
 /* ---------- indicador rúnico uniforme (2D, 3D e Log) ---------- */
-.floatnum.rune{color:#f5d0fe!important;background:linear-gradient(90deg,rgba(88,28,135,.92),rgba(126,34,206,.92));border:1px solid #e879f9;border-radius:99px;padding:.18em .65em;font-family:var(--sc);font-size:.82rem!important;font-weight:700;letter-spacing:.02em;white-space:nowrap;box-shadow:0 0 18px rgba(192,132,252,.75),0 2px 10px rgba(0,0,0,.85);text-shadow:0 1px 3px #000}
+.floatnum.rune{color:#f5d0fe!important;background:linear-gradient(90deg,rgba(88,28,135,.94),rgba(126,34,206,.94));border:1px solid #e879f9;border-radius:99px;padding:.22em .75em;font-family:var(--sc);font-size:.86rem!important;font-weight:700;letter-spacing:.02em;white-space:nowrap;box-shadow:0 0 22px rgba(192,132,252,.85),0 2px 10px rgba(0,0,0,.9);text-shadow:0 1px 3px #000}
+.rune-banner{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:880;pointer-events:none;display:inline-flex;align-items:center;gap:.5rem;padding:.45rem 1.05rem;border-radius:99px;background:linear-gradient(90deg,rgba(46,12,78,.94),rgba(107,33,168,.94),rgba(46,12,78,.94));border:1.5px solid #e879f9;color:#fae8ff;font-family:var(--sc);font-size:.94rem;font-weight:700;letter-spacing:.03em;box-shadow:0 0 28px rgba(192,132,252,.82),0 6px 24px rgba(0,0,0,.78);animation:runePop 1.35s cubic-bezier(.22,.82,.32,1) forwards}
+@keyframes runePop{0%{opacity:0;transform:translate(-50%,14px) scale(.88)}15%{opacity:1;transform:translate(-50%,0) scale(1.03)}80%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-10px) scale(.96)}}
 .le.rune{color:#e9d5ff;background:rgba(147,51,234,.16);border-left:3px solid #c084fc;padding:.22rem .45rem;border-radius:.3rem;font-weight:600}
 
 /* ---------- Grimório da Grande Roda dos Cinco (página com flip 3D) ---------- */
