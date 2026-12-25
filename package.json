@@ -1,6 +1,6 @@
 {
   "name": "almas-de-orvalon",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Almas de Orvalon é um jogo de cartas colecionáveis de fantasia sombria, totalmente offline para Windows e Linux.",
   "main": "electron/main.js",
   "private": true,

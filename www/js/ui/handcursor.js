@@ -79,9 +79,9 @@
 
   function drawSampleCard(ctx, cx, cy, scale) {
     ctx.save();
-    // Carta posicionada de modo que o polegar 3D segure exatamente o CANTO INFERIOR DIREITO!
-    ctx.translate(cx - 18 * scale, cy - 18 * scale);
-    ctx.rotate(-0.10);
+    // Carta posicionada sob os dedos indicador e médio na prévia!
+    ctx.translate(cx - 8 * scale, cy - 22 * scale);
+    ctx.rotate(-0.08);
     const cw = 48 * scale, ch = 66 * scale;
     ctx.shadowColor = 'rgba(0,0,0,0.48)';
     ctx.shadowBlur = 10 * scale;
@@ -228,19 +228,22 @@
     ctx.translate(cx, cy + dipY);
     ctx.rotate(state.tilt || 0);
     if (pose === 'attack') {
-      ctx.shadowColor = 'rgba(255, 52, 38, 0.56)';
-      ctx.shadowBlur = 10 * scale;
+      ctx.shadowColor = 'rgba(255, 48, 36, 0.62)';
+      ctx.shadowBlur = 12 * scale;
+      ctx.shadowOffsetX = 3 * scale;
+      ctx.shadowOffsetY = 6 * scale;
     } else if (pose === 'hold') {
-      // Sombra de contato realista que o polegar projeta sobre a carta!
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.46)';
-      ctx.shadowBlur = 7 * scale;
-      ctx.shadowOffsetX = -3 * scale;
-      ctx.shadowOffsetY = 3.5 * scale;
+      // Sombra de contato bem marcada que os dedos indicador e médio projetam sobre a carta!
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.60)';
+      ctx.shadowBlur = 10 * scale;
+      ctx.shadowOffsetX = 4 * scale;
+      ctx.shadowOffsetY = 7 * scale;
     } else {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
-      ctx.shadowBlur = 5 * scale;
-      ctx.shadowOffsetX = 2 * scale;
-      ctx.shadowOffsetY = 3 * scale;
+      // Sombra projetada realista mais forte para dar profundidade 3D sobre a mesa e cartas
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.54)';
+      ctx.shadowBlur = 10 * scale;
+      ctx.shadowOffsetX = 4.5 * scale;
+      ctx.shadowOffsetY = 7.5 * scale;
     }
     ctx.drawImage(entry.img, frameIdx * FW, 0, FW, FH, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
     ctx.restore();
@@ -386,21 +389,9 @@
 
           let tx, ty;
           if (poseKey === 'hold') {
-            // Ancora exatamente na borda do CANTO INFERIOR DIREITO da carta real sendo arrastada!
-            let ax = this.mx + 44 * sc, ay = this.my + 58 * sc;
-            const ghost = document.querySelector('.dragging, .drag-ghost');
-            if (ghost) {
-              const r = ghost.getBoundingClientRect();
-              if (r.width > 10 && r.height > 10) {
-                ax = r.right + 2 * sc;
-                ay = r.bottom + 2 * sc;
-              }
-            } else if (this.holdAnchor) {
-              ax = this.holdAnchor.x + 6 * sc;
-              ay = this.holdAnchor.y + 6 * sc;
-            }
-            tx = ax - sz * 0.5;
-            ty = ay - sz * 0.5;
+            // Pegada com indicador e médio centralizada de forma natural sobre a carta sendo segurada
+            tx = this.mx - (sz * 0.5 - 8 * sc);
+            ty = this.my - (sz * 0.5 - 30 * sc);
           } else if (poseKey === 'wait') {
             // Centro exato do indicador arcano luminoso em (-16 * sc, -38 * sc)
             tx = this.mx - (sz * 0.5 - 16 * sc);
