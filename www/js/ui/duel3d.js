@@ -3696,6 +3696,13 @@
             c3.mesh.position.lerp(new THREE.Vector3(pt.x, 1.85, pt.z), 0.45);
             c3.mesh.rotation.set(0.32 + clamp(dz * 0.14, -0.35, 0.35), 0, clamp(-dx * 0.18, -0.38, 0.38));
             c3.mesh.scale.set(1.06, 1.06, 1.06);
+            if (G.HandCursor && G.HandCursor.setHoldAnchor) {
+              c3.mesh.updateMatrixWorld();
+              const corner = new THREE.Vector3(CW * 0.46, 0.04, CH * 0.44).applyMatrix4(c3.mesh.matrixWorld);
+              corner.project(this.camera);
+              const rect = dom.getBoundingClientRect();
+              G.HandCursor.setHoldAnchor(rect.left + (corner.x * 0.5 + 0.5) * rect.width, rect.top + (-corner.y * 0.5 + 0.5) * rect.height);
+            }
           }
           return;
         }
@@ -3856,6 +3863,7 @@
       const st = this.dragState; this.dragState = null;
       st.c3.dragging = false;
       document.body.classList.remove('cur-hold');
+      if (G.HandCursor && G.HandCursor.setHoldAnchor) G.HandCursor.setHoldAnchor(null, null);
       this.cards3d.forEach((c) => { c.isPick = false; });
       Object.values(this.pads).forEach((p) => { p.highlight = false; });
 

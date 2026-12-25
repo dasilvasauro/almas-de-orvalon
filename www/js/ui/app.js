@@ -1712,6 +1712,7 @@
     const hist = el('div.list', d.history.length ? d.history.map((h) => el('div.li', el('b', { style: { color: h.win ? '#58e07a' : h.win === false ? '#e0655a' : 'var(--bone2)', width: '4.5em' } }, h.win ? t('res.winS') : h.win === false ? t('res.loseS') : t('res.drawS')), el('span.grow', t('mode.' + h.mode) + ' · ' + (h.opp || '—')), h.oppAff ? G.orb(h.oppAff) : null, el('small.muted', (h.mmr ? (h.mmr > 0 ? '+' : '') + h.mmr + ' · ' : '') + h.turns + ' ' + t('turns')))) : el('p.muted', t('prof.noHist')));
     const handPicker = () => {
       const curSkin = (d.settings && d.settings.handSkin) || 'peach';
+      const curSize = (d.settings && d.settings.handSize) || 'md';
       const groups = [
         ['human', G.lang === 'en' ? 'Human Skin Tones' : 'Tons de Pele'],
         ['creature', G.lang === 'en' ? 'Creature Hands' : 'Mãos de Criatura'],
@@ -1719,7 +1720,20 @@
       ];
       return el('div.section',
         el('h3', G.lang === 'en' ? 'Summoner’s Hand (3D Cursor)' : 'Mão do Invocador (Cursor 3D)'),
-        el('small.muted', G.lang === 'en' ? 'Customize skin tone, creature hand or armored gauntlet for your in-game 3D cursor.' : 'Personalize o tom de pele, mão de criatura ou manopla de armadura do seu cursor 3D no jogo.'),
+        el('small.muted', G.lang === 'en' ? 'Customize size, skin tone, creature hand or armored gauntlet for your in-game cursor.' : 'Personalize o tamanho, tom de pele, mão de criatura ou manopla de armadura do seu cursor no jogo.'),
+        el('div.row.wrap', { style: { marginTop: '.55rem', gap: '.4rem', alignItems: 'center' } },
+          el('small.gold', { style: { marginRight: '.2rem' } }, G.lang === 'en' ? 'Cursor Size:' : 'Tamanho do Cursor:'),
+          (G.HAND_SIZES || []).map((sz) => el('button.chip' + (curSize === sz.id ? '.on' : ''), {
+            onclick: () => {
+              d.settings = d.settings || {};
+              d.settings.handSize = sz.id;
+              if (G.HandCursor) G.HandCursor.setSize(sz.id);
+              G.Prog.save();
+              G.audio.play('ui');
+              App.go('profile');
+            }
+          }, G.L(sz.name)))
+        ),
         groups.map(([gk, gl]) => el('div.col', { style: { marginTop: '.55rem', gap: '.35rem' } },
           el('small.gold', gl),
           el('div.hand-skin-grid', (G.HAND_SKINS || []).filter((sk) => sk.group === gk).map((sk) => {

@@ -1,32 +1,40 @@
 /* Almas de Orvalon — Cursor Mão 3D Articulada Realista
-   Renderização 3D volumétrica com textura procedural (pele natural + unhas + dobras,
-   escamas + garras para criaturas, metal escovado + rebites para armaduras),
-   4 poses (apontar, segurar carta com polegar à frente e mão atrás, aguardar turno
-   tamborilando na mesa, atacar com aura suave) e 12 skins personalizáveis. */
+   Silhueta anatômica unificada (sem segmentos desconexos), sombreamento volumétrico 3D
+   com textura orgânica (pele + unhas + dobras, escamas + garras, metal escovado + placas),
+   ancoragem real no canto inferior direito da carta ao segurar, aura vermelha suave de ataque
+   e 3 tamanhos + 12 skins personalizáveis no Perfil. */
 (function (root) {
   const G = root.G = root.G || {};
   const L = (pt, en) => ({ pt, en });
 
   const SKINS = G.HAND_SKINS = [
-    // Humanos (com tom de subsuperfície quente sss e unhas naturais)
-    { id: 'fair', group: 'human', name: L('Pele Marfim', 'Ivory Skin'), base: '#eed0bc', hi: '#fff1e6', sh: '#b27a62', sss: '#d97866', nail: '#f9dcd2', lunula: '#fff4ee', cuff: '#2a1c38', cuffTrim: '#c9a24e' },
-    { id: 'peach', group: 'human', name: L('Pele Pêssego', 'Peach Skin'), base: '#e2ae88', hi: '#f9dbc2', sh: '#9a6242', sss: '#c96548', nail: '#f2ccb8', lunula: '#fce8dc', cuff: '#2a1c38', cuffTrim: '#c9a24e' },
-    { id: 'tan', group: 'human', name: L('Pele Dourada', 'Golden Tan'), base: '#c58c60', hi: '#e6b48a', sh: '#78492a', sss: '#a84e30', nail: '#ddb396', lunula: '#f0d4be', cuff: '#2a1c38', cuffTrim: '#c9a24e' },
-    { id: 'brown', group: 'human', name: L('Pele Morena', 'Warm Brown'), base: '#8e5838', hi: '#ba825c', sh: '#4d2814', sss: '#7a331c', nail: '#b68366', lunula: '#d4ac94', cuff: '#2a1c38', cuffTrim: '#c9a24e' },
-    { id: 'dark', group: 'human', name: L('Pele Ébano', 'Deep Ebony'), base: '#5a3623', hi: '#875b42', sh: '#28130a', sss: '#522214', nail: '#855944', lunula: '#a9806c', cuff: '#2a1c38', cuffTrim: '#c9a24e' },
-    // Criaturas (escamas/veias + garras curvas escuras/gélidas)
-    { id: 'creature_gray', group: 'creature', creature: true, name: L('Criatura Cinza', 'Ash Creature'), base: '#7e8794', hi: '#bcc4d2', sh: '#363b45', sss: '#4b5060', nail: '#181a22', cuff: '#221c2a', cuffTrim: '#7c8594' },
-    { id: 'creature_green', group: 'creature', creature: true, name: L('Criatura Verde', 'Marsh Creature'), base: '#509042', hi: '#8ed278', sh: '#1f4418', sss: '#346624', nail: '#182212', cuff: '#1e281a', cuffTrim: '#74b85c' },
-    { id: 'creature_blue', group: 'creature', creature: true, name: L('Criatura Azul', 'Frost Creature'), base: '#407ec0', hi: '#90ccfa', sh: '#16355c', sss: '#285a94', nail: '#dff4ff', cuff: '#142238', cuffTrim: '#6fc8ff' },
-    { id: 'creature_red', group: 'creature', creature: true, name: L('Criatura Vermelha', 'Abyss Creature'), base: '#b02e24', hi: '#ee6a54', sh: '#4d0e0a', sss: '#8a1810', nail: '#1a0606', cuff: '#2c1014', cuffTrim: '#e85a38' },
-    // Armaduras (manoplas articuladas com placas chanfradas, rebites e metal escovado)
-    { id: 'armor_steel', group: 'armor', armor: true, name: L('Armadura de Aço', 'Steel Gauntlet'), base: '#6e7a8c', hi: '#cdd9ea', sh: '#252c38', sss: '#465266', nail: '#b8c6db', cuff: '#181c24', cuffTrim: '#aebed4' },
-    { id: 'armor_gold', group: 'armor', armor: true, name: L('Armadura Dourada', 'Gilded Gauntlet'), base: '#b6862a', hi: '#fae28c', sh: '#4b2f08', sss: '#8c5e14', nail: '#f7cf5c', cuff: '#261a0a', cuffTrim: '#f0c654' },
-    { id: 'armor_obsidian', group: 'armor', armor: true, name: L('Armadura Obsidiana', 'Obsidian Gauntlet'), base: '#302640', hi: '#7c6aa0', sh: '#0d0816', sss: '#4a2048', nail: '#e63956', cuff: '#120a18', cuffTrim: '#e63956' }
+    // Humanos
+    { id: 'fair', group: 'human', name: L('Pele Marfim', 'Ivory Skin'), base: '#efd0bc', hi: '#fff2e8', sh: '#ae765e', sss: '#d97664', nail: '#f9dcd2', lunula: '#fff5ef', cuff: '#241832', cuffTrim: '#c8a14c' },
+    { id: 'peach', group: 'human', name: L('Pele Pêssego', 'Peach Skin'), base: '#e2ad87', hi: '#fadcc4', sh: '#965e3e', sss: '#c86446', nail: '#f2ccb8', lunula: '#fce9de', cuff: '#241832', cuffTrim: '#c8a14c' },
+    { id: 'tan', group: 'human', name: L('Pele Dourada', 'Golden Tan'), base: '#c48b5f', hi: '#e6b388', sh: '#744628', sss: '#a64d2f', nail: '#dcb294', lunula: '#f0d4be', cuff: '#241832', cuffTrim: '#c8a14c' },
+    { id: 'brown', group: 'human', name: L('Pele Morena', 'Warm Brown'), base: '#8d5737', hi: '#b8805a', sh: '#4a2613', sss: '#78321b', nail: '#b48265', lunula: '#d4ac94', cuff: '#241832', cuffTrim: '#c8a14c' },
+    { id: 'dark', group: 'human', name: L('Pele Ébano', 'Deep Ebony'), base: '#593522', hi: '#855940', sh: '#261209', sss: '#502113', nail: '#845843', lunula: '#a9806c', cuff: '#241832', cuffTrim: '#c8a14c' },
+    // Criaturas
+    { id: 'creature_gray', group: 'creature', creature: true, name: L('Criatura Cinza', 'Ash Creature'), base: '#7d8693', hi: '#bbc4d2', sh: '#343943', sss: '#494e5e', nail: '#181a22', cuff: '#1e1926', cuffTrim: '#7a8392' },
+    { id: 'creature_green', group: 'creature', creature: true, name: L('Criatura Verde', 'Marsh Creature'), base: '#4f8e41', hi: '#8cd076', sh: '#1e4217', sss: '#326422', nail: '#172112', cuff: '#1b2418', cuffTrim: '#72b65a' },
+    { id: 'creature_blue', group: 'creature', creature: true, name: L('Criatura Azul', 'Frost Creature'), base: '#3f7cbe', hi: '#8ecaf8', sh: '#15335a', sss: '#265892', nail: '#dff4ff', cuff: '#132034', cuffTrim: '#6dc6fd' },
+    { id: 'creature_red', group: 'creature', creature: true, name: L('Criatura Vermelha', 'Abyss Creature'), base: '#ae2d23', hi: '#ec6852', sh: '#4b0d09', sss: '#881710', nail: '#1a0606', cuff: '#290f13', cuffTrim: '#e65836' },
+    // Armaduras (manoplas limpas sem símbolos no dorso)
+    { id: 'armor_steel', group: 'armor', armor: true, name: L('Armadura de Aço', 'Steel Gauntlet'), base: '#6c788a', hi: '#cbd7e8', sh: '#232a36', sss: '#445064', nail: '#b8c6db', cuff: '#171b23', cuffTrim: '#acbcd2' },
+    { id: 'armor_gold', group: 'armor', armor: true, name: L('Armadura Dourada', 'Gilded Gauntlet'), base: '#b48428', hi: '#fae088', sh: '#492d07', sss: '#8a5c12', nail: '#f7cf5c', cuff: '#241809', cuffTrim: '#eec452' },
+    { id: 'armor_obsidian', group: 'armor', armor: true, name: L('Armadura Obsidiana', 'Obsidian Gauntlet'), base: '#2f253f', hi: '#7a689e', sh: '#0c0715', sss: '#481f46', nail: '#e63956', cuff: '#110917', cuffTrim: '#e63956' }
+  ];
+
+  const SIZES = G.HAND_SIZES = [
+    { id: 'sm', name: L('Pequeno', 'Small'), scale: 0.56 },
+    { id: 'md', name: L('Médio', 'Medium'), scale: 0.72 },
+    { id: 'lg', name: L('Grande', 'Large'), scale: 0.90 }
   ];
 
   const SKIN_MAP = {};
   SKINS.forEach((s) => { SKIN_MAP[s.id] = s; });
+  const SIZE_MAP = {};
+  SIZES.forEach((s) => { SIZE_MAP[s.id] = s; });
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -45,57 +53,65 @@
     return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
   }
 
-  // ---------- Texturas Procedurais (cacheadas em CanvasPattern) ----------
+  function getSkin(id) {
+    if (id && SKIN_MAP[id]) return SKIN_MAP[id];
+    const saved = G.Prog && G.Prog.d && G.Prog.d.settings && G.Prog.d.settings.handSkin;
+    return SKIN_MAP[saved] || SKIN_MAP.peach;
+  }
+  function getSize(id) {
+    if (id && SIZE_MAP[id]) return SIZE_MAP[id];
+    const saved = G.Prog && G.Prog.d && G.Prog.d.settings && G.Prog.d.settings.handSize;
+    return SIZE_MAP[saved] || SIZE_MAP.md;
+  }
+
+  // ---------- Texturas Procedurais Cacheadas ----------
   const TEX_CACHE = {};
   function getSkinPattern(ctx, group) {
     if (TEX_CACHE[group]) return TEX_CACHE[group];
     const c = document.createElement('canvas');
-    c.width = 48; c.height = 48;
+    c.width = 56; c.height = 56;
     const g = c.getContext('2d');
     if (group === 'human') {
-      // Micro-textura orgânica de pele (poros sutis + variação quente)
-      for (let i = 0; i < 240; i++) {
-        const x = (i * 29.7) % 48;
-        const y = (i * 17.3 + Math.sin(i) * 9 + 48) % 48;
-        const dark = i % 3 !== 0;
-        g.fillStyle = dark ? 'rgba(90,42,24,0.055)' : 'rgba(255,244,232,0.055)';
+      // Micro-textura sutil da pele (poros + variação orgânica)
+      for (let i = 0; i < 280; i++) {
+        const x = (i * 31.3) % 56;
+        const y = (i * 19.7 + Math.sin(i * 0.9) * 11 + 56) % 56;
+        g.fillStyle = (i % 3) ? 'rgba(92,42,24,0.048)' : 'rgba(255,244,234,0.048)';
         g.beginPath();
-        g.arc(x, y, 0.7 + (i % 3) * 0.45, 0, Math.PI * 2);
+        g.arc(x, y, 0.65 + (i % 3) * 0.4, 0, Math.PI * 2);
         g.fill();
       }
-      // Linhas sutis da derme
-      g.strokeStyle = 'rgba(110,55,35,0.04)';
-      g.lineWidth = 0.6;
-      for (let y = 3; y < 48; y += 6) {
+      g.strokeStyle = 'rgba(105,52,32,0.036)';
+      g.lineWidth = 0.55;
+      for (let y = 3; y < 56; y += 7) {
         g.beginPath();
         g.moveTo(0, y);
-        g.quadraticCurveTo(24, y + ((y % 12) ? 1.5 : -1.5), 48, y);
+        g.quadraticCurveTo(28, y + ((y % 14) ? 1.4 : -1.4), 56, y);
         g.stroke();
       }
     } else if (group === 'creature') {
-      // Escamas orgânicas e manchas sutis de criatura
-      g.strokeStyle = 'rgba(10,14,18,0.16)';
+      // Escamas orgânicas de criatura
+      g.strokeStyle = 'rgba(8,12,16,0.16)';
       g.lineWidth = 0.85;
-      const r = 5.5;
-      for (let row = 0; row < 10; row++) {
+      for (let row = 0; row < 11; row++) {
         for (let col = 0; col < 10; col++) {
-          const x = col * 8 + (row % 2) * 4;
-          const y = row * 6;
-          g.fillStyle = ((row + col) % 3 === 0) ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+          const x = col * 7.5 + (row % 2) * 3.75;
+          const y = row * 5.8;
+          g.fillStyle = ((row + col) % 3 === 0) ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.055)';
           g.beginPath();
-          g.arc(x, y, r, 0.15 * Math.PI, 0.85 * Math.PI);
+          g.arc(x, y, 4.8, 0.14 * Math.PI, 0.86 * Math.PI);
           g.fill();
           g.stroke();
         }
       }
     } else {
-      // Metal escovado fino para armaduras
-      for (let y = 0; y < 48; y += 1.5) {
-        g.strokeStyle = (y % 3 < 1.5) ? 'rgba(255,255,255,0.07)' : 'rgba(8,10,18,0.09)';
-        g.lineWidth = 0.7;
+      // Metal escovado fino (sem padrão pesado)
+      for (let y = 0; y < 56; y += 1.6) {
+        g.strokeStyle = (y % 3.2 < 1.6) ? 'rgba(255,255,255,0.065)' : 'rgba(6,8,14,0.08)';
+        g.lineWidth = 0.65;
         g.beginPath();
         g.moveTo(0, y);
-        g.lineTo(48, y + 3);
+        g.lineTo(56, y + 4);
         g.stroke();
       }
     }
@@ -104,695 +120,549 @@
     return pat;
   }
 
-  function getSkin(id) {
-    if (id && SKIN_MAP[id]) return SKIN_MAP[id];
-    const saved = G.Prog && G.Prog.d && G.Prog.d.settings && G.Prog.d.settings.handSkin;
-    return SKIN_MAP[saved] || SKIN_MAP.peach;
-  }
-
-  // ---------- Poses Anatômicas 3D ----------
-  // Cada dedo: [curl0, curl1, curl2, splay, lift]
-  const POSES = {
-    point: {
-      rot: [0.28, -0.18, -0.26],
-      off: [16, 20],
-      f: [
-        [0.64, 0.48, 0.34, 0.16, 0.14],   // polegar dobrado junto à palma
-        [0.02, 0.03, 0.02, -0.05, 0.0],   // indicador estendido apontando
-        [1.16, 1.06, 0.72, 0.01, 0.0],    // médio dobrado
-        [1.24, 1.12, 0.78, 0.05, 0.0],    // anelar dobrado
-        [1.30, 1.16, 0.82, 0.07, 0.0]     // dedinho recolhido naturalmente ao lado do anelar!
-      ]
-    },
-    hold: {
-      rot: [0.18, -0.12, -0.18],
-      off: [10, 14],
-      f: [
-        [0.24, 0.20, 0.16, -0.10, 0.16],  // polegar firme na frente da carta
-        [0.14, 0.22, 0.20, -0.10, -0.08], // indicador apoiando atrás da carta
-        [0.18, 0.26, 0.24, -0.01, -0.10], // médio apoiando atrás
-        [0.26, 0.34, 0.30, 0.06, -0.10],  // anelar apoiando atrás
-        [0.36, 0.42, 0.34, 0.10, -0.10]   // dedinho recolhido atrás
-      ]
-    },
-    wait: {
-      rot: [0.98, -0.14, -0.04],
-      off: [18, 24],
-      f: [
-        [0.34, 0.26, 0.18, -0.34, 0.0],
-        [0.22, 0.38, 0.34, -0.12, 0.0],
-        [0.20, 0.36, 0.32, 0.0, 0.0],
-        [0.22, 0.38, 0.34, 0.10, 0.0],
-        [0.26, 0.42, 0.36, 0.16, 0.0]
-      ]
-    },
-    attack: {
-      rot: [0.42, -0.24, -0.18],
-      off: [15, 19],
-      f: [
-        [0.44, 0.52, 0.54, -0.42, 0.08],
-        [0.32, 0.64, 0.70, -0.18, 0.04],
-        [0.36, 0.70, 0.74, -0.01, 0.02],
-        [0.42, 0.74, 0.78, 0.12, 0.0],
-        [0.48, 0.78, 0.80, 0.20, -0.02]
-      ]
-    }
-  };
-
-  // Proporções anatômicas naturais (dedinho mais próximo e proporcional ao anelar)
-  const FINGER_META = [
-    { bx: -14.2, by: 6.4, bz: 3.4, lens: [11.0, 9.2, 7.6], rad: [5.4, 4.6, 3.8], thumb: true },
-    { bx: -9.8, by: -14.0, bz: 1.4, lens: [14.6, 11.0, 8.6], rad: [4.5, 3.8, 3.2] },
-    { bx: -2.2, by: -15.6, bz: 1.8, lens: [15.8, 11.6, 9.0], rad: [4.6, 3.9, 3.3] },
-    { bx: 5.2, by: -14.4, bz: 1.2, lens: [14.2, 10.4, 8.2], rad: [4.3, 3.6, 3.0] },
-    { bx: 11.4, by: -11.6, bz: 0.3, lens: [10.6, 8.2, 6.6], rad: [3.6, 3.0, 2.5] }
-  ];
-
-  function rotVec(x, y, z, rx, ry, rz) {
-    const y1 = y * Math.cos(rx) - z * Math.sin(rx);
-    const z1 = y * Math.sin(rx) + z * Math.cos(rx);
-    const x2 = x * Math.cos(ry) + z1 * Math.sin(ry);
-    const z2 = -x * Math.sin(ry) + z1 * Math.cos(ry);
-    const x3 = x2 * Math.cos(rz) - y1 * Math.sin(rz);
-    const y3 = x2 * Math.sin(rz) + y1 * Math.cos(rz);
-    return [x3, y3, z2];
-  }
-
-  function proj(v, cx, cy, scale) {
-    const fov = 270;
-    const d = fov / (fov - v[2]);
-    return [cx + v[0] * d * scale, cy + v[1] * d * scale, v[2], d * scale];
-  }
-
-  // ---------- Desenho Volumétrico 3D de Falange / Segmento com Textura ----------
-  function drawOrganicSegment(ctx, p0, p1, r0, r1, skin, opts) {
-    const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
-    const len = Math.hypot(dx, dy);
-    if (len < 0.3) return;
-    const nx = -dy / len, ny = dx / len;
-    const ang = Math.atan2(dy, dx);
-
+  // ---------- Helpers de Pintura Anatômica Unificada ----------
+  function makeSkinGrad(ctx, x0, y0, x1, y1, skin) {
     const baseRgb = hexToRgb(skin.base);
     const hiRgb = hexToRgb(skin.hi);
     const shRgb = hexToRgb(skin.sh);
     const sssRgb = hexToRgb(skin.sss);
-    const pat = getSkinPattern(ctx, skin.group);
     const isArmor = !!skin.armor;
-    const isTip = !!(opts && opts.isTip);
-    const depthShade = clamp((opts && opts.zAvg != null ? opts.zAvg : 0) / 36, -0.3, 0.25);
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0.00, rgbStr(mixRgb(baseRgb, hiRgb, isArmor ? 0.82 : 0.45)));
+    g.addColorStop(0.28, rgbStr(mixRgb(baseRgb, hiRgb, isArmor ? 0.25 : 0.12)));
+    g.addColorStop(0.62, rgbStr(isArmor ? mixRgb(baseRgb, shRgb, 0.40) : mixRgb(baseRgb, sssRgb, 0.26)));
+    g.addColorStop(0.90, rgbStr(mixRgb(baseRgb, shRgb, isArmor ? 0.86 : 0.72)));
+    g.addColorStop(1.00, rgbStr(mixRgb(shRgb, hiRgb, isArmor ? 0.48 : 0.22)));
+    return g;
+  }
 
-    // Gradiente cilíndrico 3D transversal (luz vindo da esquerda-superior + subsuperfície quente!)
-    const gx0 = (p0[0] + p1[0]) * 0.5 - nx * (r0 + r1) * 0.65;
-    const gy0 = (p0[1] + p1[1]) * 0.5 - ny * (r0 + r1) * 0.65;
-    const gx1 = (p0[0] + p1[0]) * 0.5 + nx * (r0 + r1) * 0.65;
-    const gy1 = (p0[1] + p1[1]) * 0.5 + ny * (r0 + r1) * 0.65;
-    const grad = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
-
-    const cHi = mixRgb(baseRgb, hiRgb, isArmor ? 0.85 : clamp(0.46 + depthShade * 0.3, 0.2, 0.72));
-    const cMid = mixRgb(baseRgb, hiRgb, clamp(0.10 + depthShade * 0.2, 0, 0.3));
-    const cSss = isArmor ? mixRgb(baseRgb, shRgb, 0.45) : mixRgb(baseRgb, sssRgb, 0.36);
-    const cSh = mixRgb(baseRgb, shRgb, isArmor ? 0.88 : 0.78);
-    const cRim = mixRgb(shRgb, hiRgb, isArmor ? 0.55 : 0.26);
-
-    grad.addColorStop(0.0, rgbStr(cHi));
-    grad.addColorStop(0.28, rgbStr(cMid));
-    grad.addColorStop(0.64, rgbStr(cSss));
-    grad.addColorStop(0.88, rgbStr(cSh));
-    grad.addColorStop(1.0, rgbStr(cRim));
-
-    ctx.save();
-    ctx.beginPath();
-    if (isArmor) {
-      // Placa chanfrada metálica articulada
-      ctx.moveTo(p0[0] + nx * r0, p0[1] + ny * r0);
-      ctx.lineTo(p1[0] + nx * r1, p1[1] + ny * r1);
-      if (isTip) {
-        const tipX = p1[0] + Math.cos(ang) * r1 * 0.95;
-        const tipY = p1[1] + Math.sin(ang) * r1 * 0.95;
-        ctx.lineTo(tipX, tipY);
-      }
-      ctx.lineTo(p1[0] - nx * r1, p1[1] - ny * r1);
-      ctx.lineTo(p0[0] - nx * r0, p0[1] - ny * r0);
-      ctx.closePath();
-    } else {
-      // Silhueta anatômica orgânica com extremidades suaves
-      ctx.moveTo(p0[0] + nx * r0, p0[1] + ny * r0);
-      ctx.lineTo(p1[0] + nx * r1, p1[1] + ny * r1);
-      ctx.arc(p1[0], p1[1], r1, ang + Math.PI * 0.5, ang - Math.PI * 0.5, true);
-      ctx.lineTo(p0[0] - nx * r0, p0[1] - ny * r0);
-      ctx.arc(p0[0], p0[1], r0, ang - Math.PI * 0.5, ang + Math.PI * 0.5, true);
-      ctx.closePath();
-    }
-
+  function fillTexturedShape(ctx, skin, grad, outlineAlpha) {
+    const shRgb = hexToRgb(skin.sh);
+    const pat = getSkinPattern(ctx, skin.group);
     ctx.fillStyle = grad;
     ctx.fill();
-
-    // Aplica textura procedural (poros / escamas / metal escovado) dentro da silhueta
     if (pat) {
       ctx.save();
       ctx.clip();
       ctx.fillStyle = pat;
       ctx.fill();
-
-      // Brilho especular longitudinal suave (mais forte em armadura)
-      ctx.strokeStyle = isArmor ? 'rgba(255,255,255,0.42)' : 'rgba(255,248,238,0.16)';
-      ctx.lineWidth = (r0 + r1) * (isArmor ? 0.16 : 0.14);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(p0[0] - nx * r0 * 0.36, p0[1] - ny * r0 * 0.36);
-      ctx.lineTo(p1[0] - nx * r1 * 0.36, p1[1] - ny * r1 * 0.36);
-      ctx.stroke();
-
-      // Dobras sutis da pele nas juntas (humanos) ou friso + rebite (armadura)
-      if (skin.group === 'human' && !isTip) {
-        ctx.strokeStyle = rgbStr(shRgb, 0.30);
-        ctx.lineWidth = Math.max(0.7, r1 * 0.16);
-        for (let k = -1; k <= 1; k += 2) {
-          const tPos = 0.86 + k * 0.08;
-          const cxJ = lerp(p0[0], p1[0], tPos), cyJ = lerp(p0[1], p1[1], tPos);
-          ctx.beginPath();
-          ctx.moveTo(cxJ - nx * r1 * 0.58, cyJ - ny * r1 * 0.58);
-          ctx.quadraticCurveTo(cxJ + Math.cos(ang) * r1 * 0.18, cyJ + Math.sin(ang) * r1 * 0.18, cxJ + nx * r1 * 0.58, cyJ + ny * r1 * 0.58);
-          ctx.stroke();
-        }
-      } else if (isArmor) {
-        // Friso da placa articulada e rebite metálico
-        ctx.strokeStyle = 'rgba(10,12,20,0.52)';
-        ctx.lineWidth = Math.max(0.8, r1 * 0.18);
-        ctx.beginPath();
-        ctx.moveTo(p0[0] - nx * r0, p0[1] - ny * r0);
-        ctx.lineTo(p0[0] + nx * r0, p0[1] + ny * r0);
-        ctx.stroke();
-        ctx.fillStyle = skin.cuffTrim;
-        ctx.beginPath();
-        ctx.arc(lerp(p0[0], p1[0], 0.22), lerp(p0[1], p1[1], 0.22), Math.max(0.9, r0 * 0.18), 0, Math.PI * 2);
-        ctx.fill();
-      }
       ctx.restore();
     }
-
-    // Contorno suave (nunca duro demais na pele, definido na armadura)
-    ctx.strokeStyle = isArmor ? 'rgba(14,16,24,0.65)' : rgbStr(shRgb, 0.38);
-    ctx.lineWidth = isArmor ? 0.95 : 0.7;
-    ctx.stroke();
-
-    // Unha realista (humanos) ou garra curva afiada (criaturas) na ponta da falange distal!
-    if (isTip && opts && opts.showNail) {
-      if (skin.group === 'human') {
-        const nailLen = Math.max(r1 * 1.18, len * 0.46);
-        const nailWid = r1 * 0.68;
-        const ncx = p1[0] - Math.cos(ang) * nailLen * 0.26;
-        const ncy = p1[1] - Math.sin(ang) * nailLen * 0.26;
-        ctx.save();
-        ctx.translate(ncx, ncy);
-        ctx.rotate(ang);
-        // Sombra sutil do leito ungueal
-        ctx.fillStyle = rgbStr(shRgb, 0.32);
-        ctx.beginPath();
-        ctx.ellipse(-nailLen * 0.06, 0, nailLen * 0.58, nailWid * 0.94, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Lâmina da unha
-        const ng = ctx.createLinearGradient(-nailLen * 0.5, -nailWid, nailLen * 0.5, nailWid);
-        ng.addColorStop(0, skin.lunula || '#fff4ee');
-        ng.addColorStop(0.32, skin.nail);
-        ng.addColorStop(1, rgbStr(mixRgb(hexToRgb(skin.nail), shRgb, 0.22)));
-        ctx.fillStyle = ng;
-        ctx.beginPath();
-        ctx.roundRect(-nailLen * 0.52, -nailWid * 0.82, nailLen * 1.04, nailWid * 1.64, [nailWid * 0.55, nailWid * 0.78, nailWid * 0.78, nailWid * 0.55]);
-        ctx.fill();
-        // Lúnula (meia-lua pálida na cutícula)
-        ctx.fillStyle = 'rgba(255,250,245,0.48)';
-        ctx.beginPath();
-        ctx.arc(-nailLen * 0.34, 0, nailWid * 0.42, -Math.PI * 0.45, Math.PI * 0.45);
-        ctx.fill();
-        // Brilho especular na curva da unha
-        ctx.fillStyle = 'rgba(255,255,255,0.45)';
-        ctx.beginPath();
-        ctx.ellipse(nailLen * 0.04, -nailWid * 0.26, nailLen * 0.32, nailWid * 0.16, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      } else if (skin.creature) {
-        const clawLen = r1 * (opts.isThumb ? 2.1 : 2.6);
-        ctx.save();
-        ctx.translate(p1[0], p1[1]);
-        ctx.rotate(ang);
-        const cg = ctx.createLinearGradient(0, -r1 * 0.6, clawLen, r1 * 0.6);
-        cg.addColorStop(0, skin.sh);
-        cg.addColorStop(0.45, skin.nail);
-        cg.addColorStop(1, '#ffffff');
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.moveTo(-r1 * 0.2, -r1 * 0.56);
-        ctx.quadraticCurveTo(clawLen * 0.58, -r1 * 0.48, clawLen, r1 * 0.18);
-        ctx.quadraticCurveTo(clawLen * 0.42, r1 * 0.52, -r1 * 0.2, r1 * 0.56);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-        ctx.lineWidth = 0.65;
-        ctx.stroke();
-        ctx.restore();
-      }
+    if (outlineAlpha > 0) {
+      ctx.strokeStyle = skin.armor ? `rgba(10,12,20,${(outlineAlpha * 1.35).toFixed(2)})` : rgbStr(shRgb, outlineAlpha);
+      ctx.lineWidth = skin.armor ? 1.15 : 0.95;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
     }
+  }
+
+  function drawNail(ctx, x, y, w, h, ang, skin) {
+    const shRgb = hexToRgb(skin.sh);
+    if (skin.group === 'human') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      // Leito ungueal suave
+      ctx.fillStyle = rgbStr(shRgb, 0.26);
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.56, -h * 0.50, w * 1.12, h * 1.04, w * 0.46);
+      ctx.fill();
+      // Lâmina da unha
+      const ng = ctx.createLinearGradient(0, h * 0.5, 0, -h * 0.5);
+      ng.addColorStop(0, skin.lunula || '#fff5ef');
+      ng.addColorStop(0.32, skin.nail);
+      ng.addColorStop(1, rgbStr(mixRgb(hexToRgb(skin.nail), shRgb, 0.16)));
+      ctx.fillStyle = ng;
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.5, -h * 0.52, w, h, [w * 0.48, w * 0.48, w * 0.34, w * 0.34]);
+      ctx.fill();
+      // Lúnula
+      ctx.fillStyle = 'rgba(255,252,248,0.52)';
+      ctx.beginPath();
+      ctx.arc(0, h * 0.34, w * 0.30, Math.PI, Math.PI * 2);
+      ctx.fill();
+      // Brilho especular
+      ctx.fillStyle = 'rgba(255,255,255,0.48)';
+      ctx.beginPath();
+      ctx.ellipse(-w * 0.15, -h * 0.08, w * 0.14, h * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (skin.creature) {
+      // Garra curva orgânica emergindo da ponta do dedo
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      const cg = ctx.createLinearGradient(-w * 0.5, h * 0.3, w * 0.5, -h * 1.7);
+      cg.addColorStop(0, skin.sh);
+      cg.addColorStop(0.45, skin.nail);
+      cg.addColorStop(1, '#ffffff');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.52, h * 0.28);
+      ctx.quadraticCurveTo(-w * 0.44, -h * 0.85, w * 0.12, -h * 1.65);
+      ctx.quadraticCurveTo(w * 0.46, -h * 0.62, w * 0.52, h * 0.28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawCrease(ctx, x0, y0, cx, cy, x1, y1, skin, alpha) {
+    const shRgb = hexToRgb(skin.sh);
+    ctx.save();
+    ctx.strokeStyle = skin.armor ? `rgba(12,14,22,${(alpha * 1.5).toFixed(2)})` : rgbStr(shRgb, alpha);
+    ctx.lineWidth = skin.armor ? 1.05 : 0.85;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cx, cy, x1, y1);
+    ctx.stroke();
     ctx.restore();
   }
 
-  // ---------- Desenho da Palma Esculpida + Pulso / Manopla ----------
-  function drawWristAndPalm(ctx, R, cx, cy, scale, skin) {
-    const baseRgb = hexToRgb(skin.base);
-    const hiRgb = hexToRgb(skin.hi);
-    const shRgb = hexToRgb(skin.sh);
-    const sssRgb = hexToRgb(skin.sss);
-    const pat = getSkinPattern(ctx, skin.group);
-    const isArmor = !!skin.armor;
-
-    // 1. Pulso / Punho da manga ou manopla
-    const wTL = proj(R([-10.5, 13.5, -1.0]), cx, cy, scale);
-    const wTR = proj(R([10.5, 13.5, -1.4]), cx, cy, scale);
-    const wML = proj(R([-11.6, 18.2, -2.0]), cx, cy, scale);
-    const wMR = proj(R([11.8, 18.2, -2.4]), cx, cy, scale);
-    const wBL = proj(R([-13.2, 32.5, -5.8]), cx, cy, scale);
-    const wBR = proj(R([14.2, 32.5, -6.4]), cx, cy, scale);
-
+  function drawCuff(ctx, x, y, w, h, ang, skin) {
     ctx.save();
-    // Manga / punho
-    const cg = ctx.createLinearGradient(wML[0], wML[1], wMR[0], wMR[1]);
-    cg.addColorStop(0, skin.cuffTrim);
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    // Manga / base da manopla
+    const cg = ctx.createLinearGradient(-w * 0.5, 0, w * 0.5, 0);
+    cg.addColorStop(0.0, skin.cuffTrim);
     cg.addColorStop(0.18, skin.cuff);
-    cg.addColorStop(0.75, '#0c0814');
-    cg.addColorStop(1, skin.cuff);
+    cg.addColorStop(0.76, '#0b0713');
+    cg.addColorStop(1.0, skin.cuff);
     ctx.fillStyle = cg;
     ctx.beginPath();
-    ctx.moveTo(wML[0], wML[1]);
-    ctx.lineTo(wMR[0], wMR[1]);
-    ctx.lineTo(wBR[0], wBR[1]);
-    ctx.quadraticCurveTo((wBL[0] + wBR[0]) * 0.5, (wBL[1] + wBR[1]) * 0.5 + 3.5 * scale, wBL[0], wBL[1]);
+    ctx.moveTo(-w * 0.46, 0);
+    ctx.lineTo(w * 0.46, 0);
+    ctx.lineTo(w * 0.54, h);
+    ctx.quadraticCurveTo(0, h + 4.5, -w * 0.54, h);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-    ctx.lineWidth = 0.9 * scale;
+    ctx.lineWidth = 1.0;
     ctx.stroke();
 
-    // Friso dourado/metálico no punho
-    const tg = ctx.createLinearGradient(wTL[0], wTL[1], wTR[0], wTR[1]);
-    tg.addColorStop(0, '#fff4cf');
+    // Friso metálico elegante no punho
+    const tg = ctx.createLinearGradient(-w * 0.5, 0, w * 0.5, 0);
+    tg.addColorStop(0.0, '#fff3cc');
     tg.addColorStop(0.32, skin.cuffTrim);
-    tg.addColorStop(0.82, skin.sh);
-    tg.addColorStop(1, skin.cuffTrim);
+    tg.addColorStop(0.80, skin.sh);
+    tg.addColorStop(1.0, skin.cuffTrim);
     ctx.fillStyle = tg;
     ctx.beginPath();
-    ctx.moveTo(wTL[0], wTL[1]);
-    ctx.lineTo(wTR[0], wTR[1]);
-    ctx.lineTo(wMR[0], wMR[1]);
-    ctx.lineTo(wML[0], wML[1]);
-    ctx.closePath();
+    ctx.roundRect(-w * 0.48, -3.5, w * 0.96, 5.8, 1.8);
     ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-    ctx.lineWidth = 0.8 * scale;
+    ctx.lineWidth = 0.8;
     ctx.stroke();
     ctx.restore();
+  }
 
-    // 2. Palma 3D esculpida (contorno orgânico suave sem facetas quebradas!)
-    const pPts = [
-      [-12.8, 12.2, 2.2],  // base polegar
-      [-16.4, 4.6, 3.8],   // eminência tenar
-      [-13.0, -11.4, 2.6], // lateral indicador
-      [-9.8, -14.8, 2.8],  // nó indicador
-      [-2.2, -16.4, 3.2],  // nó médio
-      [5.4, -15.2, 2.4],   // nó anelar
-      [11.8, -11.8, 1.4],  // nó dedinho
-      [13.6, -2.5, 1.0],   // lateral hipotenar
-      [11.0, 12.6, 1.4],   // base pulso direita
-      [-2.0, 14.8, 2.0]    // base pulso centro
-    ].map((v) => proj(R(v), cx, cy, scale));
+  // ---------- POSE 1: APONTAR (Silhueta Anatômica Unificada!) ----------
+  function drawPointHand(ctx, skin, clickAmt) {
+    const shRgb = hexToRgb(skin.sh);
+    const hiRgb = hexToRgb(skin.hi);
+    const dip = clickAmt * 3.2;
 
-    const pLight = proj(R([-7, -5, 6]), cx, cy, scale);
-    const pDark = proj(R([13, 9, -2]), cx, cy, scale);
-    const pGrad = ctx.createRadialGradient(pLight[0], pLight[1], 2 * scale, pLight[0] + 6 * scale, pLight[1] + 5 * scale, 32 * scale);
-    pGrad.addColorStop(0.0, rgbStr(mixRgb(baseRgb, hiRgb, isArmor ? 0.78 : 0.44)));
-    pGrad.addColorStop(0.42, rgbStr(baseRgb));
-    pGrad.addColorStop(0.76, rgbStr(isArmor ? mixRgb(baseRgb, shRgb, 0.48) : mixRgb(baseRgb, sssRgb, 0.34)));
-    pGrad.addColorStop(1.0, rgbStr(mixRgb(baseRgb, shRgb, isArmor ? 0.86 : 0.72)));
+    // 1. Punho (atrás da base da palma)
+    drawCuff(ctx, 5, 29, 27, 17, -0.14, skin);
 
+    // 2. SILHUETA UNIFICADA: Pulso -> Eminência tenar + Polegar -> Membrana -> Indicador -> Dorso da palma -> Lado hipotenar!
+    // (TUDO numa única forma contínua — ZERO osso do dedão sobreposto, ZERO corte entre dedo e palma!)
     ctx.save();
     ctx.beginPath();
-    for (let i = 0; i < pPts.length; i++) {
-      const a = pPts[i], b = pPts[(i + 1) % pPts.length];
-      const mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
-      if (i === 0) ctx.moveTo(mx, my);
-      else ctx.quadraticCurveTo(a[0], a[1], mx, my);
-    }
-    ctx.quadraticCurveTo(pPts[0][0], pPts[0][1], (pPts[0][0] + pPts[1][0]) * 0.5, (pPts[0][1] + pPts[1][1]) * 0.5);
+    ctx.moveTo(-8.5, 28);                                  // base esquerda do pulso
+    ctx.bezierCurveTo(-15.5, 22, -21.5, 13, -24.5, 4.5);   // curva suave da eminência tenar
+    ctx.bezierCurveTo(-27.2, -2.5, -24.8, -8.5, -20.0, -7.2); // ponta natural do polegar repousando ao lado
+    ctx.bezierCurveTo(-16.6, -6.2, -14.8, -1.5, -13.0, -3.5); // membrana orgânica polegar-indicador (purlicue)
+    ctx.bezierCurveTo(-12.2, -12, -14.2, -25, -15.6 + dip * 0.4, -40.5 + dip); // borda esquerda do indicador
+    ctx.bezierCurveTo(-16.0 + dip * 0.4, -45.8 + dip, -9.2 + dip * 0.4, -46.8 + dip, -8.2 + dip * 0.4, -41.2 + dip); // ponta arredondada do indicador
+    ctx.bezierCurveTo(-6.2, -27, -4.4, -17, -2.8, -12.5);  // borda direita do indicador descendo para a palma
+    ctx.bezierCurveTo(4.0, -14.8, 12.8, -13.2, 18.2, -8.4); // arco dos nós (médio, anelar, dedinho)
+    ctx.bezierCurveTo(22.5, -4.4, 23.0, 6.2, 20.4, 15.8);  // lateral direita da palma (hipotenar)
+    ctx.bezierCurveTo(18.8, 21.8, 15.8, 25.5, 13.8, 27.5); // base direita do pulso
     ctx.closePath();
-    ctx.fillStyle = pGrad;
-    ctx.fill();
 
-    // Textura + detalhes anatômicos no dorso da mão (dentro do clip da palma)
+    const grad = makeSkinGrad(ctx, -26, -24, 24, 18, skin);
+    fillTexturedShape(ctx, skin, grad, 0.45);
+
+    // Detalhes anatômicos internos (clipados dentro da silhueta unificada — perfeitamente integrados!)
     ctx.save();
     ctx.clip();
-    if (pat) {
-      ctx.fillStyle = pat;
-      ctx.fill();
-    }
-    // Sombreamento sutil de volume na borda direita
-    const edgeSh = ctx.createLinearGradient(pLight[0], pLight[1], pDark[0], pDark[1]);
-    edgeSh.addColorStop(0, 'rgba(255,255,255,0)');
-    edgeSh.addColorStop(0.72, 'rgba(0,0,0,0)');
-    edgeSh.addColorStop(1, 'rgba(0,0,0,0.28)');
-    ctx.fillStyle = edgeSh;
-    ctx.fillRect(cx - 50 * scale, cy - 50 * scale, 100 * scale, 100 * scale);
+
+    // Sombra suave de profundidade no lado direito e sob os dedos dobrados
+    const shadeG = ctx.createRadialGradient(8, -4, 3, 12, 2, 26);
+    shadeG.addColorStop(0, rgbStr(shRgb, 0.24));
+    shadeG.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shadeG;
+    ctx.fillRect(-32, -52, 64, 86);
+
+    // Luz suave no dorso da mão e ao longo do indicador
+    const hiG = ctx.createLinearGradient(-16, -42, 4, 12);
+    hiG.addColorStop(0, rgbStr(hiRgb, skin.armor ? 0.42 : 0.26));
+    hiG.addColorStop(0.5, rgbStr(hiRgb, 0.08));
+    hiG.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hiG;
+    ctx.fillRect(-30, -50, 56, 80);
+
+    // Dobra orgânica suave da base do polegar (apenas um vinco delicado, nunca um osso cortado!)
+    drawCrease(ctx, -12.5, -2.0, -10.0, 6.5, -13.5, 14.5, skin, 0.24);
+
+    // Dobras finas nas articulações do indicador
+    drawCrease(ctx, -14.2 + dip * 0.2, -26.5 + dip * 0.5, -11.4 + dip * 0.2, -25.6 + dip * 0.5, -7.8 + dip * 0.2, -26.8 + dip * 0.5, skin, 0.28);
+    drawCrease(ctx, -13.4 + dip * 0.1, -16.5 + dip * 0.2, -10.2 + dip * 0.1, -15.5 + dip * 0.2, -6.4 + dip * 0.1, -16.8 + dip * 0.2, skin, 0.24);
 
     if (skin.group === 'human') {
-      // Tendões dorsais suaves e relevos naturais dos nós dos dedos
-      const wristC = proj(R([0, 12, 2.6]), cx, cy, scale);
-      for (let fi = 1; fi <= 4; fi++) {
-        const fm = FINGER_META[fi];
-        const kn = proj(R([fm.bx, fm.by + 1.4, fm.bz + 2.2]), cx, cy, scale);
-        // Sombra suave do tendão
-        ctx.strokeStyle = rgbStr(shRgb, 0.14);
-        ctx.lineWidth = 1.6 * scale;
-        ctx.beginPath();
-        ctx.moveTo(wristC[0], wristC[1]);
-        ctx.lineTo(kn[0], kn[1]);
-        ctx.stroke();
-        // Relevo de luz no nó do dedo (knuckle)
-        const kg = ctx.createRadialGradient(kn[0] - 0.8 * scale, kn[1] - 0.8 * scale, 0.4 * scale, kn[0], kn[1], 4.2 * scale);
-        kg.addColorStop(0, rgbStr(hiRgb, 0.34));
-        kg.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = kg;
-        ctx.beginPath();
-        ctx.arc(kn[0], kn[1], 4.2 * scale, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (skin.creature) {
-      // Veias/cristas orgânicas de criatura + relevos escuros nos nós
-      const wristC = proj(R([0, 11, 2.4]), cx, cy, scale);
-      for (let fi = 1; fi <= 4; fi++) {
-        const fm = FINGER_META[fi];
-        const kn = proj(R([fm.bx, fm.by + 1.5, fm.bz + 2.2]), cx, cy, scale);
-        ctx.strokeStyle = rgbStr(shRgb, 0.34);
-        ctx.lineWidth = 1.5 * scale;
-        ctx.beginPath();
-        ctx.moveTo(wristC[0], wristC[1]);
-        ctx.quadraticCurveTo((wristC[0] + kn[0]) * 0.5 + (fi - 2.5) * 2 * scale, (wristC[1] + kn[1]) * 0.5, kn[0], kn[1]);
-        ctx.stroke();
-      }
-    } else if (isArmor) {
-      // Placa chanfrada dorsal com brasão metálico e 4 rebites
-      const pk = [
-        proj(R([0, -10.5, 4.2]), cx, cy, scale),
-        proj(R([8.8, -1.5, 3.6]), cx, cy, scale),
-        proj(R([0, 7.8, 3.8]), cx, cy, scale),
-        proj(R([-8.8, -1.5, 3.8]), cx, cy, scale)
-      ];
-      const pg = ctx.createLinearGradient(pk[3][0], pk[0][1], pk[1][0], pk[2][1]);
-      pg.addColorStop(0, skin.hi);
-      pg.addColorStop(0.45, skin.cuffTrim);
-      pg.addColorStop(1, skin.sh);
-      ctx.fillStyle = pg;
-      ctx.beginPath();
-      ctx.moveTo(pk[0][0], pk[0][1]);
-      ctx.lineTo(pk[1][0], pk[1][1]);
-      ctx.lineTo(pk[2][0], pk[2][1]);
-      ctx.lineTo(pk[3][0], pk[3][1]);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(10,12,20,0.62)';
-      ctx.lineWidth = 0.9 * scale;
-      ctx.stroke();
-      // Rebites nos nós
-      for (let fi = 1; fi <= 4; fi++) {
-        const fm = FINGER_META[fi];
-        const kn = proj(R([fm.bx, fm.by + 1.2, fm.bz + 2.6]), cx, cy, scale);
-        ctx.fillStyle = skin.hi;
-        ctx.beginPath();
-        ctx.arc(kn[0], kn[1], 1.7 * scale, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Tendões dorsais sutis indo do pulso até os nós
+      ctx.strokeStyle = rgbStr(shRgb, 0.12);
+      ctx.lineWidth = 1.4;
+      [[0, 22, -8, -11], [4, 22, 1, -11], [8, 22, 9, -9]].forEach(([x0, y0, x1, y1]) => {
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      });
+    } else if (skin.armor) {
+      // Linhas limpas de placas articuladas da manopla (SEM símbolo!)
+      drawCrease(ctx, -10, 4, 4, 1, 19, 6, skin, 0.55);
+      drawCrease(ctx, -8, 15, 5, 13, 17, 17, skin, 0.50);
     }
     ctx.restore();
 
-    ctx.strokeStyle = isArmor ? 'rgba(12,14,22,0.68)' : rgbStr(shRgb, 0.42);
-    ctx.lineWidth = (isArmor ? 1.0 : 0.8) * scale;
-    ctx.stroke();
+    // 3. Três dedos dobrados anatomicamente juntos (médio, anelar, dedinho) formando um bloco coeso!
+    // Desenhados de trás para frente com sombreamento natural e sem espaçamento estranho
+    const curled = [
+      // dedinho (menor, bem encostado ao anelar!)
+      { x: 16.5, y: -3.2, rx: 4.5, ry: 7.4, rot: 0.16 },
+      // anelar
+      { x: 10.6, y: -6.2, rx: 5.0, ry: 8.8, rot: 0.08 },
+      // médio (mais próximo do indicador)
+      { x: 3.4, y: -7.8, rx: 5.4, ry: 9.6, rot: -0.02 }
+    ];
+    for (let i = 0; i < curled.length; i++) {
+      const f = curled[i];
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot);
+      ctx.beginPath();
+      ctx.roundRect(-f.rx, -f.ry, f.rx * 2, f.ry * 2, f.rx * 0.92);
+      const fg = makeSkinGrad(ctx, -f.rx, -f.ry * 0.8, f.rx, f.ry * 0.9, skin);
+      fillTexturedShape(ctx, skin, fg, 0.38);
+      // Dobra sutil do nó dobrado
+      drawCrease(ctx, -f.rx * 0.65, -f.ry * 0.15, 0, -f.ry * 0.02, f.rx * 0.65, -f.ry * 0.15, skin, 0.24);
+      // Relevo de luz no topo do nó
+      ctx.fillStyle = rgbStr(hiRgb, skin.armor ? 0.42 : 0.24);
+      ctx.beginPath();
+      ctx.ellipse(-f.rx * 0.18, -f.ry * 0.52, f.rx * 0.45, f.ry * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 4. Unha realista (ou garra) na ponta do indicador e ponta visível do polegar!
+    drawNail(ctx, -12.0 + dip * 0.4, -40.8 + dip, 4.4, 5.8, -0.14, skin);
+    drawNail(ctx, -22.2, -5.2, 4.0, 5.0, -0.62, skin);
+
     ctx.restore();
   }
 
-  // ---------- Desenho da Carta Realista na Pose "Segurar Carta" ----------
-  function drawHeldCard(ctx, cx, cy, scale, maskOnly) {
-    ctx.save();
-    // Carta posicionada sob o polegar: palma e 4 dedos ficam OCULTOS atrás dela, e o polegar segura na FRENTE!
-    ctx.translate(cx - 10 * scale, cy - 12 * scale);
-    ctx.rotate(-0.10);
-    const cw = 38 * scale, ch = 54 * scale, rad = 4.0 * scale;
+  // ---------- POSE 2: SEGURAR CARTA (Canto Inferior Direito da Carta Real!) ----------
+  function drawHoldHand(ctx, skin, showSampleCard) {
+    const shRgb = hexToRgb(skin.sh);
+    const hiRgb = hexToRgb(skin.hi);
 
-    if (maskOnly) {
-      // No jogo real, oculta a palma e dedos de trás atrás da área da carta que o jogador está arrastando!
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = '#000';
+    // 1. Se for na prévia do Perfil, mostra uma carta real à esquerda/acima para ilustrar a pegada no canto inferior direito!
+    // No jogo real (showSampleCard = false), NÃO desenha carta falsa — a mão segura a PRÓPRIA carta do jogo no canto inferior direito!
+    if (showSampleCard) {
+      ctx.save();
+      // Pontinhas sutis dos dedos de apoio atrás do canto direito da carta
+      ctx.fillStyle = rgbStr(mixRgb(hexToRgb(skin.base), shRgb, 0.45));
       ctx.beginPath();
-      ctx.roundRect(-cw * 0.5, -ch * 0.5, cw, ch, rad);
+      ctx.ellipse(9, -18, 4.2, 5.2, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(10.5, -8, 4.0, 5.0, 0.2, 0, Math.PI * 2);
       ctx.fill();
+
+      // Carta de Orvalon posicionada de forma que a mão segure exatamente o CANTO INFERIOR DIREITO!
+      ctx.translate(-14, -14);
+      ctx.rotate(-0.10);
+      const cw = 40, ch = 56;
+      ctx.shadowColor = 'rgba(0,0,0,0.48)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetX = 3;
+      ctx.shadowOffsetY = 4;
+      const bg = ctx.createLinearGradient(-cw * 0.5, -ch * 0.5, cw * 0.5, ch * 0.5);
+      bg.addColorStop(0, '#2a1c42');
+      bg.addColorStop(0.55, '#170f28');
+      bg.addColorStop(1, '#0d0718');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.roundRect(-cw * 0.5, -ch * 0.5, cw, ch, 4);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = '#d9b25f';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Moldura interna da carta
+      ctx.fillStyle = '#261542';
+      ctx.beginPath();
+      ctx.roundRect(-cw * 0.39, -ch * 0.41, cw * 0.78, ch * 0.46, 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(232,196,112,0.5)';
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+      // Linhas de texto na parte inferior
+      ctx.fillStyle = 'rgba(240,224,190,0.38)';
+      ctx.fillRect(-cw * 0.36, ch * 0.14, cw * 0.72, 2.2);
+      ctx.fillStyle = 'rgba(240,224,190,0.22)';
+      ctx.fillRect(-cw * 0.36, ch * 0.23, cw * 0.55, 1.8);
+      ctx.fillRect(-cw * 0.36, ch * 0.31, cw * 0.42, 1.8);
       ctx.restore();
-      return;
     }
 
-    // Na prévia, desenha uma carta de Orvalon detalhada entre os dedos de trás e o polegar da frente!
-    ctx.shadowColor = 'rgba(0,0,0,0.45)';
-    ctx.shadowBlur = 10 * scale;
-    ctx.shadowOffsetX = 3 * scale;
-    ctx.shadowOffsetY = 4 * scale;
+    // 2. Punho vindo de baixo-direita (como a mão real segurando o canto inferior direito da carta!)
+    drawCuff(ctx, 18, 27, 24, 15, -0.34, skin);
 
-    const bg = ctx.createLinearGradient(-cw * 0.5, -ch * 0.5, cw * 0.5, ch * 0.5);
-    bg.addColorStop(0, '#2a1c3f');
-    bg.addColorStop(0.5, '#191029');
-    bg.addColorStop(1, '#0e0818');
-    ctx.fillStyle = bg;
+    // 3. Sombra suave de contato que o polegar projeta NA FRENTE da carta!
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.44)';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetX = -3;
+    ctx.shadowOffsetY = 3.5;
+
+    // 4. SILHUETA UNIFICADA DA PEGADA NO CANTO INFERIOR DIREITO:
+    // O polegar + eminência tenar abraçam a frente do canto inferior direito da carta como uma peça orgânica única,
+    // enquanto o restante da mão (palma e 4 dedos) permanece oculto atrás da carta!
     ctx.beginPath();
-    ctx.roundRect(-cw * 0.5, -ch * 0.5, cw, ch, rad);
-    ctx.fill();
+    ctx.moveTo(4.5, 29);                                   // base inferior conectada ao punho
+    ctx.bezierCurveTo(-1.5, 22, -7.5, 14.5, -13.2, 8.2);   // borda inferior do polegar apoiando sobre a carta
+    ctx.bezierCurveTo(-17.8, 3.2, -13.2, -3.5, -7.4, -0.2); // ponta arredondada do polegar sobre a frente da carta
+    ctx.bezierCurveTo(-1.2, 3.2, 4.5, 6.2, 9.8, 7.6);      // borda superior do polegar curvando para a lateral da carta
+    ctx.bezierCurveTo(15.0, 9.0, 19.6, 13.5, 22.8, 20.8);  // curva lateral da mão envolvendo a borda direita da carta
+    ctx.bezierCurveTo(24.0, 23.6, 23.8, 25.5, 23.0, 26.8); // entrada limpa no punho
+    ctx.closePath();
+
+    const grad = makeSkinGrad(ctx, -14, -2, 22, 24, skin);
+    fillTexturedShape(ctx, skin, grad, 0.45);
     ctx.shadowColor = 'transparent';
 
-    // Borda dourada da carta
-    ctx.strokeStyle = '#d9b25f';
-    ctx.lineWidth = 1.4 * scale;
-    ctx.stroke();
+    // Detalhes anatômicos suaves do polegar (dobra da falange + brilho natural)
+    ctx.save();
+    ctx.clip();
+    drawCrease(ctx, -5.2, 1.2, -5.8, 5.5, -7.8, 9.8, skin, 0.28);
+    drawCrease(ctx, 4.2, 7.5, 3.0, 13.2, 0.8, 18.2, skin, 0.20);
+    const hiG = ctx.createRadialGradient(-4, 4, 1, -2, 6, 16);
+    hiG.addColorStop(0, rgbStr(hiRgb, skin.armor ? 0.38 : 0.22));
+    hiG.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hiG;
+    ctx.fillRect(-22, -10, 50, 46);
+    ctx.restore();
 
-    // Moldura interna + arte estilizada (runa dourada brilhante)
-    const artW = cw * 0.78, artH = ch * 0.48;
-    const ag = ctx.createRadialGradient(0, -ch * 0.14, 1 * scale, 0, -ch * 0.14, artW * 0.7);
-    ag.addColorStop(0, '#6a3fa8');
-    ag.addColorStop(0.6, '#2b184a');
-    ag.addColorStop(1, '#120a22');
-    ctx.fillStyle = ag;
-    ctx.beginPath();
-    ctx.roundRect(-artW * 0.5, -ch * 0.40, artW, artH, 2 * scale);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(232,196,112,0.55)';
-    ctx.lineWidth = 0.8 * scale;
-    ctx.stroke();
-
-    // Losango central luminoso da carta
-    ctx.fillStyle = '#f4d37e';
-    ctx.beginPath();
-    ctx.moveTo(0, -ch * 0.28);
-    ctx.lineTo(cw * 0.14, -ch * 0.16);
-    ctx.lineTo(0, -ch * 0.04);
-    ctx.lineTo(-cw * 0.14, -ch * 0.16);
-    ctx.closePath();
-    ctx.fill();
-
-    // Linhas simulando texto de ataque na parte inferior da carta
-    ctx.fillStyle = 'rgba(240,224,190,0.42)';
-    ctx.fillRect(-artW * 0.45, ch * 0.16, artW * 0.9, 2.2 * scale);
-    ctx.fillStyle = 'rgba(240,224,190,0.26)';
-    ctx.fillRect(-artW * 0.45, ch * 0.25, artW * 0.68, 1.8 * scale);
-    ctx.fillRect(-artW * 0.45, ch * 0.33, artW * 0.52, 1.8 * scale);
-
+    // Unha realista do polegar (ou garra) pressionando a frente da carta!
+    drawNail(ctx, -11.4, 3.4, 4.8, 6.4, -0.92, skin);
     ctx.restore();
   }
 
-  // ---------- Renderização Completa da Mão 3D ----------
-  function renderHand3D(ctx, W, H, state, now) {
-    ctx.clearRect(0, 0, W, H);
-    const skin = getSkin(state.skinId);
-    const t = now * 0.001;
-    const scale = (state.scale || 1.0) * (W / 140);
-    const cx = W * 0.5 + (state.offX || 0) * scale;
-    const cy = H * 0.5 + (state.offY || 0) * scale;
-    const holdW = state.holdWeight || 0;
-    const waitW = state.waitWeight || 0;
-    const atkW = state.attackGlow || 0;
+  // ---------- POSE 3: AGUARDAR TURNO (Dedos batendo na mesa sequencialmente!) ----------
+  function drawWaitHand(ctx, skin, t) {
+    const shRgb = hexToRgb(skin.sh);
+    const hiRgb = hexToRgb(skin.hi);
 
-    // 1. Aura de ataque SUAVE e atmosférica APENAS atrás da mão (sem desenhos/anéis por cima!)
-    if (atkW > 0.02) {
-      ctx.save();
-      const pulse = 0.92 + 0.08 * Math.sin(t * 5.2);
-      const rad = 52 * scale * pulse;
-      const gA = ctx.createRadialGradient(cx, cy - 4 * scale, 4 * scale, cx, cy - 4 * scale, rad);
-      gA.addColorStop(0.0, `rgba(255, 198, 110, ${(0.38 * atkW).toFixed(3)})`);
-      gA.addColorStop(0.38, `rgba(238, 92, 46, ${(0.24 * atkW).toFixed(3)})`);
-      gA.addColorStop(0.72, `rgba(164, 56, 224, ${(0.11 * atkW).toFixed(3)})`);
-      gA.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = gA;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 4 * scale, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+    // Sombra macia da mão repousada sobre a mesa
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(2, 19, 28, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    // 2. Sombra suave projetada (mais evidente no modo wait sobre a mesa)
-    if (holdW < 0.5) {
-      ctx.save();
-      ctx.fillStyle = `rgba(0, 0, 0, ${(0.20 + 0.16 * waitW).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(cx + 3 * scale, cy + (15 + waitW * 4) * scale, (22 + waitW * 5) * scale, (10 + waitW * 3) * scale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    const rx = state.rx, ry = state.ry, rz = state.rz;
-    const R = (v) => rotVec(v[0], v[1], v[2], rx, ry, rz);
-
-    // 3. Calcula a cinemática 3D dos 5 dedos
-    const fingerSegs = []; // segmentos de cada dedo
-    const thumbSegs = [];
+    // Calcula o levantamento sequencial de cada dedo (dedinho -> anelar -> médio -> indicador)
+    const lifts = [0, 0, 0, 0];
     const ripples = [];
-
-    for (let fi = 0; fi < 5; fi++) {
-      const fm = FINGER_META[fi];
-      const fp = state.f[fi];
-      let c0 = fp[0], c1 = fp[1], c2 = fp[2], sp = fp[3], lift = fp[4];
-
-      // Animação sequencial dos dedos batendo na mesa ao aguardar o turno!
-      if (waitW > 0.05 && fi >= 1) {
-        const slot = 4 - fi;
-        const cyc = ((t * 1.45 - slot * 0.16) % 1 + 1) % 1;
-        const tapLift = cyc < 0.28 ? Math.sin((cyc / 0.28) * Math.PI * 0.5)
-          : cyc < 0.48 ? Math.cos(((cyc - 0.28) / 0.20) * Math.PI * 0.5) : 0;
-        const amp = tapLift * waitW;
-        c0 -= amp * 0.52;
-        c1 -= amp * 0.24;
-        lift += amp * 0.25;
-        if (cyc >= 0.46 && cyc < 0.68) {
-          const rk = (cyc - 0.46) / 0.22;
-          const tp = proj(R([fm.bx + sp * 14, fm.by - 20, fm.bz - 8]), cx, cy, scale);
-          ripples.push({ x: tp[0], y: tp[1] + 5 * scale, rk });
-        }
-      }
-
-      if (fi === 1 && state.clickAmt > 0.01) {
-        c0 += state.clickAmt * 0.26;
-        c1 += state.clickAmt * 0.18;
-      }
-
-      let x = fm.bx, y = fm.by, z = fm.bz;
-      // No modo segurar carta, o polegar nasce na borda direita da carta e repousa sobre a face FRONTAL dela!
-      if (fm.thumb && holdW > 0.05) {
-        x = lerp(x, 9.5, holdW);
-        y = lerp(y, 8.5, holdW);
-        z += holdW * 7.5;
-      }
-      const pts3 = [[x, y, z]];
-      let pitch = 0;
-      const curls = [c0, c1, c2];
-      for (let seg = 0; seg < 3; seg++) {
-        pitch += curls[seg];
-        const Lseg = fm.lens[seg];
-        let dx, dy, dz;
-        if (fm.thumb) {
-          if (holdW > 0.45) {
-            // Polegar curvando da borda direita para o centro-esquerdo da frente da carta (sem sair da carta!)
-            dx = -Lseg * (0.62 - seg * 0.06);
-            dy = -Lseg * (0.48 + seg * 0.04);
-            dz = Lseg * (0.14 - seg * 0.08);
-          } else {
-            dx = -Math.cos(sp) * Lseg * 0.56 + Math.sin(pitch) * Lseg * 0.44;
-            dy = -Lseg * 0.72 * Math.cos(pitch * 0.66);
-            dz = (Math.sin(pitch) * 0.68 + lift) * Lseg;
-          }
-        } else {
-          // Quando o dedo dobra, o splay converge suavemente para o centro da palma (corrige o dedinho!)
-          const effSp = sp * Math.cos(clamp(pitch * 0.55, 0, 1.35));
-          dx = Math.sin(effSp) * Lseg;
-          dy = -Math.cos(pitch) * Math.cos(effSp) * Lseg;
-          dz = (-Math.sin(pitch) + lift) * Lseg;
-        }
-        x += dx; y += dy; z += dz;
-        pts3.push([x, y, z]);
-      }
-
-      const rPts = pts3.map(R);
-      const p2 = rPts.map((v) => proj(v, cx, cy, scale));
-      const targetArr = (fm.thumb && holdW > 0.45) ? thumbSegs : fingerSegs;
-      for (let seg = 0; seg < 3; seg++) {
-        const rA = fm.rad[seg] * p2[seg][3];
-        const rB = (seg < 2 ? fm.rad[seg + 1] : fm.rad[2] * 0.84) * p2[seg + 1][3];
-        const zAvg = (rPts[seg][2] + rPts[seg + 1][2]) * 0.5;
-        // Mostra unha quando a falange distal está com o dorso visível (não totalmente dobrada para trás)
-        const showNail = seg === 2 && (fm.thumb ? (holdW > 0.45 || pitch < 1.55) : pitch < 1.55);
-        targetArr.push({
-          p0: p2[seg], p1: p2[seg + 1], r0: rA, r1: rB, zAvg,
-          isTip: seg === 2, showNail, isThumb: !!fm.thumb
-        });
+    const tipX = [-12.5, -2.5, 7.5, 16.0];
+    for (let i = 0; i < 4; i++) {
+      const slot = 3 - i;
+      const cyc = ((t * 1.45 - slot * 0.16) % 1 + 1) % 1;
+      const l = cyc < 0.28 ? Math.sin((cyc / 0.28) * Math.PI * 0.5)
+        : cyc < 0.48 ? Math.cos(((cyc - 0.28) / 0.20) * Math.PI * 0.5) : 0;
+      lifts[i] = l;
+      if (cyc >= 0.46 && cyc < 0.68) {
+        ripples.push({ x: tipX[i], y: 12 + (i === 3 ? 2 : 0), rk: (cyc - 0.46) / 0.22 });
       }
     }
 
-    // Ondas sutis de toque na mesa (sob a mão)
+    // Ondinhas douradas sutis quando cada dedo toca a mesa
     ripples.forEach((rp) => {
-      ctx.strokeStyle = `rgba(242,214,141,${((1 - rp.rk) * 0.52 * waitW).toFixed(3)})`;
-      ctx.lineWidth = 1.2 * scale;
+      ctx.strokeStyle = `rgba(242,214,141,${((1 - rp.rk) * 0.52).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(rp.x, rp.y, (3 + rp.rk * 9) * scale, (1.5 + rp.rk * 4.5) * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(rp.x, rp.y, 3 + rp.rk * 9, 1.5 + rp.rk * 4, 0, 0, Math.PI * 2);
       ctx.stroke();
     });
 
-    // Rim-glow bem suave no contorno da mão durante ataque
+    // 1. Punho repousado atrás
+    drawCuff(ctx, 1, 25, 29, 14, 0, skin);
+
+    // 2. Silhueta unificada da palma arqueada + polegar repousado à esquerda
     ctx.save();
-    if (atkW > 0.05) {
-      ctx.shadowColor = `rgba(255, 168, 86, ${(0.52 * atkW).toFixed(3)})`;
-      ctx.shadowBlur = 11 * scale * atkW;
-    }
+    ctx.beginPath();
+    ctx.moveTo(-13.5, 22);
+    ctx.bezierCurveTo(-22.5, 18, -28.0, 9.5, -24.5, 3.0); // polegar descansando na mesa à esquerda
+    ctx.bezierCurveTo(-22.0, -1.5, -17.5, 0.5, -15.5, 3.2);
+    ctx.bezierCurveTo(-14.8, -5.5, -9.0, -11.5, 0.5, -12.0); // dorso arqueado
+    ctx.bezierCurveTo(10.5, -12.4, 18.0, -6.5, 19.5, 3.5);
+    ctx.bezierCurveTo(21.0, 12.0, 17.5, 19.5, 14.5, 22.0);
+    ctx.closePath();
+    const pg = makeSkinGrad(ctx, -24, -14, 22, 22, skin);
+    fillTexturedShape(ctx, skin, pg, 0.42);
+    drawNail(ctx, -23.2, 5.8, 3.8, 4.6, -0.82, skin);
+    ctx.restore();
 
-    if (holdW > 0.45) {
-      // === MODO SEGURAR CARTA REALISTA ===
-      // Camada 1 (ATRÁS da carta): dedos de apoio + palma + pulso
-      fingerSegs.sort((a, b) => a.zAvg - b.zAvg);
-      for (let i = 0; i < fingerSegs.length; i++) {
-        const s = fingerSegs[i];
-        drawOrganicSegment(ctx, s.p0, s.p1, s.r0, s.r1, skin, s);
-      }
-      drawWristAndPalm(ctx, R, cx, cy, scale, skin);
+    // 3. Os 4 dedos arqueados tocando a mesa (cada um com elevação suave e sombra própria!)
+    const fSpecs = [
+      { bx: -11.2, by: -5.2, tx: -13.5, ty: 10.5, w: 4.3, lift: lifts[0] }, // indicador
+      { bx: -3.0, by: -6.8, tx: -3.2, ty: 12.2, w: 4.5, lift: lifts[1] },   // médio
+      { bx: 5.5, by: -5.6, tx: 6.8, ty: 11.4, w: 4.2, lift: lifts[2] },     // anelar
+      { bx: 13.0, by: -2.8, tx: 15.2, ty: 9.2, w: 3.6, lift: lifts[3] }     // dedinho
+    ];
+    for (let i = 0; i < fSpecs.length; i++) {
+      const f = fSpecs[i];
+      const ty = f.ty - f.lift * 12.5;
+      const archY = lerp(f.by, ty, 0.42) - 5.5 - f.lift * 5.0;
+      const archX = lerp(f.bx, f.tx, 0.5);
+      // Sombra do dedo na mesa
+      ctx.fillStyle = `rgba(0,0,0,${(0.24 * (1 - f.lift * 0.6)).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(f.tx, f.ty + 2, f.w * (1.1 + f.lift * 0.3), f.w * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Camada 2 (CARTA): na prévia desenha a carta real; no jogo mascara a parte oculta atrás da carta arrastada!
-      ctx.shadowColor = 'transparent';
-      drawHeldCard(ctx, cx, cy, scale, !state.showHoldCard);
-
-      // Camada 3 (NA FRENTE da carta): sombra de contato do polegar + polegar pressionando a frente da carta!
+      // Dedo contínuo arqueado (sem quebras entre falanges!)
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.42)';
-      ctx.shadowBlur = 5 * scale;
-      ctx.shadowOffsetX = -2.5 * scale;
-      ctx.shadowOffsetY = 3.5 * scale;
-      for (let i = 0; i < thumbSegs.length; i++) {
-        const s = thumbSegs[i];
-        drawOrganicSegment(ctx, s.p0, s.p1, s.r0, s.r1, skin, s);
-      }
+      ctx.beginPath();
+      ctx.moveTo(f.bx - f.w, f.by);
+      ctx.quadraticCurveTo(archX - f.w * 0.92, archY, f.tx - f.w * 0.78, ty);
+      ctx.arc(f.tx, ty, f.w * 0.78, Math.PI, 0, true);
+      ctx.quadraticCurveTo(archX + f.w * 0.92, archY, f.bx + f.w, f.by);
+      ctx.closePath();
+      const fg = makeSkinGrad(ctx, f.bx - f.w, archY, f.tx + f.w, ty, skin);
+      fillTexturedShape(ctx, skin, fg, 0.38);
+      drawCrease(ctx, archX - f.w * 0.6, archY + 3, archX, archY + 4.2, archX + f.w * 0.6, archY + 3, skin, 0.24);
+      // Unha na ponta do dedo
+      drawNail(ctx, f.tx, ty - 1.2, f.w * 1.02, f.w * 1.22, Math.PI, skin);
       ctx.restore();
-    } else {
-      // === MODOS NORMAIS (apontar, aguardar turno, atacar) ===
-      // Separa segmentos atrás e à frente da palma pelo Z médio
-      const backSegs = fingerSegs.filter((s) => s.zAvg < 1.2).sort((a, b) => a.zAvg - b.zAvg);
-      const frontSegs = fingerSegs.filter((s) => s.zAvg >= 1.2).sort((a, b) => a.zAvg - b.zAvg);
+    }
+  }
 
-      for (let i = 0; i < backSegs.length; i++) {
-        const s = backSegs[i];
-        drawOrganicSegment(ctx, s.p0, s.p1, s.r0, s.r1, skin, s);
-      }
-      drawWristAndPalm(ctx, R, cx, cy, scale, skin);
-      for (let i = 0; i < frontSegs.length; i++) {
-        const s = frontSegs[i];
-        drawOrganicSegment(ctx, s.p0, s.p1, s.r0, s.r1, skin, s);
-      }
+  // ---------- POSE 4: ATACAR / UTILIZAR CARTA (Aura VERMELHA suave, SEM símbolos!) ----------
+  function drawAttackHand(ctx, skin, t) {
+    const shRgb = hexToRgb(skin.sh);
+    const hiRgb = hexToRgb(skin.hi);
+    const pulse = 0.92 + 0.08 * Math.sin(t * 6.0);
+
+    // 1. Aura VERMELHA suave e atmosférica APENAS atrás da mão (sem anéis, sem pontos, sem símbolos!)
+    ctx.save();
+    const rad = 52 * pulse;
+    const gA = ctx.createRadialGradient(0, -4, 4, 0, -4, rad);
+    gA.addColorStop(0.00, 'rgba(255, 62, 48, 0.46)');
+    gA.addColorStop(0.38, 'rgba(220, 28, 28, 0.28)');
+    gA.addColorStop(0.72, 'rgba(145, 10, 20, 0.12)');
+    gA.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = gA;
+    ctx.beginPath();
+    ctx.arc(0, -4, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Rim-light vermelho suave na silhueta da mão
+    ctx.save();
+    ctx.shadowColor = 'rgba(255, 58, 44, 0.56)';
+    ctx.shadowBlur = 11;
+
+    // 2. Punho
+    drawCuff(ctx, 2, 28, 27, 16, -0.08, skin);
+
+    // 3. Silhueta unificada tensa (mão em garra/canalização pronta para golpear!)
+    ctx.beginPath();
+    ctx.moveTo(-10.5, 26);
+    ctx.bezierCurveTo(-18.5, 19, -24.5, 10.5, -26.5, 0.5);   // polegar tenso aberto à esquerda
+    ctx.bezierCurveTo(-27.8, -5.5, -22.2, -9.8, -18.2, -5.2);
+    ctx.bezierCurveTo(-15.5, -2.0, -14.2, 2.5, -13.0, -3.0);  // membrana orgânica
+    ctx.bezierCurveTo(-12.5, -12.0, -7.2, -16.5, 1.5, -16.8); // dorso tenso
+    ctx.bezierCurveTo(11.5, -17.0, 19.5, -10.5, 20.5, 2.0);
+    ctx.bezierCurveTo(21.5, 12.5, 17.5, 21.5, 14.0, 26.0);
+    ctx.closePath();
+    const pg = makeSkinGrad(ctx, -26, -18, 22, 22, skin);
+    fillTexturedShape(ctx, skin, pg, 0.45);
+    ctx.shadowColor = 'transparent';
+
+    ctx.save();
+    ctx.clip();
+    // Tendões tensionados no dorso
+    if (skin.group === 'human') {
+      ctx.strokeStyle = rgbStr(shRgb, 0.16);
+      ctx.lineWidth = 1.5;
+      [[-2, 22, -10, -13], [2, 22, -1, -15], [6, 22, 8, -13], [10, 22, 15, -9]].forEach(([x0, y0, x1, y1]) => {
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      });
+    } else if (skin.armor) {
+      // Placas limpas da manopla (SEM símbolo/losango!)
+      drawCrease(ctx, -11, 4, 3, 1, 18, 5, skin, 0.55);
+      drawCrease(ctx, -9, 15, 4, 13, 16, 16, skin, 0.50);
+    }
+    ctx.restore();
+
+    drawNail(ctx, -23.6, -4.4, 4.2, 5.2, -0.58, skin);
+
+    // 4. Quatro dedos curvados em pose ofensiva/garra (tensão + unhas/garras apontando para o alvo)
+    const atkF = [
+      { bx: -11.5, by: -10.5, tx: -16.8, ty: -28.0, w: 4.2, rot: -0.22 },
+      { bx: -3.2, by: -12.8, tx: -4.2, ty: -32.2, w: 4.4, rot: -0.04 },
+      { bx: 5.5, by: -11.8, tx: 7.4, ty: -29.6, w: 4.1, rot: 0.12 },
+      { bx: 13.0, by: -8.2, tx: 16.5, ty: -22.5, w: 3.5, rot: 0.24 }
+    ];
+    for (let i = 0; i < atkF.length; i++) {
+      const f = atkF[i];
+      const mx = lerp(f.bx, f.tx, 0.54) + (i - 1.5) * 1.0;
+      const my = lerp(f.by, f.ty, 0.54) - 2.2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(f.bx - f.w, f.by + 2);
+      ctx.quadraticCurveTo(mx - f.w * 0.9, my, f.tx - f.w * 0.72, f.ty);
+      ctx.arc(f.tx, f.ty, f.w * 0.72, Math.PI, 0, false);
+      ctx.quadraticCurveTo(mx + f.w * 0.9, my, f.bx + f.w, f.by + 2);
+      ctx.closePath();
+      const fg = makeSkinGrad(ctx, f.bx - f.w, f.ty, f.bx + f.w, f.by, skin);
+      fillTexturedShape(ctx, skin, fg, 0.42);
+      drawCrease(ctx, mx - f.w * 0.62, my, mx, my + 1.4, mx + f.w * 0.62, my, skin, 0.26);
+      drawNail(ctx, f.tx, f.ty + 1.0, f.w * 0.96, f.w * 1.25, f.rot, skin);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // ---------- Renderizador Unificado ----------
+  function renderHand(ctx, W, H, state, now) {
+    ctx.clearRect(0, 0, W, H);
+    const skin = getSkin(state.skinId);
+    const t = now * 0.001;
+    const scale = (state.scale || 1.0) * (W / 128);
+    const cx = W * 0.5 + (state.offX || 0) * scale;
+    const cy = H * 0.5 + (state.offY || 0) * scale;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(state.tilt || 0);
+    ctx.scale(scale, scale);
+
+    const pose = state.pose || 'point';
+    if (pose === 'hold') {
+      drawHoldHand(ctx, skin, !!state.showHoldCard);
+    } else if (pose === 'wait') {
+      drawWaitHand(ctx, skin, t);
+    } else if (pose === 'attack') {
+      drawAttackHand(ctx, skin, t);
+    } else {
+      drawPointHand(ctx, skin, state.clickAmt || 0);
     }
     ctx.restore();
   }
@@ -807,12 +677,15 @@
     visible: false,
     down: false,
     attackPulseUntil: 0,
+    holdAnchor: null, // { x, y } canto inferior direito da carta 3D sendo arrastada!
     state: {
-      rx: POSES.point.rot[0], ry: POSES.point.rot[1], rz: POSES.point.rot[2],
-      offX: POSES.point.off[0], offY: POSES.point.off[1],
-      f: POSES.point.f.map((a) => a.slice()),
-      waitWeight: 0, holdWeight: 0, attackGlow: 0, clickAmt: 0,
-      scale: 0.92, skinId: null, showHoldCard: false
+      pose: 'point',
+      tilt: 0,
+      offX: 0, offY: 0,
+      clickAmt: 0,
+      scale: 0.72,
+      skinId: null,
+      showHoldCard: false
     },
     triggerAttack(ms) {
       this.attackPulseUntil = performance.now() + (ms || 750);
@@ -820,26 +693,31 @@
     setSkin(id) {
       if (SKIN_MAP[id]) this.state.skinId = id;
     },
+    setSize(id) {
+      if (SIZE_MAP[id]) this.state.scale = SIZE_MAP[id].scale;
+    },
+    setHoldAnchor(x, y) {
+      this.holdAnchor = (x != null && y != null) ? { x, y } : null;
+    },
     renderPreview(canvas, skinId, poseName, fakeNow) {
       const ctx = canvas.getContext('2d');
-      const p = POSES[poseName || 'point'] || POSES.point;
-      const isHold = poseName === 'hold';
-      renderHand3D(ctx, canvas.width, canvas.height, {
-        rx: p.rot[0], ry: p.rot[1], rz: p.rot[2],
-        offX: isHold ? 11 : 2, offY: isHold ? 8 : 6,
-        f: p.f.map((a) => a.slice()),
-        waitWeight: poseName === 'wait' ? 1 : 0,
-        holdWeight: isHold ? 1 : 0,
-        showHoldCard: isHold,
-        attackGlow: poseName === 'attack' ? 1 : 0,
-        clickAmt: 0, scale: 1.15, skinId
+      const pose = poseName || 'point';
+      renderHand(ctx, canvas.width, canvas.height, {
+        pose,
+        tilt: 0,
+        offX: pose === 'hold' ? 6 : 0,
+        offY: pose === 'point' ? 4 : pose === 'hold' ? 4 : 2,
+        clickAmt: 0,
+        scale: 1.08,
+        skinId,
+        showHoldCard: pose === 'hold'
       }, fakeNow != null ? fakeNow : performance.now());
     },
     detectPose() {
       const b = document.body;
       const now = performance.now();
       if (now < this.attackPulseUntil || b.classList.contains('cur-attack') || b.classList.contains('cur-target')) return 'attack';
-      if (b.classList.contains('cur-hold') || document.querySelector('.dragging')) return 'hold';
+      if (b.classList.contains('cur-hold') || document.querySelector('.dragging, .drag-ghost')) return 'hold';
       if (b.classList.contains('cur-wait')) return 'wait';
       return 'point';
     },
@@ -857,7 +735,7 @@
       }
       document.body.classList.add('hand-cursor-on');
 
-      const sz = 148;
+      const sz = 128;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cv = document.createElement('canvas');
       cv.id = 'hand-cursor-cv';
@@ -877,12 +755,11 @@
       let lastX = -200, lastY = -200;
       window.addEventListener('pointermove', (e) => {
         if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
-        this.vx = clamp((e.clientX - lastX) * 0.35, -18, 18);
-        this.vy = clamp((e.clientY - lastY) * 0.35, -18, 18);
+        this.vx = clamp((e.clientX - lastX) * 0.32, -16, 16);
+        this.vy = clamp((e.clientY - lastY) * 0.32, -16, 16);
         lastX = this.mx = e.clientX;
         lastY = this.my = e.clientY;
         if (!this.visible) { this.visible = true; cv.style.opacity = '1'; }
-        cv.style.transform = `translate3d(${(this.mx - sz * 0.44).toFixed(1)}px,${(this.my - sz * 0.30).toFixed(1)}px,0)`;
 
         const tgt = e.target;
         const isAtkHover = !!(tgt && tgt.closest && tgt.closest('.atkbtn, .tok.pick, [data-action="attack"]'));
@@ -896,32 +773,54 @@
         if (tgt && tgt.closest && tgt.closest('.atkbtn, [data-action="attack"]')) this.triggerAttack(800);
       }, { passive: true });
 
-      window.addEventListener('pointerup', () => { this.down = false; }, { passive: true });
+      window.addEventListener('pointerup', () => {
+        this.down = false;
+        this.holdAnchor = null;
+      }, { passive: true });
       document.addEventListener('mouseleave', () => { this.visible = false; cv.style.opacity = '0'; });
 
       const loop = (now) => {
         if (this.visible) {
           const poseKey = this.detectPose();
-          const tgt = POSES[poseKey] || POSES.point;
           const S = this.state;
-          const sp = 0.22;
-          this.vx *= 0.82; this.vy *= 0.82;
-          const wobble = poseKey === 'attack' ? Math.sin(now * 0.030) * 0.035 : 0;
-          S.rx = lerp(S.rx, tgt.rot[0] + this.vy * 0.012, sp);
-          S.ry = lerp(S.ry, tgt.rot[1] + this.vx * 0.015, sp);
-          S.rz = lerp(S.rz, tgt.rot[2] + this.vx * 0.01 + wobble, sp);
-          S.offX = lerp(S.offX, tgt.off[0], sp);
-          S.offY = lerp(S.offY, tgt.off[1], sp);
-          for (let i = 0; i < 5; i++) {
-            for (let j = 0; j < 5; j++) S.f[i][j] = lerp(S.f[i][j], tgt.f[i][j], sp);
-          }
-          S.waitWeight = lerp(S.waitWeight, poseKey === 'wait' ? 1 : 0, 0.16);
-          S.holdWeight = lerp(S.holdWeight, poseKey === 'hold' ? 1 : 0, 0.22);
-          S.attackGlow = lerp(S.attackGlow, poseKey === 'attack' ? 1 : 0, 0.18);
-          S.clickAmt = lerp(S.clickAmt, this.down && poseKey === 'point' ? 1 : 0, 0.35);
+          const sc = getSize().scale;
+          S.scale = lerp(S.scale, sc, 0.25);
+          S.pose = poseKey;
+          this.vx *= 0.80; this.vy *= 0.80;
+          const wobble = poseKey === 'attack' ? Math.sin(now * 0.028) * 0.03 : 0;
+          S.tilt = lerp(S.tilt, clamp(this.vx * 0.012, -0.18, 0.18) + wobble, 0.22);
+          S.clickAmt = lerp(S.clickAmt, this.down && poseKey === 'point' ? 1 : 0, 0.36);
           S.showHoldCard = false;
           S.skinId = null;
-          renderHand3D(ctx, sz, sz, S, now);
+
+          // Posicionamento preciso do cursor!
+          // - Em 'point': ponta do indicador exatamente no hotspot (this.mx, this.my)!
+          // - Em 'hold': transporta a mão para o CANTO INFERIOR DIREITO da carta real sendo segurada!
+          let tx, ty;
+          if (poseKey === 'hold') {
+            let ax = this.mx + 26 * sc, ay = this.my + 36 * sc;
+            // 2D: usa a posição real do canto inferior direito do .drag-ghost!
+            const ghost = document.querySelector('.drag-ghost');
+            if (ghost) {
+              const r = ghost.getBoundingClientRect();
+              if (r.width > 10 && r.height > 10) {
+                ax = r.right - 6;
+                ay = r.bottom - 10;
+              }
+            } else if (this.holdAnchor) {
+              // 3D: usa a projeção em tela do canto inferior direito da carta 3D!
+              ax = this.holdAnchor.x;
+              ay = this.holdAnchor.y;
+            }
+            tx = ax - sz * 0.5;
+            ty = ay - sz * 0.5;
+          } else {
+            // Ponta do indicador fica em (-12 * sc, -42 * sc) relativo ao centro do canvas
+            tx = this.mx - (sz * 0.5 - 12 * sc);
+            ty = this.my - (sz * 0.5 - 42 * sc);
+          }
+          cv.style.transform = `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0)`;
+          renderHand(ctx, sz, sz, S, now);
         }
         requestAnimationFrame(loop);
       };
