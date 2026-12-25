@@ -456,17 +456,21 @@ body.induel #bgfx{z-index:2;opacity:.5}
 @property --edge-ang{syntax:'<angle>';initial-value:0deg;inherits:false}
 .card.r-L,.card.legend{background:linear-gradient(155deg,color-mix(in srgb,var(--ac,#e8b84a) 68%,#ffd978) 0%,var(--ac2,#3d1a54) 55%,#23102e 100%);box-shadow:0 0 1.45em color-mix(in srgb,var(--ac,#ffb85c) 60%,rgba(255,210,120,.45)),0 .25em .95em rgba(0,0,0,.78);padding:.22em}
 .card.r-L .cin,.card.legend .cin{padding:.22em .24em .24em;border-radius:.48em}
+/* Lendárias & Épicas (Full-Art): fundo ambiente com blur preenchendo 100% da carta + arte nítida sem cortes excessivos fundida com máscara suave + painel translúcido compacto */
 .card.fullart{padding:.22em}
 .card.fullart .cin{background:#0c0712!important;padding:.24em;border-radius:.46em}
-.card.fullart .cin::before{height:2.45em;opacity:.88;z-index:1}
-.card.fullart .cbg-img{position:absolute!important;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 24%;z-index:0!important;pointer-events:none;display:block}
-.card.fullart .cbg-fade{position:absolute!important;inset:0;z-index:0!important;pointer-events:none;background:linear-gradient(180deg,rgba(10,6,18,.62) 0%,rgba(10,6,18,.08) 18%,rgba(10,6,18,.04) 44%,rgba(10,6,18,.78) 60%,rgba(8,5,14,.92) 100%)}
-.card.fullart .cart{background:transparent!important;border:0!important;box-shadow:none!important;margin-left:0!important;margin-right:0!important}
+.card.fullart .cin::before{height:2.35em;opacity:.82;z-index:1}
+.card.fullart .cbg-blur{position:absolute!important;inset:-6%;width:112%;height:112%;object-fit:cover;object-position:50% 45%;filter:blur(13px) saturate(1.28) brightness(.72);z-index:0!important;pointer-events:none;display:block}
+.card.fullart .cbg-img{position:absolute!important;left:0;top:4%;width:100%;height:71%;object-fit:cover;object-position:50% 22%;z-index:0!important;pointer-events:none;display:block;-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 10%,#000 76%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0%,#000 10%,#000 76%,transparent 100%)}
+.card.fullart.mini .cbg-img{top:0;height:100%;-webkit-mask-image:none;mask-image:none}
+.card.fullart .cbg-fade{position:absolute!important;inset:0;z-index:0!important;pointer-events:none;background:linear-gradient(180deg,rgba(10,6,18,.56) 0%,rgba(10,6,18,.04) 17%,rgba(10,6,18,.02) 52%,rgba(10,6,18,.58) 72%,rgba(8,5,14,.86) 100%)}
+.card.fullart .cart{background:transparent!important;border:0!important;box-shadow:none!important;margin-left:0!important;margin-right:0!important;flex:1 1 auto;min-height:36%;aspect-ratio:auto!important}
+.card.fullart.mini .cart{aspect-ratio:4/3.6!important;min-height:0}
 .card.fullart .cart::before{display:none!important}
 .card.fullart .cname,.card.fullart .csub{color:#fffaf0!important;text-shadow:0 1px 3px rgba(0,0,0,.95)}
 .card.fullart .chp{color:#fff!important;text-shadow:0 1px 3px #000}.card.fullart .chp small{color:#ffe6a8!important}
-.card.fullart .ctype{background:rgba(12,7,20,.64);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border-radius:.22em;padding:.12em .32em;border:.06em solid color-mix(in srgb,var(--ac,#e7c873) 55%,rgba(255,255,255,.22));color:#f2e6cc}
-.card.fullart .cbody{background:rgba(10,6,18,.68);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);border-radius:.28em;padding:.24em .28em;border:.06em solid rgba(255,230,170,.24)}
+.card.fullart .ctype{background:rgba(12,7,20,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:.22em;padding:.12em .32em;border:.06em solid color-mix(in srgb,var(--ac,#e7c873) 55%,rgba(255,255,255,.22));color:#f2e6cc}
+.card.fullart .cbody{flex:0 1 auto!important;background:rgba(10,6,18,.64);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:.28em;padding:.24em .28em;border:.06em solid rgba(255,230,170,.24)}
 .card.fullart .cab{background:color-mix(in srgb,var(--ac,#c98bff) 26%,rgba(14,8,24,.72));border-left:.26em solid color-mix(in srgb,var(--ac,#ffd978) 85%,#fff);color:#f4ead4}
 .card.fullart .cab b{color:#ffe08a}
 .card.fullart .catk .an{color:#fff8e8;text-shadow:0 1px 2px rgba(0,0,0,.85)}
@@ -475,6 +479,7 @@ body.induel #bgfx{z-index:2;opacity:.5}
 .card.fullart .cfoot{color:#dfd0b4;border-top-color:rgba(255,224,150,.28);background:rgba(10,6,18,.58);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:.12em .24em;border-radius:.18em}
 .card.fullart .cflav{color:#cbbba0;text-shadow:0 1px 2px rgba(0,0,0,.9)}
 .card.fullart .cset{color:#cbbba0;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+/* Ajuste automático para nomes longos e cartas densas (zero cortes em ataques/Dons!) */
 .card.long-name .cname{font-size:.88em}
 .card.xlong-name .cname{font-size:.76em}
 .card.dense:not(.mini) .cart,.card.r-L.dense:not(.mini) .cart,.card.legend.dense:not(.mini) .cart{aspect-ratio:16/9.1}
@@ -491,6 +496,7 @@ body.induel #bgfx{z-index:2;opacity:.5}
 .card.xdense .catk .ad,.card.atk3 .catk .ad{font-size:1.42em}
 .card.xdense .catk .at,.card.atk3 .catk .at{line-height:1.06}
 .card.xdense .cflav,.card.atk3 .cflav{display:none}
+/* Brilho cortante que percorre a borda das cartas Lendárias de tempos em tempos */
 .card.r-L::before,.card.legend::before{content:"";position:absolute;inset:-.04em;border-radius:.64em;padding:.16em;pointer-events:none;z-index:5;background:conic-gradient(from var(--edge-ang),transparent 0deg,transparent 298deg,rgba(255,224,138,.45) 322deg,#ffffff 338deg,#ffe27a 348deg,rgba(255,200,90,.25) 356deg,transparent 360deg);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:edgeGlint 3.8s cubic-bezier(.45,.05,.55,.95) infinite;filter:drop-shadow(0 0 .25em rgba(255,240,180,.9))}
 @keyframes ang{to{--ang:360deg}}
 @keyframes edgeGlint{0%{--edge-ang:0deg;opacity:0}8%{opacity:1}76%{--edge-ang:360deg;opacity:1}86%{--edge-ang:360deg;opacity:0}100%{--edge-ang:360deg;opacity:0}}
@@ -1487,88 +1493,9 @@ body.induel .bgglow{display:none}
 .is-android .tok,.is-android .hand .card,.is-android .ptrap,.is-android .pdom{contain:layout style}
 
 /* =====================================================================
-   2.0 — Tabuleiro 3D Desktop (WebGL Three.js + HUD Translúcido + Vinheta)
+   1.14 — Formatos Ranqueados do Coliseu, Banlist, Md3 & Arena Aleatória
    ===================================================================== */
-.duel.duel3d{position:fixed;inset:0;display:block;overflow:hidden;background:#000}
-.d3d-stage{position:absolute;inset:0 264px 0 0;z-index:1;overflow:hidden;background:#000}
-.d3d-canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
-.d3d-vignette{position:absolute;inset:0 264px 0 0;z-index:2;pointer-events:none;background:radial-gradient(ellipse 84% 82% at 50% 48%,transparent 72%,rgba(0,0,0,.42) 89%,rgba(0,0,0,.92) 100%)}
-.quit-btn{color:#ff8a8a!important;border-color:rgba(255,110,110,.35)!important}
-.quit-btn:hover{background:rgba(190,32,48,.28)!important;border-color:#ff6b78!important;color:#fff!important}
-.d3d-floats{position:absolute;inset:0;z-index:45;pointer-events:none;overflow:hidden}
-
-.d3d-hud-top{position:absolute;top:12px;left:14px;right:278px;z-index:20;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}
-.d3d-hud-bot{position:absolute;bottom:14px;left:14px;z-index:20;pointer-events:none}
-.d3d-hud-right{position:absolute;right:280px;top:50%;transform:translateY(-50%);z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:.55rem;pointer-events:none}
-
-.d3d-pbar{pointer-events:auto;position:relative;display:flex;align-items:center;gap:.65rem;padding:.45rem .72rem;min-width:255px;max-width:340px;border-radius:10px;background:linear-gradient(180deg,rgba(28,16,44,.86),rgba(13,7,22,.9));border:1.5px solid rgba(216,180,104,.35);box-shadow:0 8px 24px rgba(0,0,0,.62);backdrop-filter:blur(8px)}
-.d3d-pbar.cur{border-color:#ffd978;box-shadow:0 0 22px rgba(255,217,120,.28),0 8px 24px rgba(0,0,0,.68)}
-.d3d-pbar .nm{font-family:var(--hd);font-size:1.02rem;color:#f7ecd6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.d3d-pbar .sub{font-size:.76rem;color:var(--bone2);white-space:nowrap}
-
-.d3d-tools{pointer-events:auto;display:flex;align-items:center;gap:.4rem;padding:.35rem .45rem;border-radius:10px;background:rgba(16,9,26,.8);border:1px solid rgba(216,180,104,.28);backdrop-filter:blur(8px)}
-.d3d-specslot{pointer-events:auto;display:flex;align-items:center;justify-content:center}
-.d3d-specslot .specbar{margin:0;padding:.35rem .65rem;border-radius:10px;background:rgba(16,9,26,.86);border:1px solid rgba(216,180,104,.35);backdrop-filter:blur(8px)}
-.d3d-turninfo{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-end;gap:.2rem;padding:.55rem .8rem;border-radius:10px;background:linear-gradient(180deg,rgba(28,16,44,.88),rgba(14,8,24,.92));border:1px solid rgba(216,180,104,.38);text-align:right;backdrop-filter:blur(8px)}
-.d3d-turninfo b{font-family:var(--hd);font-size:1.1rem;color:var(--gold2);letter-spacing:.03em}
-.d3d-turnwho{font-size:.8rem;color:var(--bone2)}
-.d3d-chips{display:flex;flex-direction:column;align-items:flex-end;gap:.12rem;margin-top:.2rem}
-.d3d-chip{font-size:.73rem;color:var(--soul)}
-.d3d-chip.used{color:var(--bone2);opacity:.72}
-.d3d-btns{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-end;gap:.45rem}
-.d3d-btns .endbtn{min-width:152px;font-size:.95rem;padding:.68rem 1.15rem;box-shadow:0 6px 24px rgba(0,0,0,.65)}
-
-.d3d-side{position:absolute;top:0;right:0;bottom:0;width:264px;z-index:25;display:flex;flex-direction:column;padding:12px;gap:10px;background:linear-gradient(180deg,#160c24 0%,#0d0716 100%);border-left:1.5px solid rgba(216,180,104,.32);box-shadow:-10px 0 32px rgba(0,0,0,.65)}
-.d3d-prev{display:flex;justify-content:center;align-items:flex-start;min-height:316px}
-.d3d-side h3{font-family:var(--sc);font-size:.82rem;letter-spacing:.08em;color:var(--gold2);margin:2px 0 0;border-bottom:1px solid rgba(216,180,104,.22);padding-bottom:4px}
-.d3d-side .log{flex:1;overflow-y:auto;font-size:.78rem;padding-right:4px}
-
-.d3d-coinlbl{position:fixed;left:calc(50% - 132px);top:18%;transform:translate(-50%,0);z-index:80;padding:.55rem 1.4rem;border-radius:99px;background:linear-gradient(180deg,rgba(32,18,52,.92),rgba(14,7,24,.95));border:1.5px solid var(--gold2);color:#fff2cc;font-family:var(--hd);font-size:1.25rem;letter-spacing:.05em;box-shadow:0 8px 30px rgba(0,0,0,.78);pointer-events:none;transition:transform .25s ease}
-.d3d-coinlbl.on{transform:translate(-50%,0) scale(1.08);border-color:#ffe79e;box-shadow:0 0 28px rgba(255,217,120,.45),0 8px 30px rgba(0,0,0,.82)}
-
-/* Menu Pop-Up Contextual Desktop (substitui bottom-sheet mobile ao clicar / clicar-e-arrastar carta 3D) */
-.d3d-pop{position:fixed;z-index:95;width:276px;max-height:76vh;overflow-y:auto;border-radius:12px;background:linear-gradient(180deg,rgba(30,17,48,.96),rgba(14,8,24,.98));border:1.5px solid rgba(232,196,112,.68);box-shadow:0 16px 42px rgba(0,0,0,.85),0 0 24px rgba(216,180,104,.16);padding:10px;display:flex;flex-direction:column;gap:8px;animation:d3dPopIn .16s cubic-bezier(.16,.84,.3,1)}
-@keyframes d3dPopIn{from{opacity:0;transform:scale(.92) translateY(6px)}to{opacity:1;transform:none}}
-.d3d-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:7px;border-bottom:1px solid rgba(216,180,104,.25)}
-.d3d-pop-title{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
-.d3d-pop-title b{display:block;font-family:var(--hd);font-size:1.02rem;color:#fff0cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.d3d-pop-title small{display:block;font-size:.73rem;color:var(--bone2)}
-.d3d-pop-thumb{width:38px;height:38px;border-radius:8px;background-size:cover;background-position:center;border:1.5px solid rgba(232,196,112,.65);flex:none}
-.d3d-pop-x{width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:var(--bone);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
-.d3d-pop-x:hover{background:rgba(255,255,255,.15);color:#fff}
-.d3d-pop-body{display:flex;flex-direction:column;gap:6px}
-.d3d-pop-body .btn{justify-content:space-between;width:100%;text-align:left;padding:.46rem .68rem;font-size:.86rem}
-.d3d-pop-body .btn.d3d-focus{box-shadow:0 0 0 2px #ffe494,0 0 18px rgba(255,217,120,.45)}
-.d3d-pop-sec{font-family:var(--sc);font-size:.72rem;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;margin-top:3px;opacity:.9}
-.d3d-pop-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:7px;background:rgba(255,255,255,.05);font-size:.8rem}
-.d3d-pop-stat{display:flex;align-items:center;gap:5px;color:var(--bone2)}
-.d3d-pop-stat b{color:#fff0cc}
-.d3d-pop-conds{font-size:.75rem;color:#ffd0a6;background:rgba(160,40,80,.2);border:1px solid rgba(255,100,150,.35);border-radius:6px;padding:4px 8px}
-.d3d-pop-relic{display:flex;align-items:center;gap:8px;width:100%;padding:5px 8px;border-radius:8px;background:linear-gradient(90deg,rgba(90,24,68,.55),rgba(34,14,48,.7));border:1px solid rgba(255,126,182,.55);color:#ffe4f2;cursor:pointer;text-align:left}
-.d3d-pop-relic:hover{border-color:#ff9ed2;box-shadow:0 0 14px rgba(255,126,182,.35)}
-.d3d-pop-rart{width:34px;height:34px;border-radius:50%;background-size:cover;background-position:center;border:1.5px solid #ffd978;flex:none;box-shadow:0 0 10px rgba(255,126,182,.6)}
-.d3d-pop-relic small{display:block;font-size:.66rem;letter-spacing:.06em;color:#ff9ed2;text-transform:uppercase}
-.d3d-pop-relic b{display:block;font-size:.86rem;color:#fff}
-
-/* Tooltip flutuante ao passar o mouse sobre a arte da Relíquia 3D na carta */
-.d3d-relictip{position:fixed;z-index:110;width:260px;pointer-events:none;border-radius:11px;background:linear-gradient(180deg,rgba(46,16,44,.96),rgba(18,8,28,.98));border:1.5px solid #ff9ed2;box-shadow:0 12px 32px rgba(0,0,0,.82),0 0 22px rgba(255,126,182,.32);padding:10px;display:flex;flex-direction:column;gap:7px}
-.d3d-rt-head{display:flex;align-items:center;gap:9px}
-.d3d-rt-art{width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center;border:2px solid #ffe08a;box-shadow:0 0 14px rgba(255,126,182,.65);flex:none}
-.d3d-rt-head small{display:block;font-size:.68rem;letter-spacing:.08em;color:#ff9ed2}
-.d3d-rt-head b{display:block;font-family:var(--hd);font-size:1.05rem;color:#fff2cc}
-.d3d-rt-body{font-size:.84rem;line-height:1.35;color:#f4e8dc}
-@media (max-width:1020px){
-  .d3d-side{display:none}
-  .d3d-stage,.d3d-vignette{right:0}
-  .d3d-hud-top{right:14px}
-  .d3d-hud-right{right:14px}
-  .d3d-coinlbl{left:50%}
-}
-
-/* =====================================================================
-   Formatos Ranqueados (estilo Pokémon TCG), Banlist, Md3 & Arena Aleatória
-   ===================================================================== */
-.fmt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.55rem}
+.fmt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:.55rem}
 .fmt-card{display:flex;flex-direction:column;gap:.35rem;padding:.65rem .72rem;border-radius:.62rem;border:1px solid rgba(201,162,78,.28);background:linear-gradient(180deg,rgba(22,12,34,.86),rgba(11,6,20,.92));text-align:left;cursor:pointer;transition:border-color .16s,transform .14s,box-shadow .16s;position:relative}
 .fmt-card:hover{border-color:rgba(242,214,141,.72);transform:translateY(-1px)}
 .fmt-card.on{border-color:var(--gold2);background:linear-gradient(145deg,rgba(70,38,24,.84),rgba(24,14,42,.95));box-shadow:0 0 0 1px var(--gold2),0 0 18px rgba(201,162,78,.28)}
@@ -1579,7 +1506,7 @@ body.induel .bgglow{display:none}
 .fmt-ck{color:var(--gold2);font-weight:700;font-size:.9rem;margin-left:auto}
 .fmt-ebonus{font-family:var(--sc);font-weight:700;font-size:.62rem;padding:.12em .48em;border-radius:99px;background:rgba(242,214,141,.16);border:1px solid rgba(242,214,141,.52);color:var(--gold2);white-space:nowrap}
 
-.bo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.55rem}
+.bo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.55rem}
 .bo-card{display:flex;flex-direction:column;gap:.28rem;padding:.65rem .78rem;border-radius:.62rem;border:1px solid rgba(201,162,78,.28);background:rgba(14,8,24,.82);text-align:left;cursor:pointer;transition:border-color .16s,box-shadow .16s}
 .bo-card:hover{border-color:rgba(242,214,141,.7)}
 .bo-card.on{border-color:var(--gold2);background:linear-gradient(135deg,rgba(68,36,24,.78),rgba(22,12,38,.92));box-shadow:0 0 0 1px var(--gold2),0 0 16px rgba(201,162,78,.25)}
@@ -1592,11 +1519,9 @@ body.induel .bgglow{display:none}
 .sdeck-leg.bad{background:rgba(232,68,88,.18);border:1px solid rgba(232,68,88,.6);color:#ff8492}
 .sdeck-err{font-size:.7rem;color:#ff9aa6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 
-/* Arena Aleatória */
 .sarena-rand .sarena-rbg{position:absolute;inset:0;background:radial-gradient(circle at 28% 32%,rgba(168,94,255,.45),transparent 52%),radial-gradient(circle at 76% 68%,rgba(242,196,94,.4),transparent 55%),linear-gradient(135deg,#1d0e34,#0d0718 55%,#2b1428)}
 .sarena-rand.on{box-shadow:0 0 0 1.5px var(--gold2),0 0 22px rgba(186,120,255,.42)}
 
-/* Modal de Regras & Banlist */
 .fmt-modal{gap:.65rem}
 .fmt-modal h3{font-size:1.1rem;color:var(--gold2);margin:.2rem 0 0}
 .fmt-rlist{margin:0;padding-left:1.15rem;color:var(--bone);font-size:.88rem;line-height:1.45}
@@ -1607,7 +1532,6 @@ body.induel .bgglow{display:none}
 .fmt-banth{width:46px;height:46px;border-radius:.4rem;background:#09050f center/cover no-repeat;border:1.5px solid rgba(255,130,148,.65);flex:none}
 .fmt-banpill{font-family:var(--sc);font-weight:700;font-size:.6rem;padding:.1em .45em;border-radius:99px;background:rgba(224,42,68,.26);border:1px solid rgba(255,108,128,.65);color:#ff9eab;letter-spacing:.05em}
 
-/* Barra de Formato no Editor de Decks + Selo BANIDA nas cartas */
 .deck-fmtbar{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;padding:.4rem .8rem;background:rgba(16,9,28,.88);border-bottom:1px solid rgba(201,162,78,.22)}
 .cell.fmt-out{position:relative}
 .cell.fmt-out .card{filter:grayscale(.65) brightness(.65)}
@@ -1615,22 +1539,21 @@ body.induel .bgglow{display:none}
 .cell-ban.restr{background:rgba(156,92,14,.94);border-color:#ffd078;color:#fff4d8}
 .dl.bad{border-color:rgba(232,68,88,.55)!important;background:rgba(72,14,24,.45)!important}
 
-/* Placar de Série Md3 no HUD do Duelo (Desktop 3D e Mobile 2D) */
-.series-hud{display:inline-flex;align-items:center;gap:.45rem;padding:.3rem .72rem;border-radius:99px;background:linear-gradient(180deg,rgba(36,18,56,.9),rgba(14,8,24,.94));border:1px solid rgba(242,214,141,.55);box-shadow:0 4px 16px rgba(0,0,0,.6);font-family:var(--sc);font-size:.74rem;color:var(--bone)}
+.series-hud{display:inline-flex;align-items:center;gap:.4rem;padding:.24rem .62rem;border-radius:99px;background:linear-gradient(180deg,rgba(36,18,56,.92),rgba(14,8,24,.96));border:1px solid rgba(242,214,141,.55);box-shadow:0 4px 14px rgba(0,0,0,.6);font-family:var(--sc);font-size:.68rem;color:var(--bone)}
+.series-hud.d2d-series{position:fixed;top:calc(env(safe-area-inset-top,0px) + 48px);left:50%;transform:translateX(-50%);z-index:55;pointer-events:none;padding:.15rem .52rem;font-size:.62rem}
 .series-hud .sh-fmt{color:var(--soul);font-weight:700}
 .series-hud .sh-game{color:var(--bone2)}
-.series-hud .sh-score{color:var(--gold2);font-size:.88rem;padding:.05em .45em;border-radius:99px;background:rgba(242,214,141,.14);border:1px solid rgba(242,214,141,.4)}
+.series-hud .sh-score{color:var(--gold2);font-size:.8rem;padding:.04em .42em;border-radius:99px;background:rgba(242,214,141,.14);border:1px solid rgba(242,214,141,.4)}
 
-/* Tela Intermediária de Melhor de 3 (S.bo3Inter) */
 .bo3-card{width:min(540px,100%);border:12px solid transparent;border-image:var(--frame) 18 / 12px stretch;background:linear-gradient(180deg,rgba(38,20,58,.95),rgba(12,6,20,.98));background-clip:padding-box;padding:1.25rem 1.1rem;display:flex;flex-direction:column;align-items:center;gap:.8rem;text-align:center}
-.bo3-card h2{font-size:1.65rem;color:#fff3cf;margin:0}
+.bo3-card h2{font-size:1.55rem;color:#fff3cf;margin:0}
 .bo3-board{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.65rem;padding:.75rem;border-radius:.65rem;background:rgba(10,5,18,.72);border:1px solid rgba(201,162,78,.32)}
 .bo3-side{display:flex;flex-direction:column;align-items:center;gap:.35rem;min-width:0}
-.bo3-side b{font-family:var(--disp);font-size:1.05rem;color:#fff3cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.bo3-side b{font-family:var(--disp);font-size:1rem;color:#fff3cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .bo3-mid{display:flex;flex-direction:column;align-items:center;gap:.18rem}
-.bo3-sc{font-family:var(--disp);font-size:2.2rem;color:var(--gold2);text-shadow:0 0 18px rgba(242,214,141,.4);line-height:1}
+.bo3-sc{font-family:var(--disp);font-size:2.1rem;color:var(--gold2);text-shadow:0 0 18px rgba(242,214,141,.4);line-height:1}
 .bo3-order{width:100%;padding:.7rem .85rem;border-radius:.55rem;background:rgba(242,214,141,.07);border:1px solid rgba(242,214,141,.28);display:flex;flex-direction:column;gap:.55rem;align-items:center}
-.bo3-order p{margin:0;font-size:.9rem;line-height:1.4}
+.bo3-order p{margin:0;font-size:.88rem;line-height:1.4}
 
 /* 3 Habilidades na carta (Timmy) & Contador de Calor (Superaquecimento) */
 .card.atk3 .cart{aspect-ratio:16/8.2}
@@ -1842,3 +1765,4 @@ body.induel .bgglow{display:none}
 .hand-skin-btn.on{border-color:var(--gold2);background:rgba(201,162,78,.18);box-shadow:0 0 14px rgba(201,162,78,.35)}
 .hand-skin-btn canvas{width:54px;height:54px;display:block}
 .hand-skin-btn span{font-family:var(--sc);font-size:.72rem;text-align:center;line-height:1.15}
+

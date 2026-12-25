@@ -647,22 +647,47 @@
       ctx.clip();
 
       if (isFullArt) {
-        // Arte ocupa 100% do fundo da carta toda!
+        // Camada 1: fundo ambiente com blur preenchendo 100% da carta (sem cortar a arte!)
         ctx.fillStyle = '#0c0712';
         ctx.fillRect(inX, inY, inW, inH);
         if (rec.img) {
           const iw = rec.img.naturalWidth || 1, ih = rec.img.naturalHeight || 1;
-          const sc = Math.max(inW / iw, inH / ih);
-          const dw = iw * sc, dh = ih * sc;
-          ctx.drawImage(rec.img, inX + (inW - dw) / 2, inY + (inH - dh) * 0.22, dw, dh);
+          ctx.save();
+          ctx.filter = 'blur(16px) saturate(1.28) brightness(0.72)';
+          const scB = Math.max((inW + 36) / iw, (inH + 36) / ih);
+          const bw = iw * scB, bh = ih * scB;
+          ctx.drawImage(rec.img, inX + (inW - bw) / 2, inY + (inH - bh) * 0.45, bw, bh);
+          ctx.restore();
+
+          // Camada 2: arte nítida sem corte lateral excessivo, com máscara suave no topo e na base!
+          const heroY = Math.round(inY + inH * 0.04);
+          const heroH = Math.round(inH * 0.71);
+          const scH = Math.max(inW / iw, heroH / ih);
+          const dw = iw * scH, dh = ih * scH;
+          const tmp = this._faTmp || (this._faTmp = document.createElement('canvas'));
+          if (tmp.width !== inW || tmp.height !== heroH) { tmp.width = inW; tmp.height = heroH; }
+          const tctx = tmp.getContext('2d');
+          tctx.clearRect(0, 0, inW, heroH);
+          tctx.globalCompositeOperation = 'source-over';
+          tctx.drawImage(rec.img, (inW - dw) / 2, (heroH - dh) * 0.22, dw, dh);
+          tctx.globalCompositeOperation = 'destination-in';
+          const mg = tctx.createLinearGradient(0, 0, 0, heroH);
+          mg.addColorStop(0.00, 'rgba(0,0,0,0)');
+          mg.addColorStop(0.10, 'rgba(0,0,0,1)');
+          mg.addColorStop(0.76, 'rgba(0,0,0,1)');
+          mg.addColorStop(1.00, 'rgba(0,0,0,0)');
+          tctx.fillStyle = mg;
+          tctx.fillRect(0, 0, inW, heroH);
+          tctx.globalCompositeOperation = 'source-over';
+          ctx.drawImage(tmp, inX, heroY);
         }
-        // Fade elegante na parte superior e inferior para manter a arte nítida e texto 100% legível
+        // Camada 3: vinheta sutil para legibilidade do título e texto
         const fg = ctx.createLinearGradient(0, inY, 0, inY + inH);
-        fg.addColorStop(0, 'rgba(10,6,18,0.68)');
-        fg.addColorStop(0.16, 'rgba(10,6,18,0.10)');
-        fg.addColorStop(0.46, 'rgba(10,6,18,0.06)');
-        fg.addColorStop(0.62, 'rgba(10,6,18,0.78)');
-        fg.addColorStop(1, 'rgba(8,5,14,0.94)');
+        fg.addColorStop(0, 'rgba(10,6,18,0.56)');
+        fg.addColorStop(0.17, 'rgba(10,6,18,0.04)');
+        fg.addColorStop(0.52, 'rgba(10,6,18,0.02)');
+        fg.addColorStop(0.72, 'rgba(10,6,18,0.58)');
+        fg.addColorStop(1, 'rgba(8,5,14,0.86)');
         ctx.fillStyle = fg;
         ctx.fillRect(inX, inY, inW, inH);
       } else {
