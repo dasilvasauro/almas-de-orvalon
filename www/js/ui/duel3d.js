@@ -3837,6 +3837,7 @@
       const acts = this.actsFor(c3.uid);
       if (!acts.length) return;
       c3.dragging = true; c3.hovered = false; c3.anim = null;
+      document.body.classList.add('cur-hold');
       this.dragState = { c3, acts };
       // Acende alvos válidos na mesa 3D!
       acts.forEach((a) => {
@@ -3854,6 +3855,7 @@
     endDrag3D(ev) {
       const st = this.dragState; this.dragState = null;
       st.c3.dragging = false;
+      document.body.classList.remove('cur-hold');
       this.cards3d.forEach((c) => { c.isPick = false; });
       Object.values(this.pads).forEach((p) => { p.highlight = false; });
 
@@ -4443,6 +4445,7 @@
           return this.wait(420);
         }
         case 'hit': {
+          if (G.HandCursor && d.from && g.inst[d.from] && g.inst[d.from].owner === this.localP) G.HandCursor.triggerAttack(900);
           const toPos = this.worldPosOf(d.to);
           const fromPos = d.from ? this.worldPosOf(d.from) : new THREE.Vector3(toPos.x, 0.5, toPos.z + 4);
           const aid = d.from && g.inst[d.from] ? g.inst[d.from].id : null;
@@ -4718,7 +4721,7 @@
 
     async outro(r) {
       const win = this.cfg.spectate ? null : (r.winner === this.localP ? true : r.winner === 1 - this.localP ? false : null);
-      document.body.classList.remove('cur-wait', 'cur-target');
+      document.body.classList.remove('cur-wait', 'cur-target', 'cur-hold', 'cur-attack');
       this.root.classList.add('ending');
       const title = this.cfg.spectate ? (r.winner != null ? t('log.win', { name: this.g.P[r.winner].name }) : t('res.draw')) : (win === true ? t('res.win') : win === false ? t('res.lose') : t('res.draw'));
       this.root.appendChild(el('div.endban', el('h1.' + (win === false ? 'lose' : 'win'), title), el('small', t('reason' + (win === true ? 'W.' : win === false ? 'L.' : '.') + (r.reason || 'prizes')))));

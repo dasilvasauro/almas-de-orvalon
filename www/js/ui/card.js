@@ -168,6 +168,7 @@
   };
   // cursores estilo RPG (só em dispositivos com mouse)
   G.ui.installCursors = function () {
+    if (G.HandCursor) { G.HandCursor.install(); return; }
     const svg = (s, hx, hy, fb) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>${s}</svg>`)}") ${hx} ${hy}, ${fb}`;
     const sword = (glow) => `${glow ? "<circle cx='25' cy='7' r='3.2' fill='#6fe3d6' opacity='.95'/>" : ''}<path d='M2 2 L7 3 L22 18 L18 22 L3 7 Z' fill='${glow ? '#fff4d0' : '#e9d39a'}' stroke='#2a1608' stroke-width='1.4' stroke-linejoin='round'/><path d='M15 25 L25 15' stroke='#8a5a1c' stroke-width='3.2' stroke-linecap='round'/><path d='M21 21 L27 27' stroke='#3a2410' stroke-width='3.4' stroke-linecap='round'/><circle cx='28.5' cy='28.5' r='2.2' fill='#c9a24e' stroke='#2a1608'/>`;
     const C = {

@@ -24,7 +24,7 @@
       s.replaceChildren();
     }
     s.className = '';
-    document.body.classList.toggle('induel', name === 'duel'); document.body.classList.remove('cur-wait', 'cur-target');
+    document.body.classList.toggle('induel', name === 'duel'); document.body.classList.remove('cur-wait', 'cur-target', 'cur-hold', 'cur-attack');
     if (name !== 'duel') { G.fx.ambient(null); G.audio.music('menu'); if (G.audio.warm) G.audio.warm(['menu'].concat(G.Prog.arenasUnlocked().map((a) => 'arena_' + a.id), ['victory', 'defeat'])); if (!G.$('.bgglow')) document.body.prepend(el('div.bgglow')); }
     const fn = S[name]; const node = fn(arg);
     if (node) { node.classList.add('fadein'); s.appendChild(node); }
@@ -1710,9 +1710,39 @@
     const pickAvatar = () => { const own = G.CARD_ORDER.filter((id) => G.CARDS[id].kind === 'creature' && G.Prog.own(id)); let m; const g = el('div.grid', { style: { '--gw': '64px' } }, own.map((id) => el('button.avatar', { style: { width: '60px', height: '60px', backgroundImage: `url(${G.artUrl(id)})` }, onclick: () => { d.avatar = id; G.Prog.save(); m.close(); App.go('profile'); } }))); m = G.ui.modal(g, { title: t('prof.avatar') }); };
     const stat = (v, l) => el('div.stat', el('b', v), el('span', l));
     const hist = el('div.list', d.history.length ? d.history.map((h) => el('div.li', el('b', { style: { color: h.win ? '#58e07a' : h.win === false ? '#e0655a' : 'var(--bone2)', width: '4.5em' } }, h.win ? t('res.winS') : h.win === false ? t('res.loseS') : t('res.drawS')), el('span.grow', t('mode.' + h.mode) + ' · ' + (h.opp || '—')), h.oppAff ? G.orb(h.oppAff) : null, el('small.muted', (h.mmr ? (h.mmr > 0 ? '+' : '') + h.mmr + ' · ' : '') + h.turns + ' ' + t('turns')))) : el('p.muted', t('prof.noHist')));
+    const handPicker = () => {
+      const curSkin = (d.settings && d.settings.handSkin) || 'peach';
+      const groups = [
+        ['human', G.lang === 'en' ? 'Human Skin Tones' : 'Tons de Pele'],
+        ['creature', G.lang === 'en' ? 'Creature Hands' : 'Mãos de Criatura'],
+        ['armor', G.lang === 'en' ? 'Armored Gauntlets' : 'Mãos de Armadura']
+      ];
+      return el('div.section',
+        el('h3', G.lang === 'en' ? 'Summoner’s Hand (3D Cursor)' : 'Mão do Invocador (Cursor 3D)'),
+        el('small.muted', G.lang === 'en' ? 'Customize skin tone, creature hand or armored gauntlet for your in-game 3D cursor.' : 'Personalize o tom de pele, mão de criatura ou manopla de armadura do seu cursor 3D no jogo.'),
+        groups.map(([gk, gl]) => el('div.col', { style: { marginTop: '.55rem', gap: '.35rem' } },
+          el('small.gold', gl),
+          el('div.hand-skin-grid', (G.HAND_SKINS || []).filter((sk) => sk.group === gk).map((sk) => {
+            const cv = el('canvas', { width: 72, height: 72 });
+            if (G.HandCursor) G.HandCursor.renderPreview(cv, sk.id, 'point');
+            return el('button.hand-skin-btn' + (curSkin === sk.id ? '.on' : ''), {
+              onclick: () => {
+                d.settings = d.settings || {};
+                d.settings.handSkin = sk.id;
+                if (G.HandCursor) G.HandCursor.setSkin(sk.id);
+                G.Prog.save();
+                G.audio.play('ui');
+                App.go('profile');
+              }
+            }, cv, el('span', G.L(sk.name)));
+          }))
+        ))
+      );
+    };
     const body = el('div.scroll',
       el('div.section.row.wrap', el('button.avatar', { style: { width: '84px', height: '84px' , backgroundImage: `url(${G.artUrl(d.avatar)})` }, onclick: pickAvatar, 'aria-label': t('prof.avatar') }),
         el('div.col.grow', el('div.field', nameIn), el('div.row.wrap', el('span.rankb', { style: { color: r.t.color } }, r.label), el('small.muted', d.mmr + ' ' + t('mmr') + ' · ' + t('prof.peak') + ' ' + d.peak), el('small.muted', t('level') + ' ' + d.level)))),
+      handPicker(),
       App.eloPanel(), App.trophyShelf(), App.masteryPanel(),
       el('div.section', el('h3', t('prof.style')), el('div.row.wrap', radar(ps.ax), el('div.col', { style: { maxWidth: '40ch' } }, el('span.tag', t('pstyle.' + ps.key)), el('p.muted', t('pstyleDesc.' + ps.key)), el('div', el('b', t('prof.rep') + ': '), G.L(rep), ' (' + d.rep + '/100)'), el('small.muted', t('prof.repDesc'))))),
       el('div.section', el('h3', t('prof.stats')), el('div.stats', stat(s.matches, t('st.matches')), stat(s.wins, t('st.wins')), stat(s.matches ? Math.round(100 * s.wins / s.matches) + '%' : '—', t('st.wr')), stat(s.rankedWins, t('st.rwins')), stat(G.fmtN(s.kos), t('st.kos')), stat(G.fmtN(s.dmg), t('st.dmg')), stat(s.maxHit, t('st.maxHit')), stat(s.bestStreak, t('st.streak')), stat(s.perfect, t('st.perfect')), stat(Object.keys(d.ach).length + '/' + G.Prog.ACH.length, t('st.ach')))),
