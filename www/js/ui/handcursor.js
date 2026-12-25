@@ -118,29 +118,36 @@
 
   function drawWaitHotspot(ctx, hx, hy, scale, t) {
     ctx.save();
-    const hp = 0.88 + 0.12 * Math.sin(t * 5.0);
-    const hg = ctx.createRadialGradient(hx, hy, 0.5 * scale, hx, hy, 9.5 * scale * hp);
-    hg.addColorStop(0, 'rgba(255, 240, 185, 0.92)');
-    hg.addColorStop(0.45, 'rgba(225, 178, 78, 0.38)');
-    hg.addColorStop(1, 'rgba(225, 178, 78, 0)');
+    const pulse = 0.90 + 0.10 * Math.sin(t * 4.5);
+    // Halo luminoso suave e claro para fácil leitura em qualquer fundo
+    const hg = ctx.createRadialGradient(hx, hy, 0.8 * scale, hx, hy, 10.5 * scale * pulse);
+    hg.addColorStop(0.00, 'rgba(255, 252, 238, 0.96)');
+    hg.addColorStop(0.35, 'rgba(255, 224, 145, 0.45)');
+    hg.addColorStop(1.00, 'rgba(255, 210, 110, 0)');
     ctx.fillStyle = hg;
     ctx.beginPath();
-    ctx.arc(hx, hy, 9.5 * scale * hp, 0, Math.PI * 2);
+    ctx.arc(hx, hy, 10.5 * scale * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Seta dourada nítida marcando a posição exata de clique durante o turno do oponente
-    ctx.beginPath();
-    ctx.moveTo(hx, hy);
-    ctx.lineTo(hx + 8.5 * scale, hy + 5.8 * scale);
-    ctx.lineTo(hx + 4.1 * scale, hy + 6.4 * scale);
-    ctx.lineTo(hx + 2.5 * scale, hy + 10.6 * scale);
-    ctx.closePath();
-    ctx.fillStyle = '#fff3c4';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(42, 24, 12, 0.88)';
+    // Anel fino e harmônico respirando ao redor do ponto exato de clique
+    ctx.strokeStyle = 'rgba(255, 240, 195, 0.72)';
     ctx.lineWidth = 1.15 * scale;
-    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.arc(hx, hy, 5.8 * scale * pulse, 0, Math.PI * 2);
     ctx.stroke();
+
+    // Estrela/losango arcano de 4 pontas brilhante no centro exato do clique (harmônico com o estilo do jogo!)
+    const rOut = 5.4 * scale, rIn = 1.6 * scale;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const r = i % 2 === 0 ? rOut : rIn;
+      const px = hx + Math.cos(a) * r, py = hy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#fffdf4';
+    ctx.fill();
     ctx.restore();
   }
 
@@ -189,17 +196,33 @@
       ctx.restore();
     }
 
-    // 4. Seleciona o quadro exato da sprite sheet 3D
+    // 4. Seleciona o quadro exato da sprite sheet 3D (8 quadros: 0=point, 1=hold, 2=attack, 3..6=wait, 7=pointClick)
+    const clickAmt = state.clickAmt || 0;
     let frameIdx = 0;
     if (pose === 'hold') frameIdx = 1;
     else if (pose === 'attack') frameIdx = 2;
     else if (pose === 'wait') {
-      // Alterna suavemente pelos 4 quadros de tamborilar dedos (dedinho -> anelar -> médio -> indicador)!
       frameIdx = 3 + (Math.floor(t * 4.2) % 4);
+    } else if (clickAmt > 0.35 && entry.img.naturalWidth >= FW * 8) {
+      // Dedo indicador pressionando fisicamente em 3D ao clicar!
+      frameIdx = 7;
     }
 
-    const drawSz = 114 * scale;
-    const dipY = (pose === 'point' ? (state.clickAmt || 0) * 3.5 * scale : 0);
+    const pressScale = pose === 'point' ? (1 - clickAmt * 0.06) : 1;
+    const drawSz = 114 * scale * pressScale;
+    const dipY = (pose === 'point' ? clickAmt * 3.0 * scale : 0);
+
+    // Pequeno pulso tátil na ponta do indicador ao clicar
+    if (pose === 'point' && clickAmt > 0.12) {
+      ctx.save();
+      const fx = cx - 18 * scale, fy = cy - 42 * scale;
+      ctx.strokeStyle = `rgba(255, 238, 185, ${(clickAmt * 0.55).toFixed(3)})`;
+      ctx.lineWidth = 1.3 * scale;
+      ctx.beginPath();
+      ctx.arc(fx, fy, (3 + (1 - clickAmt) * 9) * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.translate(cx, cy + dipY);
@@ -222,9 +245,9 @@
     ctx.drawImage(entry.img, frameIdx * FW, 0, FW, FH, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
     ctx.restore();
 
-    // 5. Indicador dourado da ponta do cursor durante o modo Aguardar Turno!
+    // 5. Indicador luminoso e harmônico da ponta do cursor durante o modo Aguardar Turno!
     if (pose === 'wait') {
-      drawWaitHotspot(ctx, cx - 22 * scale, cy - 30 * scale, scale, t);
+      drawWaitHotspot(ctx, cx - 16 * scale, cy - 38 * scale, scale, t);
     }
   }
 
@@ -335,6 +358,7 @@
       window.addEventListener('pointerdown', (e) => {
         if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
         this.down = true;
+        this.clickPulseUntil = performance.now() + 145;
         const tgt = e.target;
         if (tgt && tgt.closest && tgt.closest('.atkbtn, [data-action="attack"]')) this.triggerAttack(800);
       }, { passive: true });
@@ -355,31 +379,32 @@
           this.vx *= 0.80; this.vy *= 0.80;
           const wobble = poseKey === 'attack' ? Math.sin(now * 0.028) * 0.03 : 0;
           S.tilt = lerp(S.tilt, clamp(this.vx * 0.011, -0.16, 0.16) + wobble, 0.22);
-          S.clickAmt = lerp(S.clickAmt, this.down && poseKey === 'point' ? 1 : 0, 0.36);
+          const pressing = (this.down || now < (this.clickPulseUntil || 0)) && poseKey === 'point';
+          S.clickAmt = lerp(S.clickAmt, pressing ? 1 : 0, 0.45);
           S.showHoldCard = false;
           S.skinId = null;
 
           let tx, ty;
           if (poseKey === 'hold') {
-            // Ancora exatamente no canto inferior direito da carta real sendo arrastada!
-            let ax = this.mx + 24 * sc, ay = this.my + 34 * sc;
-            const ghost = document.querySelector('.drag-ghost');
+            // Ancora exatamente na borda do CANTO INFERIOR DIREITO da carta real sendo arrastada!
+            let ax = this.mx + 44 * sc, ay = this.my + 58 * sc;
+            const ghost = document.querySelector('.dragging, .drag-ghost');
             if (ghost) {
               const r = ghost.getBoundingClientRect();
               if (r.width > 10 && r.height > 10) {
-                ax = r.right - 4;
-                ay = r.bottom - 6;
+                ax = r.right + 2 * sc;
+                ay = r.bottom + 2 * sc;
               }
             } else if (this.holdAnchor) {
-              ax = this.holdAnchor.x;
-              ay = this.holdAnchor.y;
+              ax = this.holdAnchor.x + 6 * sc;
+              ay = this.holdAnchor.y + 6 * sc;
             }
             tx = ax - sz * 0.5;
             ty = ay - sz * 0.5;
           } else if (poseKey === 'wait') {
-            // Ponta dourada exata em (-22 * sc, -30 * sc)
-            tx = this.mx - (sz * 0.5 - 22 * sc);
-            ty = this.my - (sz * 0.5 - 30 * sc);
+            // Centro exato do indicador arcano luminoso em (-16 * sc, -38 * sc)
+            tx = this.mx - (sz * 0.5 - 16 * sc);
+            ty = this.my - (sz * 0.5 - 38 * sc);
           } else {
             // Ponta do indicador 3D em (-18 * sc, -42 * sc)
             tx = this.mx - (sz * 0.5 - 18 * sc);
