@@ -1476,10 +1476,13 @@
           const pt = n ? this.center(n) : [window.innerWidth / 2, d.p === this.viewP ? window.innerHeight * 0.66 : window.innerHeight * 0.30];
           const label = '✦ ' + (d.name ? G.L(d.name) : 'Runa') + (d.detail ? ' · ' + d.detail : '');
           this.floatAt(n, label, 'rune', -24, pt);
-          if (G.fx && G.fx.burst) G.fx.burst(pt[0], pt[1], { n: 16, color: [G.RUNE_COLOR || '#c084fc', '#f0abfc', '#fff'], spd: 2.2, grav: -0.02, size: 2.3, life: 36 });
-          this.groundPulse(pt[0], pt[1], G.RUNE_COLOR || '#c084fc', 220, 760);
+          const rb = el('div.rune-banner', label);
+          this.root.appendChild(rb);
+          setTimeout(() => rb.remove(), this.dur(1350));
+          if (G.fx && G.fx.burst) G.fx.burst(pt[0], pt[1], { n: 22, color: [G.RUNE_COLOR || '#c084fc', '#f0abfc', '#fff'], spd: 2.6, grav: -0.02, size: 2.5, life: 42 });
+          this.groundPulse(pt[0], pt[1], G.RUNE_COLOR || '#c084fc', 250, 880);
           G.audio.play('charge');
-          return this.wait(280);
+          return this.wait(320);
         }
         case 'cond': {
           this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); const pt = n ? this.center(n) : null;
