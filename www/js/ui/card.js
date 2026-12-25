@@ -40,7 +40,7 @@
   G.orb = (aff) => el('span.orb.' + aff, { html: I[aff], title: G.L(G.AFF[aff]) });
   G.costEl = (cost) => el('span.cost', cost.map((a) => G.orb(a)));
   G.res = (icon, v, title) => el('span.res', { title }, el('span', { html: I[icon] }), String(v));
-  G.cardName = (id) => G.L(G.CARDS[id].name);
+  G.cardName = (id) => (G.CARDS[id] ? G.L(G.CARDS[id].name) : (G.RUNES && G.RUNES[id] ? G.L(G.RUNES[id].name) : String(id || '')));
   G.kindLabel = function (c) {
     const t = G.t;
     switch (c.kind) {

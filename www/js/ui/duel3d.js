@@ -130,7 +130,7 @@
   }
 
   G.logText = function (e, g) {
-    const a = e.a; const nm = (p) => (g.P[p] ? g.P[p].name : ''); const cn = (id) => (id ? G.cardName(id) : '');
+    const a = e.a; const nm = (p) => (g.P[p] ? g.P[p].name : ''); const cn = (id) => (id && G.CARDS[id] ? G.cardName(id) : '');
     const P = { name: nm(a.p), card: cn(a.id), to: cn(a.to), from: cn(a.from), n: a.n, v: a.v };
     switch (e.k) {
       case 'draw': case 'setupDone': return '';
