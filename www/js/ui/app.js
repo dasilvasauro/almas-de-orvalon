@@ -396,7 +396,7 @@
       bgEl.style.backgroundImage = `url(${G.arenaUrl(previewArenaId())})`;
       const kids = [];
 
-      // ---- SEÇÃO COMPETITIVA RANQUEADA (Formatos Pokémon TCG + Banlist + Md1/Md3) ----
+      // ---- SEÇÃO COMPETITIVA RANQUEADA (Formatos do Coliseu + Banlist + Md1/Md3) ----
       if (mode === 'ranked') {
         const curFmt = G.getFormat(rkFmt);
         const fmtGrid = el('div.fmt-grid', G.FORMAT_ORDER.map((fid) => {
@@ -637,7 +637,7 @@
           App.finishBo3Series(series, gr.reason, gr.conceded);
         } else {
           series.game++;
-          // Regra Play! Pokémon: quem perdeu o jogo anterior escolhe quem começa!
+          // Regra de Torneio do Coliseu: quem perdeu o jogo anterior escolhe quem começa!
           series.nextFirst = gr.win === false ? 0 : gr.win === true ? 1 : null;
           App.go('bo3Inter', series);
         }

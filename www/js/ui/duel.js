@@ -2,7 +2,14 @@
 (function (root) {
   const INDIV = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('translate', '1px 1px');
   const G = root.G; const el = G.el; const t = (k, p) => G.t(k, p);
-  const CC = { poison: '#7fd65a', burn: '#ff7a3d', trance: '#9fb4ff', stun: '#ffe066', madness: '#d07aff' };
+  const CC = { poison: '#39ff14', burn: '#ff5a1f', trance: '#7c9bff', stun: '#ffe033', madness: '#d946ef' };
+  const CC_PAL = {
+    poison: ['#39ff14', '#16a34a', '#a3ff00', '#0a4a16'],
+    burn: ['#ff5a1f', '#ffae00', '#ff2200', '#fff0a0'],
+    trance: ['#7c9bff', '#a5b4fc', '#4f46e5', '#e0e7ff'],
+    stun: ['#ffe033', '#fff59d', '#f59e0b', '#ffffff'],
+    madness: ['#d946ef', '#9333ea', '#f0abfc', '#4c1d95']
+  };
   const D = G.Duel = {};
   const MCSVG = '<svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3"/><polygon points="50,8 86,71 14,71" fill="none" stroke="currentColor" stroke-width="1.2"/><polygon points="50,92 14,29 86,29" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="50" cy="50" r="6" fill="currentColor" opacity=".6"/></svg>';
   const HEAT_QUADS = [
@@ -1474,7 +1481,35 @@
           G.audio.play('charge');
           return this.wait(280);
         }
-        case 'cond': { this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); const pt = n ? this.center(n) : null; if (pt) { this.mcircleXY(pt[0], pt[1], CC[d.k]); this.floatAt(n, G.L(G.COND[d.k]), 'txt', 0, pt); G.fx.burst(pt[0], pt[1], { n: 14, color: [CC[d.k]], spd: 1.5, grav: -0.03, size: 2.2, life: 36 }); this.groundPulse(pt[0], pt[1], CC[d.k], 220, 880); } return this.wait(420); }
+        case 'cond': {
+          this.render(); const n = this.tokEl(d.u); G.audio.play('cond'); const pt = n ? this.center(n) : null;
+          if (pt) {
+            const pal = CC_PAL[d.k] || [CC[d.k]];
+            const col = CC[d.k] || '#7fd65a';
+            this.mcircleXY(pt[0], pt[1], col);
+            this.floatAt(n, G.L(G.COND[d.k]), 'txt', 0, pt);
+            if (d.k === 'poison') {
+              G.fx.burst(pt[0], pt[1], { n: 28, color: pal, spd: 1.9, grav: -0.055, up: 1.4, size: 3.1, life: 48 });
+              G.fx.ring(pt[0], pt[1], ['#39ff14', '#a3ff00']);
+              this.groundPulse(pt[0], pt[1], '#22c55e', 260, 1050);
+            } else if (d.k === 'burn') {
+              G.fx.burst(pt[0], pt[1], { n: 26, color: pal, spd: 2.2, grav: -0.07, up: 1.8, size: 2.9, life: 42 });
+              this.groundPulse(pt[0], pt[1], '#ff4500', 250, 960);
+            } else if (d.k === 'stun') {
+              G.fx.burst(pt[0], pt[1], { n: 24, color: pal, spd: 3.0, grav: 0.02, size: 2.4, life: 30 });
+              G.fx.ring(pt[0], pt[1], ['#ffe033', '#ffffff']);
+              this.groundPulse(pt[0], pt[1], '#facc15', 240, 880);
+            } else if (d.k === 'madness') {
+              G.fx.burst(pt[0], pt[1], { n: 26, color: pal, spd: 2.4, grav: -0.02, size: 2.7, life: 44 });
+              G.fx.ring(pt[0], pt[1], ['#d946ef', '#7e22ce']);
+              this.groundPulse(pt[0], pt[1], '#c026d3', 250, 960);
+            } else {
+              G.fx.burst(pt[0], pt[1], { n: 22, color: pal, spd: 1.6, grav: -0.04, up: 1.1, size: 2.6, life: 46 });
+              this.groundPulse(pt[0], pt[1], col, 230, 920);
+            }
+          }
+          return this.wait(440);
+        }
         case 'ko': { const n = this.tokEl(d.u); if (n) { const gore = !G.goreOn || G.goreOn(); const br = n.getBoundingClientRect(); const pt = [br.left + br.width / 2, br.top + br.height / 2]; const bk = this.bloodKind(d.u); const bp = (G.BLOOD_PAL && G.BLOOD_PAL[bk]) || G.BLOOD_PAL.red; n.classList.add('ko'); this.hitShake(n); if (G.gfxLevel() >= 2) this.pulverize(n, G.pal(g.inst[d.u].id)); else G.fx.soul(pt[0], pt[1]); if (gore) G.fx.splat(pt[0], pt[1], bk); this.decal(n, bk, br); this.groundBlood(pt[0], pt[1], true, bk); this.groundPulse(pt[0], pt[1], bp.glow, 330, 1150, 'impact'); this.shake(6); } G.audio.play('ko'); return this.wait(760); }
         case 'prize': {
           const from = this.rectOf(this.pileEl(d.p, 'prize')); const to = this.rectOf(this.handP() === d.p ? this.z.hand : this.z['bar' + this.slot(d.p)]);

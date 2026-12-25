@@ -449,6 +449,17 @@
     ],
     fl: ['Construído 100% em ferro vulcânico e lava pressurizada. Esfrie-o a tempo — ou ele leva todos juntos.', 'Built 100% of volcanic iron and pressurized lava. Cool him down in time — or he takes everyone with him.'] });
 
+  // ---- Lendária Neutra (duas variantes próprias: Espectral e Lua Sangrenta) ----
+  cr('h5_09', { aff: 'neu', race: 'hero', hp: 190, ret: 2, reg: 'valc', rar: 'L', legend: true,
+    n: ['Vespera, a Ceifadora Errante', 'Vespera, the Wandering Reaper'], s: ['A Caçadora da Foice Colossal', 'Huntress of the Colossal Scythe'],
+    ab: ab('Caça Implacável', 'Relentless Hunt', 'cyberSight'),
+    atk: [
+      A('Ceifa Crescente', 'Crescent Reap', 'NN', 50, [{ t: 'benchHit', v: 20 }]),
+      A('Foice do Ocaso', 'Scythe of Dusk', 'NNNN', 130, [{ t: 'vsDamaged', v: 40 }, { t: 'healSelf', v: 20 }])
+    ],
+    fl: ['Sob o vento da noite, seus cabelos longos anunciam a lâmina antes mesmo do som.', 'On the night wind, her long hair heralds the blade before the sound arrives.'] });
+  CARDS.h5_09.extraVariants = ['spectral', 'blood'];
+
 
   // ---- nomes revisados e facções (de lore.js) ----
   Object.keys(G.RENAME || {}).forEach((id) => { const c = CARDS[id]; if (!c) return; const r = G.RENAME[id]; c.name = L(r[0][0], r[0][1]); if (r[1]) c.sub = L(r[1][0], r[1][1]); });
@@ -471,36 +482,43 @@
   const RUP = { C: 'U', U: 'R', R: 'E', E: 'E', L: 'L' };
   const ev = (a) => Math.round(((a.dmg || 0) + G.sum(a.fx, (f) => (f.t === 'coins' ? f.n * f.v / 2 : f.t === 'coinPlus' ? f.v / 2 : f.t === 'roulette' ? 1.5 * f.v : f.t === 'twinShot' ? f.v * 0.6 : f.t === 'vengeance' ? f.v * 0.5 : 0))) / 10) * 10;
   ORDER.filter((id) => CARDS[id].kind === 'creature').forEach((id, i) => {
-    const b = CARDS[id]; const th = ['blood', 'eclipse', 'ancestral', 'spectral'][i % 4]; const nm = VN[th][b.aff] || VN[th].neu;
+    const b = CARDS[id];
+    const thList = b.extraVariants && b.extraVariants.length ? b.extraVariants : [['blood', 'eclipse', 'ancestral', 'spectral'][i % 4]];
     const srt = b.attacks.slice().sort((x, y) => x.cost.length - y.cost.length); const big = srt[srt.length - 1]; const light = srt.length > 1 ? srt[0] : null;
     const lc = light ? light.cost.slice() : [b.aff === 'pri' || b.aff === 'neu' ? 'neu' : b.aff]; const ld = light ? Math.max(10, ev(light)) : 10; const bc = big.cost.slice(); const bd = Math.max(10, ev(big));
-    let A1, A2, hp = b.hp, ret = b.ret;
     const mk = (n, cost, dmg, fx, x) => Object.assign({ name: L(n[0], n[1]), cost, dmg, fx: fx || [] }, x || {});
-    if (th === 'blood') { A1 = mk(nm[0], lc, ld + 10, [{ t: 'recoil', v: 10 }]); A2 = mk(nm[1], bc, bd + 10, [{ t: 'healSelf', v: 20 }]); hp -= 10; }
-    else if (th === 'eclipse') { A1 = mk(nm[0], lc, Math.max(10, ld - 10), [Object.assign({}, VCOND[b.aff])]); A2 = mk(nm[1], bc, Math.max(10, bd - 10), [{ t: 'expose', v: 20 }]); }
-    else if (th === 'ancestral') { A1 = mk(nm[0], lc, Math.max(10, ld - 10), [{ t: 'weaken', v: 20 }]); A2 = mk(nm[1], bc, Math.max(10, bd - 10), [{ t: 'guard', v: 20 }]); hp += 20; }
-    else { A1 = mk(nm[0], lc, ld, [], lc.length <= 2 ? { snipe: true } : null); A2 = mk(nm[1], bc, bd, [{ t: 'switchSelf' }]); hp -= 10; ret = Math.max(0, ret - 1); }
-    let atks = [A1, A2];
-    // Preserva a mecânica exclusiva de Superaquecimento + 3 habilidades (2 ataques que escalam com Calor + Esfriar de 3 cargas) nas variantes do Timmy!
-    if (b.ab && b.ab.k === 'overheat') {
-      const coolAtk = b.attacks.find((a) => a.fx.some((f) => f.t === 'coolDown')) || A('Esfriar', 'Cool Down', 'INN', 0, [{ t: 'coolDown' }]);
-      if (th === 'ancestral') {
-        atks = [
-          mk(nm[0], ['ign'], 20, [{ t: 'perHeat', v: 20 }, { t: 'weaken', v: 20 }]),
-          mk(nm[1], ['ign', 'ign', 'neu'], 40, [{ t: 'perHeat', v: 30 }, { t: 'guard', v: 20 }]),
-          Object.assign({}, coolAtk, { cost: coolAtk.cost.slice(), fx: coolAtk.fx.map((x) => Object.assign({}, x)) })
-        ];
-      } else {
-        atks = [
-          mk(nm[0], ['ign'], 30, [{ t: 'perHeat', v: 20 }]),
-          mk(nm[1], ['ign', 'ign', 'neu'], 50, [{ t: 'perHeat', v: 30 }]),
-          Object.assign({}, coolAtk, { cost: coolAtk.cost.slice(), fx: coolAtk.fx.map((x) => Object.assign({}, x)) })
-        ];
+    thList.forEach((th) => {
+      const nm = VN[th][b.aff] || VN[th].neu;
+      let A1, A2, hp = b.hp, ret = b.ret;
+      if (th === 'blood') { A1 = mk(nm[0], lc, ld + 10, [{ t: 'recoil', v: 10 }]); A2 = mk(nm[1], bc, bd + 10, [{ t: 'healSelf', v: 20 }]); hp -= 10; }
+      else if (th === 'eclipse') { A1 = mk(nm[0], lc, Math.max(10, ld - 10), [Object.assign({}, VCOND[b.aff])]); A2 = mk(nm[1], bc, Math.max(10, bd - 10), [{ t: 'expose', v: 20 }]); }
+      else if (th === 'ancestral') { A1 = mk(nm[0], lc, Math.max(10, ld - 10), [{ t: 'weaken', v: 20 }]); A2 = mk(nm[1], bc, Math.max(10, bd - 10), [{ t: 'guard', v: 20 }]); hp += 20; }
+      else { A1 = mk(nm[0], lc, ld, [], lc.length <= 2 ? { snipe: true } : null); A2 = mk(nm[1], bc, bd, [{ t: 'switchSelf' }]); hp -= 10; ret = Math.max(0, ret - 1); }
+      let atks = [A1, A2];
+      // Preserva a mecânica exclusiva de Superaquecimento + 3 habilidades (2 ataques que escalam com Calor + Esfriar de 3 cargas) nas variantes do Timmy!
+      if (b.ab && b.ab.k === 'overheat') {
+        const coolAtk = b.attacks.find((a) => a.fx.some((f) => f.t === 'coolDown')) || A('Esfriar', 'Cool Down', 'INN', 0, [{ t: 'coolDown' }]);
+        if (th === 'ancestral') {
+          atks = [
+            mk(nm[0], ['ign'], 20, [{ t: 'perHeat', v: 20 }, { t: 'weaken', v: 20 }]),
+            mk(nm[1], ['ign', 'ign', 'neu'], 40, [{ t: 'perHeat', v: 30 }, { t: 'guard', v: 20 }]),
+            Object.assign({}, coolAtk, { cost: coolAtk.cost.slice(), fx: coolAtk.fx.map((x) => Object.assign({}, x)) })
+          ];
+        } else {
+          atks = [
+            mk(nm[0], ['ign'], 30, [{ t: 'perHeat', v: 20 }]),
+            mk(nm[1], ['ign', 'ign', 'neu'], 50, [{ t: 'perHeat', v: 30 }]),
+            Object.assign({}, coolAtk, { cost: coolAtk.cost.slice(), fx: coolAtk.fx.map((x) => Object.assign({}, x)) })
+          ];
+        }
       }
-    }
-    add(Object.assign({}, b, { id: id + 'v', art: id + 'v', variantOf: id, theme: th, rarity: RUP[b.rarity], hp, ret, tags: b.tags.slice(),
-      name: L(b.name.pt + ' (' + VT[th].n.pt + ')', b.name.en + ' (' + VT[th].n.en + ')'), sub: L('Variante ' + VT[th].n.pt, VT[th].n.en + ' Variant'),
-      attacks: atks, flavor: VT[th].fl }));
+      const vid = thList.length > 1 ? id + 'v' + th[0] : id + 'v';
+      const clone = Object.assign({}, b, { id: vid, art: vid, variantOf: id, theme: th, rarity: RUP[b.rarity], hp, ret, tags: b.tags.slice(),
+        name: L(b.name.pt + ' (' + VT[th].n.pt + ')', b.name.en + ' (' + VT[th].n.en + ')'), sub: L('Variante ' + VT[th].n.pt, VT[th].n.en + ' Variant'),
+        attacks: atks, flavor: VT[th].fl });
+      delete clone.extraVariants;
+      add(clone);
+    });
   });
   G.baseId = (id) => (CARDS[id] && CARDS[id].variantOf) || id;
 
@@ -602,6 +620,9 @@
   ef('e2_23', 'U', 'Ascensão Coletiva', 'Collective Ascension', 'cont', [{ t: 'koDraw', n: 2 }]);
   ef('e2_24', 'C', 'Chama Partilhada', 'Shared Flame', 'instant', [{ t: 'moveCharge' }]);
   ef('e2_25', 'R', 'Oferendas da Lua', 'Moon Offerings', 'instant', [{ t: 'attachDiscard', n: 2, dmg: 20 }]);
+  ef('e2_26', 'C', 'Sangria de Sanguessugas', 'Leech Bloodletting', 'instant', [{ t: 'curePoison', v: 30, bonus: 20 }]);
+  ef('e2_27', 'U', 'Permuta do Relicário', 'Reliquary Swap', 'instant', [{ t: 'swapRelicHand' }]);
+  ef('e2_28', 'R', 'Forja do Relicário', 'Reliquary Reforge', 'instant', [{ t: 'swapRelicDeck' }]);
   ef('m_21', 'U', 'Vontade de Ferro', 'Iron Will', 'cont', [{ t: 'activeDmgDown', v: 20 }]);
   ef('m_22', 'R', 'Terra Maldita', 'Cursed Ground', 'cont', [{ t: 'oppPing', v: 10 }]);
   ef('m_23', 'R', 'Ressurreição', 'Resurrection', 'instant', [{ t: 'revive', charge: true }]);
@@ -718,6 +739,8 @@
   tr('t1_14', 'C', 'Fosso das Sombras', 'Shadow Pitfall', 'onBench', { dmg: 30, draw: 1 });
   // Gatilho: quando o oponente jogar uma Relíquia ou Deus (onEquip)
   tr('t1_15', 'U', 'Heresia Oculta', 'Hidden Heresy', 'onEquip', { negate: true, oppActiveDmg: 20 });
+  // Gatilho: quando o oponente tentar envenenar o seu Ativo (onPoison)
+  tr('t1_16', 'R', 'Espelho Peçonhento', 'Venomous Mirror', 'onPoison', { reverse: true });
 
   // ======================= GERADOR DE TEXTO =======================
   const aN = (aff, lang, pl) => { const a = G.AFF[aff]; return lang === 'en' ? a.en : (pl ? a.ptPl : a.pt); };
@@ -806,6 +829,9 @@
     healActive: (f, l) => l === 'en' ? `Heal ${f.v} damage from your Active.` : `Cure ${f.v} de dano do seu Ativo.`,
     healAll: (f, l) => l === 'en' ? `Heal ${f.v} damage from each of your creatures.` : `Cure ${f.v} de dano de cada uma de suas criaturas.`,
     cure: (f, l) => l === 'en' ? 'Remove all Conditions from your Active.' : 'Remova todas as Condições do seu Ativo.',
+    curePoison: (f, l) => l === 'en'
+      ? `Remove Poison from your Active and heal ${f.v || 30} damage from it (or ${(f.v || 30) + (f.bonus || 0)} if it was Poisoned).`
+      : `Remova Veneno do seu Ativo e cure ${f.v || 30} de dano dele (ou ${(f.v || 30) + (f.bonus || 0)} se ele estava Envenenado).`,
     revive: (f, l) => (l === 'en' ? 'Put 1 Awakened creature from your discard pile onto your Reserve.' : 'Coloque 1 criatura Desperta do seu descarte na sua Reserva.') + (f.charge ? (l === 'en' ? ' Then, attach 1 basic Charge from your discard pile to it.' : ' Depois, ligue a ela 1 Carga básica do seu descarte.') : ''),
     tempAtk: (f, l) => l === 'en' ? `During this turn, your Active’s attacks do ${f.v} more damage to the opponent’s Active.` : `Durante este turno, os ataques do seu Ativo causam ${f.v} a mais ao Ativo do oponente.`,
     attachDiscard: (f, l) => (l === 'en' ? `Attach up to ${f.n} basic ${plC(f.n, l)} from your discard pile to 1 of your creatures.` : `Ligue até ${f.n} ${plC(f.n, l)} básica${f.n > 1 ? 's' : ''} do seu descarte a 1 de suas criaturas.`) + (f.dmg ? (l === 'en' ? ` Put ${f.dmg} damage on that creature.` : ` Coloque ${f.dmg} de dano nessa criatura.`) : ''),
@@ -830,6 +856,8 @@
     attachHandBench: (f, l) => l === 'en' ? 'Attach 1 basic Charge from your hand to 1 of your Reserve creatures.' : 'Ligue 1 Carga básica da sua mão a 1 criatura da sua Reserva.',
     recoverCharges: (f, l) => l === 'en' ? `Put up to ${f.n} basic Charges from your discard pile into your hand.` : `Coloque até ${f.n} Cargas básicas do seu descarte na sua mão.`,
     searchRelic: (f, l) => l === 'en' ? 'Search your deck for 1 Relic and put it into your hand. Shuffle your deck.' : 'Procure no seu deck 1 Relíquia e coloque-a na mão. Embaralhe o deck.',
+    swapRelicHand: (f, l) => l === 'en' ? 'Swap the Relic attached to 1 of your creatures with 1 compatible Relic from your hand (the old Relic returns to your hand).' : 'Troque a Relíquia ligada a 1 de suas criaturas por 1 Relíquia compatível da sua mão (a antiga volta para a mão).',
+    swapRelicDeck: (f, l) => l === 'en' ? 'Choose 1 of your creatures with a Relic. Search your deck for 1 compatible Relic, equip it instead, and shuffle the old Relic back into your deck.' : 'Escolha 1 de suas criaturas com Relíquia. Procure no seu deck 1 Relíquia compatível, equipe-a no lugar e embaralhe a antiga de volta no deck.',
     forceSwitchOpp: (f, l) => l === 'en' ? 'The opponent switches their Active with 1 of their Reserve creatures (their choice).' : 'O oponente troca o Ativo dele por 1 criatura da Reserva dele, à escolha dele.',
     drawTo: (f, l) => l === 'en' ? `Draw cards until you have ${f.n} cards in your hand.` : `Compre cartas até ter ${f.n} cartas na mão.`,
     moveCharge: (f, l) => l === 'en' ? 'Move 1 Charge from 1 of your creatures to another of your creatures.' : 'Mova 1 Carga de uma de suas criaturas para outra criatura sua.',
@@ -954,7 +982,8 @@
     onSpell: (f, l) => l === 'en' ? 'When the opponent plays an Effect or Action: ' : 'Quando o oponente jogar um Efeito ou Ação: ',
     onKO: (f, l) => l === 'en' ? 'When one of your creatures is defeated by an attack: ' : 'Quando uma criatura sua for derrotada por um ataque: ',
     onBench: (f, l) => l === 'en' ? 'When the opponent plays an Awakened creature to their Reserve: ' : 'Quando o oponente jogar uma criatura Desperta na Reserva: ',
-    onEquip: (f, l) => l === 'en' ? 'When the opponent plays a Relic or God: ' : 'Quando o oponente jogar uma Relíquia ou Deus: '
+    onEquip: (f, l) => l === 'en' ? 'When the opponent plays a Relic or God: ' : 'Quando o oponente jogar uma Relíquia ou Deus: ',
+    onPoison: (f, l) => l === 'en' ? 'When the opponent tries to Poison your Active: ' : 'Quando o oponente tentar Envenenar o seu Ativo: '
   };
   G.trapText = function (card, lang) {
     const f = card.fx || {}; const out = [];
@@ -986,6 +1015,8 @@
     } else if (card.trig === 'onEquip') {
       if (f.negate) out.push(lang === 'en' ? 'Destroy that Relic or God immediately (no effect).' : 'Destrua aquela Relíquia ou Deus imediatamente (sem efeito).');
       if (f.oppActiveDmg) out.push(lang === 'en' ? `Put ${f.oppActiveDmg} damage on the opponent’s Active.` : `Coloque ${f.oppActiveDmg} de dano no Ativo do oponente.`);
+    } else if (card.trig === 'onPoison') {
+      if (f.reverse) out.push(lang === 'en' ? 'Prevent Poison on your Active and Poison the opponent’s Active instead.' : 'Anule o Veneno no seu Ativo e Envenene o Ativo do oponente em seu lugar.');
     }
     return (TRAP_TRIG[card.trig] ? TRAP_TRIG[card.trig](f, lang) : '') + out.join(' ');
   };

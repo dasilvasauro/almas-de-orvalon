@@ -74,6 +74,140 @@
     return el('div.mkt-spark', { html: `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><polyline fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>` });
   }
 
+  // ---------- Modal de Seleção de Cartas (estilo Coleção, com busca e classificação) ----------
+  const RAR_RANK = { L: 5, E: 4, R: 3, U: 2, C: 1 };
+  MUI.openCardPickerModal = function (opts) {
+    const ids = (opts && opts.ids) ? opts.ids.slice() : [];
+    if (!ids.length) { G.ui.toast(L('Nenhuma carta disponível para seleção.', 'No cards available to pick.')); return; }
+    let qSearch = '';
+    let fRar = 'all';
+    let fKind = 'all';
+    let fAff = 'all';
+    let fSort = (opts && opts.defaultSort) || 'price_desc';
+    let m;
+
+    const searchInp = el('input', {
+      type: 'search',
+      placeholder: L('Pesquisar carta por nome...', 'Search card by name...'),
+      value: qSearch
+    });
+    const rarSel = el('select',
+      [['all', L('Todas raridades', 'All rarities')], ['L', G.L(G.RARITY.L)], ['E', G.L(G.RARITY.E)], ['R', G.L(G.RARITY.R)], ['U', G.L(G.RARITY.U)], ['C', G.L(G.RARITY.C)]]
+        .map(([v, lb]) => el('option', { value: v, selected: fRar === v }, lb))
+    );
+    const kindSel = el('select',
+      [['all', L('Todos tipos', 'All types')], ['creature', G.L(G.KIND.creature)], ['effect', G.L(G.KIND.effect)], ['relic', G.L(G.KIND.relic)], ['trap', G.L(G.KIND.trap)], ['action', G.L(G.KIND.action)], ['god', G.L(G.KIND.god)], ['marker', G.L(G.KIND.marker)]]
+        .map(([v, lb]) => el('option', { value: v, selected: fKind === v }, lb))
+    );
+    const affSel = el('select',
+      [['all', L('Todas afinidades', 'All affinities')], ['ign', G.AFF.ign[G.lang]], ['sac', G.AFF.sac[G.lang]], ['occ', G.AFF.occ[G.lang]], ['ene', G.AFF.ene[G.lang]], ['pri', G.AFF.pri[G.lang]], ['neu', G.AFF.neu[G.lang]]]
+        .map(([v, lb]) => el('option', { value: v, selected: fAff === v }, lb))
+    );
+    const sortOpts = [
+      ['price_desc', L('Valor de mercado (maior → menor)', 'Market value (high → low)')],
+      ['price_asc', L('Valor de mercado (menor → maior)', 'Market value (low → high)')],
+      ['rar_desc', L('Raridade (Lendária → Comum)', 'Rarity (Legendary → Common)')],
+      ['rar_asc', L('Raridade (Comum → Lendária)', 'Rarity (Common → Legendary)')],
+      ['name_asc', L('Nome (A → Z)', 'Name (A → Z)')]
+    ];
+    if (opts && opts.showOwned) sortOpts.push(['own_desc', L('Quantidade na coleção (maior → menor)', 'Owned copies (high → low)')]);
+    const sortSel = el('select', sortOpts.map(([v, lb]) => el('option', { value: v, selected: fSort === v }, lb)));
+
+    const countEl = el('small.muted');
+    const grid = el('div.mkt-pick-grid');
+
+    const drawGrid = () => {
+      const term = qSearch.trim().toLowerCase();
+      const filtered = ids.filter((id) => {
+        const c = G.CARDS[id]; if (!c) return false;
+        if (fRar !== 'all' && c.rarity !== fRar) return false;
+        if (fKind !== 'all' && c.kind !== fKind) return false;
+        if (fAff !== 'all' && (c.aff || '') !== fAff) return false;
+        if (term) {
+          const nPt = (c.name && c.name.pt || '').toLowerCase();
+          const nEn = (c.name && c.name.en || '').toLowerCase();
+          if (!nPt.includes(term) && !nEn.includes(term)) return false;
+        }
+        return true;
+      });
+      filtered.sort((a, b) => {
+        const ca = G.CARDS[a], cb = G.CARDS[b];
+        const qa = G.Market.quote(a), qb = G.Market.quote(b);
+        const pa = qa ? qa.price : 0, pb = qb ? qb.price : 0;
+        if (fSort === 'price_desc') return pb - pa || (RAR_RANK[cb.rarity] || 0) - (RAR_RANK[ca.rarity] || 0);
+        if (fSort === 'price_asc') return pa - pb || (RAR_RANK[ca.rarity] || 0) - (RAR_RANK[cb.rarity] || 0);
+        if (fSort === 'rar_desc') return (RAR_RANK[cb.rarity] || 0) - (RAR_RANK[ca.rarity] || 0) || pb - pa;
+        if (fSort === 'rar_asc') return (RAR_RANK[ca.rarity] || 0) - (RAR_RANK[cb.rarity] || 0) || pa - pb;
+        if (fSort === 'own_desc') return G.Prog.own(b) - G.Prog.own(a) || pb - pa;
+        return G.L(ca.name).localeCompare(G.L(cb.name));
+      });
+      countEl.textContent = L(`${filtered.length} carta(s) encontrada(s)`, `${filtered.length} card(s) found`);
+      if (!filtered.length) {
+        G.fill(grid, el('p.muted', { style: { gridColumn: '1/-1', textAlign: 'center', padding: '1.2rem' } }, L('Nenhuma carta corresponde aos filtros.', 'No cards match your filters.')));
+        return;
+      }
+      G.fill(grid, filtered.map((id) => {
+        const q = G.Market.quote(id);
+        const own = G.Prog.own(id);
+        const isSel = opts && opts.selectedId === id;
+        const item = el('div.mkt-pick-item' + (isSel ? '.sel' : ''), {
+          onclick: () => {
+            G.audio.play('ui');
+            m.close();
+            if (opts && opts.onPick) opts.onPick(id);
+          }
+        },
+          el('div.mkt-pick-cardwrap',
+            G.ui.card(id, { w: 126, grid: true }),
+            own > 0 ? el('span.mkt-pick-own', `×${own}`) : null
+          ),
+          el('div.mkt-pick-meta',
+            el('b.gold', `${G.fmtN(q ? q.price : 0)} 👑`),
+            q ? deltaBadge(q.deltaPct) : null
+          )
+        );
+        return item;
+      }));
+    };
+
+    searchInp.addEventListener('input', () => { qSearch = searchInp.value; drawGrid(); });
+    rarSel.addEventListener('change', () => { fRar = rarSel.value; drawGrid(); });
+    kindSel.addEventListener('change', () => { fKind = kindSel.value; drawGrid(); });
+    affSel.addEventListener('change', () => { fAff = affSel.value; drawGrid(); });
+    sortSel.addEventListener('change', () => { fSort = sortSel.value; drawGrid(); });
+
+    drawGrid();
+    const wrap = el('div.mkt-picker-modal',
+      el('div.mkt-pick-bar',
+        el('div.field.grow', searchInp),
+        el('div.field', sortSel),
+        el('div.field', rarSel),
+        el('div.field', kindSel),
+        el('div.field', affSel)
+      ),
+      el('div.row', { style: { justifyContent: 'space-between', alignItems: 'center' } },
+        countEl,
+        el('small.muted', L('Toque em uma carta para selecionar', 'Tap a card to select'))
+      ),
+      grid
+    );
+    m = G.ui.modal(wrap, { title: (opts && opts.title) || L('Escolher Carta', 'Choose Card') });
+  };
+
+  function renderCardPickTrigger(cardId, btnLabel, onOpen) {
+    const c = cardId && G.CARDS[cardId];
+    const q = cardId && G.Market.quote(cardId);
+    const own = cardId ? G.Prog.own(cardId) : 0;
+    return el('button.mkt-pick-btn', { type: 'button', onclick: onOpen },
+      c ? el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }) : null,
+      el('div.grow.mkt-pick-btn-info',
+        el('b', c ? G.L(c.name) : L('Selecionar carta...', 'Select card...')),
+        c ? el('small.muted', `${G.L(G.RARITY[c.rarity])}${own > 0 ? ` · ×${own}` : ''} · ~${G.fmtN(q ? q.price : 0)} 👑`) : null
+      ),
+      el('span.btn.small.gilded', btnLabel || L('Escolher', 'Choose'))
+    );
+  }
+
   // ---------- Modal de Câmbio do Banco de Mestre Aldous (Essência -> Coroas) ----------
   MUI.openExchangeModal = function () {
     let m;
@@ -459,7 +593,6 @@
       selected.forEach((id) => { selCount[id] = (selCount[id] || 0) + 1; });
       const avail = owned.filter((id) => G.Prog.own(id) > (selCount[id] || 0));
 
-      const addSel = el('select', avail.map((id) => el('option', { value: id }, `${G.L(G.CARDS[id].name)} (${G.L(G.RARITY[G.CARDS[id].rarity])}) · ~${G.fmtN(G.Market.quote(id).price)} 👑`)));
       const pInp = el('input', { type: 'number', min: 25, step: 5, value: String(startVal) });
       pInp.addEventListener('input', () => { customStart = Number(pInp.value) || defStart; });
 
@@ -467,13 +600,15 @@
 
       G.fill(box,
         el('p.muted', L('Monte um lote com 1 a 4 cartas da sua coleção e agende o horário do pregão. Outros Invocadores entrarão ao vivo para disputar seu lote!', 'Build a lot of 1 to 4 cards from your collection and schedule the auction. Other Summoners will bid live!')),
-        el('div.row', { style: { gap: '.4rem' } },
-          el('div.field.grow', addSel),
-          el('button.btn.small.gilded', {
-            disabled: selected.length >= 4 || !avail.length,
-            onclick: () => { if (addSel.value && selected.length < 4) { selected.push(addSel.value); customStart = null; draw(); } }
-          }, '+ ' + L('Adicionar', 'Add'))
-        ),
+        el('button.btn.gilded', {
+          disabled: selected.length >= 4 || !avail.length,
+          onclick: () => MUI.openCardPickerModal({
+            ids: avail,
+            title: L('Escolher Carta para o Leilão', 'Choose Card for Auction'),
+            showOwned: true,
+            onPick: (id) => { if (selected.length < 4) { selected.push(id); customStart = null; draw(); } }
+          })
+        }, '+ ' + L(`Escolher Carta da Coleção (${selected.length}/4)`, `Pick Card from Collection (${selected.length}/4)`)),
         selected.length
           ? el('div.col', { style: { gap: '.3rem' } },
             el('small.gold', L(`Lote (${selected.length}/4 cartas · valor estimado: ${G.fmtN(fairTotal)} ${CR()})`, `Lot (${selected.length}/4 cards · est. value: ${G.fmtN(fairTotal)} ${CR()})`)),
@@ -747,11 +882,15 @@
       const q = G.Market.quote(selId);
       const inDeck = G.Prog.inDecksMax(selId);
       const own = G.Prog.own(selId);
-      const sel = el('select', owned.map((id) => {
-        const cc = G.CARDS[id]; const qq = G.Market.quote(id);
-        return el('option', { value: id, selected: id === selId }, `${G.L(cc.name)} (${G.L(G.RARITY[cc.rarity])}) · ×${G.Prog.own(id)} · ~${G.fmtN(qq.price)} 👑`);
-      }));
-      sel.addEventListener('change', () => { selId = sel.value; draw(); });
+      const pickBtn = renderCardPickTrigger(selId, L('Trocar', 'Change'), () => {
+        MUI.openCardPickerModal({
+          ids: owned,
+          selectedId: selId,
+          title: L('Minhas Cartas — Escolher para Vender', 'My Cards — Choose to Sell'),
+          showOwned: true,
+          onPick: (id) => { selId = id; draw(); }
+        });
+      });
 
       const pInp = el('input', { type: 'number', min: 25, step: 5, value: String(q.price) });
       const hint = el('div.mkt-sellhint');
@@ -773,7 +912,7 @@
       updHint();
 
       G.fill(box,
-        el('div.field', el('label', L('Escolha a carta para anunciar', 'Choose card to list')), sel),
+        el('div.field', el('label', L('Escolha a carta para anunciar', 'Choose card to list')), pickBtn),
         inDeck >= own ? el('div.tip.bad', L(`Atenção: esta carta está em uso em um deck seu (${inDeck} cópia(s)).`, `Warning: this card is used in one of your decks (${inDeck} copy/ies).`)) : null,
         el('div.field', el('label', L(`Preço pedido (${CR()})`, `Asking price (${CR()})`)), pInp),
         hint,
@@ -898,10 +1037,24 @@
       const vGet = G.Market.quote(wantId).price + wantCrowns;
       const balPct = G.clamp(Math.round((vGive / Math.max(1, vGive + vGet)) * 100), 10, 90);
 
-      const selOffer = el('select', owned.map((id) => el('option', { value: id, selected: id === offerId }, `${G.L(G.CARDS[id].name)} (${G.fmtN(G.Market.quote(id).price)} 👑)`)));
-      selOffer.addEventListener('change', () => { offerId = selOffer.value; accepted = false; draw(); });
-      const selWant = el('select', allIds.map((id) => el('option', { value: id, selected: id === wantId }, `${G.L(G.CARDS[id].name)} (${G.fmtN(G.Market.quote(id).price)} 👑)`)));
-      selWant.addEventListener('change', () => { wantId = selWant.value; accepted = false; draw(); });
+      const selOffer = renderCardPickTrigger(offerId, L('Trocar', 'Change'), () => {
+        MUI.openCardPickerModal({
+          ids: owned,
+          selectedId: offerId,
+          title: L('Minhas Cartas — Carta que Você Oferece', 'My Cards — Card You Offer'),
+          showOwned: true,
+          onPick: (id) => { offerId = id; accepted = false; draw(); }
+        });
+      });
+      const selWant = renderCardPickTrigger(wantId, L('Trocar', 'Change'), () => {
+        MUI.openCardPickerModal({
+          ids: allIds,
+          selectedId: wantId,
+          title: L('Catálogo — Carta que Você Deseja', 'Catalog — Card You Want'),
+          showOwned: false,
+          onPick: (id) => { wantId = id; accepted = false; draw(); }
+        });
+      });
 
       const inpOC = el('input', { type: 'number', min: 0, step: 5, value: String(offerCrowns) });
       inpOC.addEventListener('change', () => { offerCrowns = Math.max(0, Number(inpOC.value) || 0); accepted = false; draw(); });
@@ -973,10 +1126,24 @@
     let offerCrowns = 0, wantCrowns = 0, m;
     const box = el('div.col');
     const draw = () => {
-      const selO = el('select', owned.map((id) => el('option', { value: id, selected: id === offerId }, `${G.L(G.CARDS[id].name)} (~${G.fmtN(G.Market.quote(id).price)} 👑)`)));
-      selO.addEventListener('change', () => { offerId = selO.value; draw(); });
-      const selW = el('select', allIds.map((id) => el('option', { value: id, selected: id === wantId }, `${G.L(G.CARDS[id].name)} (~${G.fmtN(G.Market.quote(id).price)} 👑)`)));
-      selW.addEventListener('change', () => { wantId = selW.value; draw(); });
+      const selO = renderCardPickTrigger(offerId, L('Trocar', 'Change'), () => {
+        MUI.openCardPickerModal({
+          ids: owned,
+          selectedId: offerId,
+          title: L('Minhas Cartas — Carta que Você Oferece', 'My Cards — Card You Offer'),
+          showOwned: true,
+          onPick: (id) => { offerId = id; draw(); }
+        });
+      });
+      const selW = renderCardPickTrigger(wantId, L('Trocar', 'Change'), () => {
+        MUI.openCardPickerModal({
+          ids: allIds,
+          selectedId: wantId,
+          title: L('Catálogo — Carta que Você Procura', 'Catalog — Card You Want'),
+          showOwned: false,
+          onPick: (id) => { wantId = id; draw(); }
+        });
+      });
       const iOC = el('input', { type: 'number', min: 0, step: 5, value: String(offerCrowns) });
       iOC.addEventListener('input', () => { offerCrowns = Math.max(0, Number(iOC.value) || 0); });
       const iWC = el('input', { type: 'number', min: 0, step: 5, value: String(wantCrowns) });
@@ -1193,7 +1360,6 @@
     const qLoan = G.Market.loanQuote(_loanColl, _loanCrowns, _loanInst);
     if (qLoan.maxLoan >= 200 && _loanCrowns > qLoan.maxLoan) _loanCrowns = qLoan.maxLoan;
 
-    const addSel = el('select', availForColl.map((id) => el('option', { value: id }, `${G.L(G.CARDS[id].name)} (${G.L(G.RARITY[G.CARDS[id].rarity])}) · ~${G.fmtN(G.Market.quote(id).price)} 👑`)));
     const amtInp = el('input', { type: 'number', min: 200, max: Math.max(200, qLoan.maxLoan), step: 10, value: String(Math.max(200, Math.min(_loanCrowns, Math.max(200, qLoan.maxLoan)))) });
     amtInp.addEventListener('change', () => { _loanCrowns = Math.max(200, Number(amtInp.value) || 200); if (_redrawCur) _redrawCur(); });
 
@@ -1277,11 +1443,15 @@
         el('h3', '📜 ' + L('Solicitar Empréstimo de Coroas (com Garantia)', 'Request Crowns Loan (Collateralized)')),
         el('p.muted', { style: { fontSize: '.86rem', margin: '0 0 .5rem' } }, L('Receba Coroas na hora deixando 1 a 4 cartas como garantia. O pagamento é parcelado em Essência (1 parcela por dia). Em caso de não pagamento, há multa, restrição e venda forçada das garantias.', 'Receive Crowns immediately by pledging 1–4 cards. Repay in Essence installments (1 per day). Non-payment triggers fines, restrictions, and forced collateral sale.')),
         el('div.row', { style: { gap: '.4rem', marginBottom: '.45rem' } },
-          el('div.field.grow', addSel),
           el('button.btn.small.gilded', {
             disabled: _loanColl.length >= 4 || !availForColl.length,
-            onclick: () => { if (addSel.value && _loanColl.length < 4) { _loanColl.push(addSel.value); if (_redrawCur) _redrawCur(); } }
-          }, '+ ' + L('Penhorar', 'Pledge'))
+            onclick: () => MUI.openCardPickerModal({
+              ids: availForColl,
+              title: L('Minhas Cartas Livres — Escolher Garantia', 'My Free Cards — Choose Collateral'),
+              showOwned: true,
+              onPick: (id) => { if (_loanColl.length < 4) { _loanColl.push(id); if (_redrawCur) _redrawCur(); } }
+            })
+          }, '+ ' + L(`Escolher Carta para Penhorar (${_loanColl.length}/4)`, `Pick Card to Pledge (${_loanColl.length}/4)`))
         ),
         _loanColl.length ? el('div.auc-thumbs', { style: { marginBottom: '.5rem' } }, _loanColl.map((id, idx) => el('div.auc-th',
           el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(G.CARDS[id].art)})` } }),
