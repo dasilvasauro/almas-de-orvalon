@@ -54,8 +54,18 @@
   G.ui = {};
   G.ui.card = function (id, o) {
     o = o || {}; const c = G.CARDS[id]; const w = o.w || 200; const t = G.t;
-    const node = el('div.card.k-' + c.kind + (c.legend ? '.legend' : '') + (c.variantOf ? '.variant' : '') + (c.aff ? '.a-' + c.aff : '') + '.r-' + c.rarity + (c.attacks && c.attacks.length >= 3 ? '.atk3' : '') + (o.mini ? '.mini' : '') + (o.grid ? '.static' : ''), { style: o.noW ? null : { '--cw': w + 'px' }, dataset: { id } });
-    const head = el('div.chead', el('span.cname', G.L(c.name)));
+    const nm = G.L(c.name) || '';
+    const nameCls = nm.length > 26 ? '.xlong-name' : (nm.length > 19 ? '.long-name' : '');
+    let denseCls = '';
+    if (!o.mini && c.kind === 'creature') {
+      let score = (c.attacks ? c.attacks.length : 0) * 44;
+      if (c.ab) score += 34 + (G.abilityText(c.ab, G.lang) || '').length * 0.72;
+      (c.attacks || []).forEach((a) => { score += (G.attackText(a, G.lang) || '').length * 0.68; });
+      if ((c.attacks && c.attacks.length >= 3) || score > 205) denseCls = '.xdense';
+      else if (score > 142) denseCls = '.dense';
+    }
+    const node = el('div.card.k-' + c.kind + (c.legend ? '.legend' : '') + (c.variantOf ? '.variant' : '') + (c.aff ? '.a-' + c.aff : '') + '.r-' + c.rarity + (c.attacks && c.attacks.length >= 3 ? '.atk3' : '') + nameCls + denseCls + (o.mini ? '.mini' : '') + (o.grid ? '.static' : ''), { style: o.noW ? null : { '--cw': w + 'px' }, dataset: { id } });
+    const head = el('div.chead', el('span.cname', nm));
     if (c.kind === 'creature') head.appendChild(el('span.chp', el('small', t('hp')), String(c.hp + (o.hpBonus || 0))));
     if (c.kind === 'creature' || c.kind === 'charge' || c.kind === 'god') head.appendChild(G.orb(c.aff));
     const art = el('div.cart', el('img.cart-img', { src: G.artUrl(c.art), alt: '', loading: o.grid ? 'lazy' : 'eager', decoding: 'async', draggable: 'false' }));
@@ -85,8 +95,27 @@
           el('span', t('resist') + ' ', c.res ? G.orb(c.res) : '—', c.res ? '−20' : ''),
           el('span', t('retreat') + ' ', c.ret ? G.costEl(Array(c.ret).fill('neu')) : '0')));
       }
-      if (c.flavor) cin.appendChild(el('div.cflav', G.L(c.flavor)));
+      let flavEl = null;
+      if (c.flavor) { flavEl = el('div.cflav', G.L(c.flavor)); cin.appendChild(flavEl); }
       cin.appendChild(el('div.cset', el('span', el('i.rar.' + c.rarity), ' ' + G.L(G.RARITY[c.rarity])), el('span', c.from ? t('ascFrom', { n: G.cardName(c.from) }) : '', ' ', (G.CARD_ORDER.indexOf(id) + 1) + '/' + G.CARD_ORDER.length)));
+      // Garante que NENHUM ataque, Dom ou texto importante seja cortado em qualquer resolução/idioma
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (!body.isConnected || body.clientHeight <= 0) return;
+          if (body.scrollHeight <= body.clientHeight + 1) return;
+          if (flavEl) flavEl.style.display = 'none';
+          if (body.scrollHeight <= body.clientHeight + 1) return;
+          const ratios = ['16/9', '16/8.2', '16/7.4'];
+          let fs = parseFloat(getComputedStyle(body).fontSize) || 10;
+          const minFs = Math.max(5.5, fs * 0.68);
+          for (let step = 0; step < 8 && body.scrollHeight > body.clientHeight + 1; step++) {
+            if (step < ratios.length) art.style.aspectRatio = ratios[step];
+            fs = Math.max(minFs, fs * 0.93);
+            body.style.fontSize = fs.toFixed(2) + 'px';
+            body.style.gap = '0.08em';
+          }
+        });
+      }
     }
     node.appendChild(cin);
     return node;
