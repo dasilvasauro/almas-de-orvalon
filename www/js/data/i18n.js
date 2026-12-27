@@ -365,8 +365,15 @@
     'why.uniqueUsed': ['Você já usou uma Habilidade Única neste turno.', 'You already used a Unique Ability this turn.'],
     'why.firstUnique': ['Não pode ser usada no primeiro turno.', 'Can’t be used on the first turn.'],
     'm.unique': ['Use {c} para rolar o D6 e ativar seu efeito único.', 'Use {c} to roll the D6 and trigger its unique effect.'],
-    'ask.uniqueHeal': ['Escolha qual criatura sua curar com o D6 (10–60)', 'Choose which friendly creature to heal with the D6 (10–60)'],
-    'ask.uniqueBanish': ['Escolha a criatura do oponente para banir (Ativo ou Reserva)', 'Choose an opponent creature to banish (Active or Reserve)'],
+    'ask.uniqueHeal': ['Escolha qual criatura curar (+{v} PV e purifica)', 'Choose which creature to heal (+{v} HP & cleanse)'],
+    'ask.uniqueBanish': ['Escolha a criatura inimiga para banir ({turns} turno(s))', 'Choose an enemy creature to banish ({turns} turn(s))'],
+    'ask.swapRelicAllyA': ['Escolha a criatura com a Relíquia a trocar', 'Choose the creature holding the Relic to swap'],
+    'ask.swapRelicAllyB': ['Escolha a criatura companheira para trocar a Relíquia', 'Choose the ally creature to swap Relics with'],
+    'd.runeFallback': ['Runa', 'Rune'],
+    'd.camToggleTitle': ['Alternar inclinação da câmera', 'Toggle camera angle'],
+    'd.camHigh': ['🎥 Câmera Alta', '🎥 High Camera'],
+    'd.camTable': ['🎥 Câmera Mesa', '🎥 Table Camera'],
+    'd.zoomTitle': ['Use o scroll do mouse para ajustar o zoom (clique para resetar)', 'Use mouse scroll to zoom (click to reset)'],
     'd.banished': ['Banidas', 'Banished'],
     'd.banReturns': ['Retorna em {n} turno(s)', 'Returns in {n} turn(s)'],
     'd.banToast': ['{n} banida por {t} turno(s)!', '{n} banished for {t} turn(s)!'],
@@ -472,6 +479,17 @@
   };
   G.STR = { pt: {}, en: {} };
   Object.keys(S).forEach((k) => { G.STR.pt[k] = S[k][0]; G.STR.en[k] = S[k][1]; });
+  G.trRuneDetail = function (s) {
+    if (!s || G.lang !== 'en') return s || '';
+    return String(s)
+      .replace(/\bcartas\b/g, 'cards')
+      .replace(/\bcarta\b/g, 'card')
+      .replace(/\bPV\b/g, 'HP')
+      .replace(/\bReserva\b/g, 'Reserve')
+      .replace(/próx\./g, 'next')
+      .replace(/contra-dano/g, 'recoil dmg')
+      .replace(/\bPurificado\b/g, 'Purified');
+  };
   G.t = function (k, p) {
     let s = (G.STR[G.lang] && G.STR[G.lang][k]) || G.STR.pt[k];
     if (s == null) return k;

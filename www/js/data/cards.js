@@ -14,8 +14,9 @@
     pri: { pt: 'Primal', ptPl: 'Primais', en: 'Primal', enPl: 'Primal', color: '#5aa84a', glow: '#b6f08a', icon: 'm_13' },
     neu: { pt: 'Neutra', ptPl: 'Neutras', en: 'Neutral', enPl: 'Neutral', color: '#b9bfc8', glow: '#ffffff', icon: 'm_06' }
   };
-  // X é fraco contra WEAK[X]
+  // X é fraco contra WEAK[X] (pode ser sobrescrito por c.weak em cartas individuais)
   G.WEAK = { occ: 'sac', pri: 'occ', ene: 'pri', ign: 'ene', sac: 'ign' };
+  G.weakOf = (c) => (c && c.weak !== undefined ? c.weak : (c && G.WEAK[c.aff]) || null);
   G.AFF_LIST = ['ign', 'sac', 'occ', 'ene', 'pri'];
 
   G.COND = {
@@ -65,7 +66,7 @@
   function cr(id, o) {
     add({
       id, kind: 'creature', art: id, aff: o.aff, race: o.race, hp: Math.round(o.hp * G.HP_SCALE / 10) * 10, ret: o.ret, region: o.reg, rarity: o.rar,
-      stage: o.from ? 1 : 0, from: o.from || null, legend: !!o.legend, tags: o.tags || [], res: o.res || null,
+      stage: o.from ? 1 : 0, from: o.from || null, legend: !!o.legend, tags: o.tags || [], res: o.res || null, weak: o.weak !== undefined ? o.weak : undefined,
       name: L(o.n[0], o.n[1]), sub: L(o.s[0], o.s[1]), ab: o.ab || null, attacks: o.atk, flavor: o.fl ? L(o.fl[0], o.fl[1]) : null
     });
   }
@@ -461,6 +462,30 @@
     fl: ['Sob o vento da noite, seus cabelos longos anunciam a lâmina antes mesmo do som.', 'On the night wind, her long hair heralds the blade before the sound arrives.'] });
   CARDS.h5_09.extraVariants = ['spectral', 'blood'];
 
+  // Merilel (Primal, Incomum) — arqueiro jovem com flechas de gelo, fraqueza Ígnea
+  cr('h5_10', { aff: 'pri', race: 'hero', hp: 90, ret: 1, weak: 'ign', reg: 'sylv', rar: 'U', tags: ['arqueira'], n: ['Merilel', 'Merilel'], s: ['O Arqueiro das Flechas de Gelo', 'Archer of the Ice Arrows'],
+    atk: [
+      A('Triplo Ataque', 'Triple Shot', 'NN', 20, [{ t: 'coinBench', coins: 1, max: 2, v: 10 }]),
+      A('Ataque Fatal', 'Fatal Strike', 'NNN', 40, [{ t: 'coinBench', coins: 2, max: 2, v: 20 }])
+    ],
+    fl: ['Suas flechas de gelo assobiam antes de cortar a névoa.', 'His frost arrows whistle before cutting through the mist.']
+  });
+  // Nova (Sagrada, Incomum) — maga de vestes esmeraldas com cajado avermelhado e orbe rosa
+  cr('h5_11', { aff: 'sac', race: 'hero', hp: 90, ret: 1, reg: 'solen', rar: 'U', n: ['Nova', 'Nova'], s: ['A Maga do Cajado Escarlate', 'Mage of the Crimson Staff'],
+    ab: { k: 'dr', name: L('Invólucro Sagrado', 'Sacred Shroud'), v: 20 },
+    atk: [A('Choque Equalizador', 'Equalizing Shock', 'SN', 30, [{ t: 'cond', c: 'stun', coin: true }])],
+    fl: ['O orbe rosa pulsa quando o manto esmeralda desvia a lâmina.', 'The rose orb pulses whenever the emerald cloak turns away the blade.']
+  });
+  // Os Demônios Circenses (Oculta, Incomum) — trio macabro e bizarro
+  cr('h5_12', { aff: 'occ', race: 'mon', hp: 100, ret: 1, reg: 'umbra', rar: 'U', n: ['Os Demônios Circenses', 'The Circus Demons'], s: ['Três Rostos, Uma Loucura', 'Three Faces, One Madness'],
+    atk: [
+      A('Hananon', 'Hananon', 'O', 10, [{ t: 'cond', c: 'poison', coin: true }]),
+      A('Anon', 'Anon', 'ON', 20),
+      A('Atraxas', 'Atraxas', 'OON', 0, [{ t: 'coins', n: 3, v: 10, allCond: 'trance' }])
+    ],
+    fl: ['Três sorrisos tortos, seis olhos vazios e nenhum motivo para rir.', 'Three crooked grins, six hollow eyes and no reason to laugh.']
+  });
+
 
   // ---- nomes revisados e facções (de lore.js) ----
   Object.keys(G.RENAME || {}).forEach((id) => { const c = CARDS[id]; if (!c) return; const r = G.RENAME[id]; c.name = L(r[0][0], r[0][1]); if (r[1]) c.sub = L(r[1][0], r[1][1]); });
@@ -624,6 +649,7 @@
   ef('e2_26', 'C', 'Sangria de Sanguessugas', 'Leech Bloodletting', 'instant', [{ t: 'curePoison', v: 30, bonus: 20 }]);
   ef('e2_27', 'U', 'Permuta do Relicário', 'Reliquary Swap', 'instant', [{ t: 'swapRelicHand' }]);
   ef('e2_28', 'R', 'Forja do Relicário', 'Reliquary Reforge', 'instant', [{ t: 'swapRelicDeck' }]);
+  ef('e2_29', 'U', 'Troca de Postos', 'Changing of the Guard', 'instant', [{ t: 'swapRelicAlly' }]);
   ef('m_21', 'U', 'Vontade de Ferro', 'Iron Will', 'cont', [{ t: 'activeDmgDown', v: 20 }]);
   ef('m_22', 'R', 'Terra Maldita', 'Cursed Ground', 'cont', [{ t: 'oppPing', v: 10 }]);
   ef('m_23', 'R', 'Ressurreição', 'Resurrection', 'instant', [{ t: 'revive', charge: true }]);
@@ -764,7 +790,13 @@
     benchHit: (f, l) => f.all ? (l === 'en' ? `Deal ${f.v} damage to each of the opponent’s Reserve creatures.` : `Cause ${f.v} de dano a cada criatura da Reserva do oponente.`)
       : (l === 'en' ? `Deal ${f.v} damage to 1 of the opponent’s Reserve creatures.` : `Cause ${f.v} de dano a 1 criatura da Reserva do oponente.`),
     coinPlus: (f, l) => l === 'en' ? `Flip a coin. If Sun, this attack does ${f.v} more damage.` : `Lance a moeda. Se der Sol, este ataque causa ${f.v} a mais.`,
-    coins: (f, l, a) => (a && a.dmg) ? (l === 'en' ? `Flip ${f.n} coins. This attack does ${f.v} more damage for each Sun.` : `Lance ${f.n} moedas. Este ataque causa ${f.v} a mais para cada Sol.`) : (l === 'en' ? `Flip ${f.n} coins. This attack does ${f.v} damage for each Sun.` : `Lance ${f.n} moedas. Este ataque causa ${f.v} de dano para cada Sol.`),
+    coins: (f, l, a) => ((a && a.dmg)
+      ? (l === 'en' ? `Flip ${f.n} coins. This attack does ${f.v} more damage for each Sun.` : `Lance ${f.n} moedas. Este ataque causa ${f.v} a mais para cada Sol.`)
+      : (l === 'en' ? `Flip ${f.n} coins. This attack does ${f.v} damage for each Sun.` : `Lance ${f.n} moedas. Este ataque causa ${f.v} de dano para cada Sol.`))
+      + (f.allCond ? (l === 'en' ? ` If all are Sun, the opponent’s Active is now ${cN(f.allCond, l)}.` : ` Se tirar Sol em todas, o Ativo do oponente fica ${cN(f.allCond, l)}.`) : ''),
+    coinBench: (f, l) => (f.coins || 1) === 1
+      ? (l === 'en' ? `Flip a coin. If Sun, deal ${f.v} damage to up to ${f.max || 2} of the opponent’s Reserve creatures.` : `Lance a moeda. Se der Sol, cause ${f.v} de dano a até ${f.max || 2} criaturas da Reserva do oponente.`)
+      : (l === 'en' ? `Flip ${f.coins} coins. If all are Sun, deal ${f.v} damage to up to ${f.max || 2} of the opponent’s Reserve creatures.` : `Lance ${f.coins} moedas. Se todas derem Sol, cause ${f.v} de dano a até ${f.max || 2} criaturas da Reserva do oponente.`),
     steal: (f, l) => (f.coin ? coinPre(l) : '') + (l === 'en' ? 'move 1 Charge from the opponent’s Active to this creature.' : 'mova 1 Carga do Ativo do oponente para esta criatura.'),
     weaken: (f, l) => l === 'en' ? `During the opponent’s next turn, their Active’s attacks do ${f.v} less damage.` : `Durante o próximo turno do oponente, os ataques do Ativo dele causam ${f.v} a menos.`,
     expose: (f, l) => l === 'en' ? `Until the end of your next turn, the opponent’s Active takes ${f.v} more damage from attacks.` : `Até o fim do seu próximo turno, o Ativo do oponente sofre ${f.v} a mais de dano de ataques.`,
@@ -865,6 +897,7 @@
     searchRelic: (f, l) => l === 'en' ? 'Search your deck for 1 Relic and put it into your hand. Shuffle your deck.' : 'Procure no seu deck 1 Relíquia e coloque-a na mão. Embaralhe o deck.',
     swapRelicHand: (f, l) => l === 'en' ? 'Swap the Relic attached to 1 of your creatures with 1 compatible Relic from your hand (the old Relic returns to your hand).' : 'Troque a Relíquia ligada a 1 de suas criaturas por 1 Relíquia compatível da sua mão (a antiga volta para a mão).',
     swapRelicDeck: (f, l) => l === 'en' ? 'Choose 1 of your creatures with a Relic. Search your deck for 1 compatible Relic, equip it instead, and shuffle the old Relic back into your deck.' : 'Escolha 1 de suas criaturas com Relíquia. Procure no seu deck 1 Relíquia compatível, equipe-a no lugar e embaralhe a antiga de volta no deck.',
+    swapRelicAlly: (f, l) => l === 'en' ? 'Choose 2 of your creatures in play (at least 1 with a Relic) and swap their Relics between them (respecting affinity restrictions).' : 'Escolha 2 de suas criaturas em jogo (ao menos 1 com Relíquia) e troque as Relíquias entre elas (respeitando restrições de afinidade).',
     forceSwitchOpp: (f, l) => l === 'en' ? 'The opponent switches their Active with 1 of their Reserve creatures (their choice).' : 'O oponente troca o Ativo dele por 1 criatura da Reserva dele, à escolha dele.',
     drawTo: (f, l) => l === 'en' ? `Draw cards until you have ${f.n} cards in your hand.` : `Compre cartas até ter ${f.n} cartas na mão.`,
     moveCharge: (f, l) => l === 'en' ? 'Move 1 Charge from 1 of your creatures to another of your creatures.' : 'Mova 1 Carga de uma de suas criaturas para outra criatura sua.',
@@ -1030,14 +1063,14 @@
 
   const UQT = {
     heal: (l) => l === 'en'
-      ? 'Roll 1 D6. Heal up to 60 damage (10 × die roll) from 1 of your creatures in play.'
-      : 'Role 1 D6. Cure até 60 de dano (10 × resultado do dado) de 1 de suas criaturas em jogo.',
+      ? 'Roll 1 D6. Then choose 1 of your creatures in play: heal 20 + (10 × die roll) damage (30–80 HP) and remove all Conditions from it.'
+      : 'Role 1 D6. Depois, escolha 1 de suas criaturas em jogo: cure 20 + (10 × dado) de dano (30 a 80 PV) e remova todas as Condições dela.',
     smite: (l) => l === 'en'
-      ? 'Roll 1 D6. A bolt from the sky deals damage to the opponent’s Active equal to your Active’s highest base attack damage + (10 × die roll, up to +60).'
-      : 'Role 1 D6. Um raio do céu causa ao Ativo do oponente dano igual ao maior dano base do seu Ativo + (10 × resultado do dado, até +60).',
+      ? 'Roll 1 D6. A bolt from the sky deals damage to the opponent’s Active equal to your Active’s highest base attack damage + (10 × die roll, up to +60). Ends your turn.'
+      : 'Role 1 D6. Um raio do céu causa ao Ativo do oponente dano igual ao maior dano base do seu Ativo + (10 × dado, até +60). Encerra o seu turno.',
     banish: (l) => l === 'en'
-      ? 'Roll 1 D6. Banish 1 opponent creature (Active or Reserve) for turns equal to the die roll (1–6). If Active, they promote 1 from Reserve.'
-      : 'Role 1 D6. Bane 1 criatura do oponente (Ativo ou Reserva) por turnos igual ao resultado do dado (1–6). Se banir o Ativo, o oponente promove 1 da Reserva.'
+      ? 'Roll 1 D6 (1–2: 1 turn · 3–4: 2 turns · 5–6: 3 opponent turns). Then choose and banish 1 opponent creature (Active or Reserve) for that duration. If Active, they promote 1 from Reserve.'
+      : 'Role 1 D6 (1–2: 1 turno · 3–4: 2 turnos · 5–6: 3 turnos do oponente). Depois, escolha e bana 1 criatura do oponente (Ativo ou Reserva) por essa duração. Se banir o Ativo, o oponente promove 1 da Reserva.'
   };
   G.uniqueText = (card, lang) => (UQT[card.uq] ? UQT[card.uq](lang) : '') + (lang === 'en' ? ' (Max 1 Unique Ability in your deck.)' : ' (Máx. 1 Habilidade Única no deck.)');
 
@@ -1079,6 +1112,7 @@
           if (f.t === 'perBench') d += f.v * 1.8; if (f.t === 'perCharge') d += f.v * 3; if (f.t === 'perDmg') d += f.pct != null ? Math.min(f.max || 60, f.pct * 0.6) : f.v * 3; if (f.t === 'seal') d += 6;
           if (f.t === 'switchSelf' || f.t === 'forceSwitch') d += 8; if (f.t === 'weaken' || f.t === 'expose') d += f.v * 0.6; if (f.t === 'guard') d += f.v * 0.4; if (f.t === 'handDisrupt') d += 8; if (f.t === 'stripOpp') d += 10; if (f.t === 'steal') d += 16;
           if (f.t === 'twinShot') d += f.v * 0.9; if (f.t === 'roulette') d += 1.5 * f.v + 12; if (f.t === 'vengeance') d += f.v * 0.55; if (f.t === 'perHeat') d += f.v * 1.4;
+          if (f.t === 'coinBench') d += f.v * (f.max || 2) * Math.pow(0.5, f.coins || 1);
         });
         if (a.snipe) d += 10;
         const eff = d / Math.max(1, a.cost.length);

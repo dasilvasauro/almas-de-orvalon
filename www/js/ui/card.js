@@ -96,7 +96,7 @@
       } else body.appendChild(el('div.ctext', G.cardText(c, G.lang)));
       cin.appendChild(body);
       if (c.kind === 'creature') {
-        const wk = Object.keys(G.WEAK).find((k) => k === c.aff) ? G.WEAK[c.aff] : null;
+        const wk = G.weakOf ? G.weakOf(c) : (Object.keys(G.WEAK).find((k) => k === c.aff) ? G.WEAK[c.aff] : null);
         cin.appendChild(el('div.cfoot',
           el('span', t('weak') + ' ', wk ? G.orb(wk) : '—', wk ? '+30' : ''),
           el('span', t('resist') + ' ', c.res ? G.orb(c.res) : '—', c.res ? '−20' : ''),
@@ -219,7 +219,7 @@
         });
         body.appendChild(atkBox);
       }
-      const wk = G.WEAK && G.WEAK[c.aff];
+      const wk = G.weakOf ? G.weakOf(c) : (G.WEAK && G.WEAK[c.aff]);
       body.appendChild(el('div.cr-sec.cr-attrs',
         el('div.cr-sec-h', t('zoom.attrs')),
         el('div.cr-attr-row', el('b', t('weak') + ': '), wk ? el('span.cr-val', G.orb(wk), ' ', G.L(G.AFF[wk]), ' +30') : '—'),

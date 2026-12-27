@@ -41,7 +41,7 @@
   H.weakMod = (g, att, def) => {
     if (!att || !def) return 0;
     const ac = g.c(att), dc = g.c(def);
-    if (G.WEAK[dc.aff] === ac.aff) return 30;
+    if ((G.weakOf ? G.weakOf(dc) : G.WEAK[dc.aff]) === ac.aff) return 30;
     if (dc.res && dc.res === ac.aff) return -20;
     return 0;
   };
@@ -320,6 +320,7 @@
           case 'searchRelic': s += 16 + df * 0.5; break;
           case 'swapRelicHand': s += 18; break;
           case 'swapRelicDeck': s += 22 + df * 0.4; break;
+          case 'swapRelicAlly': s += 16; break;
           case 'topLook': s += 20 + df; break;
           case 'tutor': s += (hand <= 4 ? 22 : 10) + df * 0.5; break;
           case 'sealOpp': s += 6; break;
@@ -399,16 +400,19 @@
     scoreUnique(g, p, c) {
       const pl = g.P[p]; const op = g.P[1 - p];
       if (c.uq === 'heal') {
-        const best = Math.max(0, ...g.inPlay(p).filter((u) => g.canBeHealed(u)).map((u) => g.I(u).dmg || 0));
-        return best >= 40 ? 78 : best >= 20 ? 45 : 0;
+        const best = Math.max(0, ...g.inPlay(p).map((u) => (g.canBeHealed(u) ? (g.I(u).dmg || 0) : 0) + (g.anyCond(u) ? 28 : 0)));
+        return best >= 40 ? 84 : best >= 25 ? 52 : 0;
       }
       if (c.uq === 'smite') {
         if (!pl.active || !op.active) return 0;
         const maxBase = Math.max(0, ...(g.c(pl.active).attacks || []).map((a) => a.dmg || 0));
-        return maxBase + 35 >= g.hpLeft(op.active) ? 110 : 72;
+        const expected = maxBase + 35;
+        if (expected >= g.hpLeft(op.active)) return 96;
+        const canAtk = g.c(pl.active).attacks.some((_, i) => g.canAttack(p, i));
+        return canAtk ? 22 : 76;
       }
       if (c.uq === 'banish') {
-        return op.bench.length > 0 ? 76 : 0;
+        return op.bench.length > 0 ? 78 : 0;
       }
       return 0;
     }
@@ -534,7 +538,7 @@
         case 'switchSelf': { const b = by((u) => this.promoteScore(g, u), 1)[0]; return this.promoteScore(g, b) > this.promoteScore(g, pl.active) + 15 ? [b] : []; }
         case 'heal': case 'uniqueHeal': return by((u) => {
           const v = req.v || 30; const gain = Math.min(g.I(u).dmg || 0, v);
-          let sc = gain + H.value(g, u) * 0.1 + (g.isActive(u) ? 5 : 0);
+          let sc = gain + H.value(g, u) * 0.1 + (g.isActive(u) ? 5 : 0) + (req.purpose === 'uniqueHeal' && g.anyCond(u) ? 28 : 0);
           if (this.skill >= 0.5 && g.isActive(u)) {
             const thr = H.threat(g, p);
             if (thr >= g.hpLeft(u) && g.hpLeft(u) + gain > thr) sc += 45 * this.skill;
@@ -542,7 +546,14 @@
           return sc;
         }, 1);
         case 'attachTo': { const aff = req.aff || (req.charge ? g.c(req.charge).aff : null); return by((u) => (aff ? H.progress(g, u, aff) : 20 - H.need(g, u)) + (g.isActive(u) ? 10 : 0) - (g.hpLeft(u) <= 10 ? 100 : 0), 1); }
-        case 'gust': case 'benchHit': case 'uniqueBanish': return by((u) => this.targetScore(g, p, u, req.purpose === 'uniqueBanish' ? 'gust' : req.purpose, req.v), 1);
+        case 'gust': case 'benchHit': return by((u) => this.targetScore(g, p, u, req.purpose, req.v), 1);
+        case 'uniqueBanish': return by((u) => {
+          const isAct = g.P[1 - p].active === u;
+          const base = H.value(g, u) + ((g.I(u).att || []).length * 14);
+          return req.turns >= 2 ? base : base + (isAct ? 35 : 0);
+        }, 1);
+        case 'swapRelicAllyA': return by((u) => (g.isActive(u) ? -10 : 10) + (g.I(u).relic ? 20 : 0), 1);
+        case 'swapRelicAllyB': return by((u) => (g.isActive(u) ? 35 : 5) - (g.I(u).relic ? 10 : 0), 1);
         case 'snipe': { if (this._snipe && O.includes(this._snipe)) return [this._snipe]; return by((u) => this.targetScore(g, p, u, 'snipe', req.v), 1); }
         case 'searchBasic': case 'searchAsc': case 'searchRelic': case 'tutor': case 'topLook': case 'recover': case 'revive':
           return by((u) => this.cardWant(g, p, u), Math.min(max, O.length));

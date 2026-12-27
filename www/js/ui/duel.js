@@ -73,7 +73,8 @@
       case 'banish': P.turns = a.turns; break;
       case 'rune': {
         const rn = G.RUNES && G.RUNES[a.id];
-        return '✦ ' + nm(a.p) + ' · ' + (rn ? G.L(rn.name) : a.id) + (a.detail ? ' (' + a.detail + ')' : '');
+        const det = a.detail && G.trRuneDetail ? G.trRuneDetail(a.detail) : (a.detail || '');
+        return '✦ ' + nm(a.p) + ' · ' + (rn ? G.L(rn.name) : a.id) + (det ? ' (' + det + ')' : '');
       }
     }
     return t('log.' + e.k, P);
@@ -804,7 +805,7 @@
               const items = banList.map((b) => el('div.ban-item',
                 { onclick: () => G.ui.zoom(g.inst[b.u].id) },
                 el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(g.c(b.u).art)})` } }),
-                el('div.grow', el('b', G.cardName(g.inst[b.u].id)), el('div', el('small.muted', t('d.banReturns', { n: Math.max(1, b.returnTurn - g.turn) }))))));
+                el('div.grow', el('b', G.cardName(g.inst[b.u].id)), el('div', el('small.muted', t('d.banReturns', { n: Math.max(1, Math.ceil((b.returnTurn - g.turn) / 2)) }))))));
               G.ui.modal(el('div.list', items), { title: t('d.banished') + ' — ' + pl.name, narrow: true });
             }
           }, '◈ ' + banList.length)
@@ -1551,7 +1552,8 @@
         case 'rune': {
           const n = d.u != null ? this.tokEl(d.u) : null;
           const pt = n ? this.center(n) : [window.innerWidth / 2, d.p === this.viewP ? window.innerHeight * 0.66 : window.innerHeight * 0.30];
-          const label = '✦ ' + (d.name ? G.L(d.name) : 'Runa') + (d.detail ? ' · ' + d.detail : '');
+          const det = d.detail && G.trRuneDetail ? G.trRuneDetail(d.detail) : (d.detail || '');
+          const label = '✦ ' + (d.name ? G.L(d.name) : t('d.runeFallback')) + (det ? ' · ' + det : '');
           this.floatAt(n, label, 'rune', -24, pt);
           const rb = el('div.rune-banner', label);
           this.root.appendChild(rb);

@@ -615,7 +615,7 @@
       const pl = this.P[p]; const op = this.P[1 - p]; const c = this.c(u);
       if (!pl.hand.includes(u) || c.kind !== 'unique' || pl.flags.unique) return false;
       switch (c.uq) {
-        case 'heal': return this.inPlay(p).some((x) => (this.inst[x].dmg || 0) > 0 && this.canBeHealed(x));
+        case 'heal': return this.inPlay(p).some((x) => ((this.inst[x].dmg || 0) > 0 && this.canBeHealed(x)) || this.anyCond(x));
         case 'smite': return !(p === this.first && this.turn === 1) && !!pl.active && !!op.active;
         case 'banish': return !(p === this.first && this.turn === 1) && op.bench.length > 0;
       }
@@ -635,13 +635,15 @@
       await this.emit('reveal', { p, u });
       switch (c.uq) {
         case 'heal': {
-          const opts = this.inPlay(p).filter((x) => (this.inst[x].dmg || 0) > 0 && this.canBeHealed(x));
+          const opts = this.inPlay(p).filter((x) => ((this.inst[x].dmg || 0) > 0 && this.canBeHealed(x)) || this.anyCond(x));
           if (!opts.length) break;
-          const [t] = await this.ask(p, { purpose: 'uniqueHeal', options: opts, from: 'board', src: u });
-          if (!t) break;
+          // Input RNG: rola o D6 ANTES de escolher o alvo (20 + 10*D6 = 30..80 PV + purifica)
           const roll = await this.rollD6(p, 'heal', c.id);
-          const amt = roll * 10;
+          const amt = 20 + roll * 10;
+          const [t] = opts.length === 1 ? opts : await this.ask(p, { purpose: 'uniqueHeal', v: amt, options: opts, from: 'board', src: u });
+          if (!t) break;
           const h = this.heal(t, amt);
+          if (this.anyCond(t)) this.inst[t].conds = {};
           if (h) await this.emit('heal', { u: t, v: h });
           break;
         }
@@ -655,19 +657,23 @@
           this.addLog('smiteHit', { p, id: this.inst[op.active].id, v: dmg, roll });
           await this.emit('smite', { p, to: op.active, v: dmg, roll, maxBase });
           await this.resolveKOs({ attacker: pl.active, byAttack: false });
+          this._uniqueEndTurn = true;
           break;
         }
         case 'banish': {
           const opts = op.bench.concat(op.active ? [op.active] : []);
           if (!opts.length || !op.bench.length) break;
-          const [t] = await this.ask(p, { purpose: 'uniqueBanish', options: opts, from: 'board', src: u });
-          if (!t) break;
+          // Input RNG + paridade corrigida: rola D6 ANTES de escolher alvo (1-2: 1t, 3-4: 2t, 5-6: 3t do oponente)
           const roll = await this.rollD6(p, 'banish', c.id);
+          const oppTurns = Math.ceil(roll / 2);
+          const returnTurn = this.turn + 1 + oppTurns * 2;
+          const [t] = await this.ask(p, { purpose: 'uniqueBanish', turns: oppTurns, options: opts, from: 'board', src: u });
+          if (!t) break;
           const wasActive = op.active === t;
           this.removeFromZones(t);
-          op.banished.push({ u: t, returnTurn: this.turn + roll, owner: 1 - p });
-          this.addLog('banish', { p, id: this.inst[t].id, turns: roll });
-          await this.emit('banish', { p, u: t, owner: 1 - p, turns: roll });
+          op.banished.push({ u: t, returnTurn, owner: 1 - p });
+          this.addLog('banish', { p, id: this.inst[t].id, turns: oppTurns });
+          await this.emit('banish', { p, u: t, owner: 1 - p, turns: oppTurns });
           if (wasActive && op.bench.length) {
             const [pr] = await this.ask(1 - p, { purpose: 'promote', options: op.bench.slice(), from: 'board' });
             if (pr) {
@@ -757,6 +763,11 @@
             break;
           }
           case 'swapRelicDeck': ok = pl.deck.length > 0 && mine.some((x) => this.inst[x].relic); break;
+          case 'swapRelicAlly': {
+            const okRel = (cr, r) => !r || !this.c(r).r.only || this.c(r).r.only === this.c(cr).aff;
+            ok = mine.length >= 2 && mine.some((a) => this.inst[a].relic && mine.some((b) => b !== a && okRel(a, this.inst[b].relic) && okRel(b, this.inst[a].relic)));
+            break;
+          }
           case 'sealOpp': ok = !!op.active; break;
           case 'draw': ok = true; break;
           case 'switchOwn': ok = pl.bench.length > 0; break;
@@ -908,7 +919,7 @@
         if (!this.over) await this.resolveMarkers();
         if (!this.over) await this.sync();
       } finally { this.busy = false; }
-      if (a.type === 'attack' || a.type === 'end') this.endTurnSignal();
+      if (a.type === 'attack' || a.type === 'end' || this._uniqueEndTurn) { this._uniqueEndTurn = false; this.endTurnSignal(); }
       if (this.over) this.endTurnSignal();
       return true;
     }
@@ -1295,6 +1306,24 @@
           }
           break;
         }
+        case 'swapRelicAlly': {
+          const okRel = (cr, r) => !r || !this.c(r).r.only || this.c(r).r.only === this.c(cr).aff;
+          const holders = mine.filter((a) => this.inst[a].relic && mine.some((b) => b !== a && okRel(a, this.inst[b].relic) && okRel(b, this.inst[a].relic)));
+          if (!holders.length) break;
+          const [a] = holders.length === 1 ? holders : await this.ask(p, { purpose: 'swapRelicAllyA', options: holders, from: 'board' });
+          if (!a) break;
+          const allies = mine.filter((b) => b !== a && okRel(a, this.inst[b].relic) && okRel(b, this.inst[a].relic));
+          if (!allies.length) break;
+          const [b] = allies.length === 1 ? allies : await this.ask(p, { purpose: 'swapRelicAllyB', options: allies, from: 'board', src: a });
+          if (!b) break;
+          const ra = this.inst[a].relic, rb = this.inst[b].relic;
+          this.inst[a].relic = rb || null;
+          this.inst[b].relic = ra || null;
+          if (ra) await this.emit('relic', { p, u: ra, target: b });
+          if (rb) await this.emit('relic', { p, u: rb, target: a });
+          await this.sync();
+          break;
+        }
         case 'topLook': await this.topLook(p, f.n); break;
         case 'tutor': {
           const opts = pl.hand.slice();
@@ -1500,7 +1529,7 @@
         if (R('equilibrium') && this.P[p].prizes.length > this.P[op].prizes.length) addR('equilibrium', 10);
         if (R('relicEdge') && ar && !this.inst[att].relicEdged) addR('relicEdge', 10); }
       let weak = false, res = false;
-      if (G.WEAK[dc.aff] === ac.aff) { d += 30; weak = true; }
+      if (G.weakOf ? G.weakOf(dc) === ac.aff : G.WEAK[dc.aff] === ac.aff) { d += 30; weak = true; }
       const ignore = (ar && ar.ignoreReduce) || (ac.ab && ac.ab.k === 'cyberSight');
       if (dc.res && dc.res === ac.aff && !ignore) { d -= 20; res = true; }
       if (!ignore) {
@@ -1640,6 +1669,40 @@
           case 'cond':
             if (oa) { if (f.coin && !(await this.flip('cond'))) break; await this.applyCondWithTrap(oa, f.c, p); }
             break;
+          case 'coins':
+            if (f.allCond && ctx.heads === f.n && oa) await this.applyCondWithTrap(oa, f.allCond, p);
+            break;
+          case 'coinBench': {
+            if (!op.bench.length) break;
+            const nCoins = f.coins || 1;
+            let allSun = true;
+            for (let k = 0; k < nCoins; k++) {
+              if (!(await this.flip('atk'))) { allSun = false; break; }
+            }
+            if (!allSun) break;
+            const prot = !cyber && this.benchProtected(1 - p);
+            const maxT = Math.min(f.max || 2, op.bench.length);
+            let targets = [];
+            if (op.bench.length <= maxT) {
+              targets = op.bench.slice();
+            } else {
+              let rem = op.bench.slice();
+              for (let k = 0; k < maxT && rem.length; k++) {
+                const [t] = await this.ask(p, { purpose: 'benchHit', v: f.v, options: rem, from: 'board', src: att });
+                if (!t) break;
+                targets.push(t);
+                rem = rem.filter((x) => x !== t);
+              }
+            }
+            for (const t of targets) {
+              const v = prot ? 0 : f.v;
+              if (v) this.placeDamage(t, v);
+              pl.st.dmg += v;
+              await this.emit('hit', { from: att, to: t, v, aff: this.c(att).aff, bench: true, splash: true, atkIdx: i });
+            }
+            await this.sync();
+            break;
+          }
           case 'recoil': this.placeDamage(att, f.v); await this.emit('damage', { u: att, v: f.v, placed: true }); break;
           case 'healSelf': { const h = this.heal(att, f.v); if (h) await this.emit('heal', { u: att, v: h }); break; }
           case 'healTeam': for (const x of this.inPlay(p)) { const h = this.heal(x, f.v); if (h) await this.emit('heal', { u: x, v: h }); } break;
