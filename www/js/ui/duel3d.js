@@ -142,6 +142,9 @@
       case 'win': return a.p == null ? t('log.draw') : t('log.win', { name: nm(a.p) });
       case 'lose': P.r = t('reason.' + a.reason); break;
       case 'overheatTick': P.h = a.h; P.max = a.max; break;
+      case 'dice': P.v = a.v; break;
+      case 'smiteHit': P.v = a.v; P.roll = a.roll; break;
+      case 'banish': P.turns = a.turns; break;
       case 'rune': {
         const rn = G.RUNES && G.RUNES[a.id];
         return '✦ ' + nm(a.p) + ' · ' + (rn ? G.L(rn.name) : a.id) + (a.detail ? ' (' + a.detail + ')' : '');
@@ -3938,6 +3941,7 @@
         case 'action': return pl.flags.action ? t('why.actionUsed') : (p === g.first && g.turn === 1) ? t('why.firstAction') : t('why.noEffect');
         case 'god': return pl.flags.god ? t('why.godUsed') : t('why.sameGod');
         case 'trap': return pl.trap ? t('why.trapFull') : t('why.trapUsed');
+        case 'unique': return pl.flags.unique ? t('why.uniqueUsed') : (p === g.first && g.turn === 1 && c.uq !== 'heal') ? t('why.firstUnique') : t('why.noEffect');
         case 'effect': return c.mode === 'cont' && pl.conts.length >= G.CFG.CONT_SLOTS ? t('why.contFull') : t('why.noEffect');
         case 'marker': return t('why.marker');
       }
@@ -3964,6 +3968,7 @@
           case 'attach': lb = t('act.attach', { n: G.cardName(g.inst[a.target].id), p: pos(a.target) }); break;
           case 'relic': lb = t('act.relic', { n: G.cardName(g.inst[a.target].id), p: pos(a.target) }); break;
           case 'trap': lb = t('act.trap'); break;
+          case 'unique': lb = t('act.unique'); break;
           default: lb = t('act.play');
         }
         box.appendChild(el('button.btn.primary.small', { onclick: () => { this.closePopup(); this.doAct(a); } }, lb));
@@ -3975,6 +3980,7 @@
         box.appendChild(el('button.btn.small', { onclick: () => { this.closePopup(); this.enterTarget(u); } }, t('d.pickOnBoard')));
       }
       box.appendChild(el('button.btn.small.ghost', { onclick: () => { this.closePopup(); G.ui.zoom(id); } }, '🔍 ' + (G.lang === 'en' ? 'Inspect card' : 'Ampliar carta')));
+      box.appendChild(el('button.btn.small', { onclick: () => { this.closePopup(); G.ui.zoom(id, null, { textMode: true }); } }, 'A+ ' + t('zoom.textBtn')));
       const head = el('div.d3d-pop-title',
         el('div.d3d-pop-thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }),
         el('div.grow', el('b', G.L(c.name)), el('small', G.kindLabel(c))));
@@ -4057,6 +4063,7 @@
       }
 
       box.appendChild(el('button.btn.small.ghost', { onclick: () => { this.closePopup(); G.ui.zoom(I.id); } }, '🔍 ' + (G.lang === 'en' ? 'Inspect card' : 'Ampliar carta')));
+      box.appendChild(el('button.btn.small', { onclick: () => { this.closePopup(); G.ui.zoom(I.id, null, { textMode: true }); } }, 'A+ ' + t('zoom.textBtn')));
       const head = el('div.d3d-pop-title',
         el('div.d3d-pop-thumb', { style: { backgroundImage: `url(${G.artUrl(c.art)})` } }),
         el('div.grow', el('b', G.L(c.name)), el('small', (g.P[p].active === u ? t('d.active') : t('d.reserve')) + ' · ' + g.P[p].name)));
@@ -4224,6 +4231,7 @@
         case 'action': txt = t('m.action', { c: n(a.u), d: G.actionText(g.c(a.u), G.lang) }); break;
         case 'god': txt = t('m.god', { c: n(a.u), a: G.L(G.AFF[g.c(a.u).aff]) }); break;
         case 'trap': txt = t('m.trap', { c: n(a.u) }); break;
+        case 'unique': txt = t('m.unique', { c: n(a.u) }); break;
         case 'ability': txt = t('m.ability', { c: n(a.u) }); break;
         case 'retreat': txt = t('m.retreat', { c: n(g.P[p].active), b: n(a.target) }); break;
         case 'attack': { const act = g.P[p].active; const atk = g.c(act).attacks[a.i]; const info = s.info || G.AIH.attackScore(g, p, a.i); const pv = g.previewAttack(act, a.i); txt = (info.ko ? t('m.attackKO', { a: G.L(atk.name), d: info.dmg, c: n(info.target), k: G.AIH.prizesFor(g, info.target) }) : t('m.attack', { a: G.L(atk.name), d: info.dmg, c: info.target ? n(info.target) : '' })) + (pv.weak ? ' ' + t('m.weak') : ''); break; }
@@ -4333,6 +4341,54 @@
           this.render(); this.resetTurnTimer(); G.audio.play('turn');
           return this.banner(this.humans[d.p] && d.p === this.handP() && !this.hotseat && !this.cfg.spectate ? t('d.yourTurn') : t('d.turnOf', { n: g.P[d.p].name }), t('d.turnN', { n: g.turn }), 980);
         case 'coin': return this.coin(d);
+        case 'dice': {
+          const isInter = !!(this.humans[d.p] && d.p === this.handP() && !this.cfg.spectate && !this.hotseat);
+          const cardName = d.id && G.CARDS[d.id] ? G.cardName(d.id) : 'D6';
+          if (G.ui && G.ui.rollDice3D) {
+            await G.ui.rollDice3D({ value: d.v, theme: d.label || 'default', title: cardName, interactive: isInter });
+          } else {
+            await this.banner(cardName, 'D6: ' + d.v, 1100);
+          }
+          return;
+        }
+        case 'smite': {
+          const wp = this.worldPosOf(d.to);
+          const sp = wp && this.worldToScreen ? this.worldToScreen(wp) : [innerWidth / 2, innerHeight * 0.42];
+          const sx = (sp && sp[0]) || innerWidth / 2;
+          const sy = (sp && sp[1]) || innerHeight * 0.42;
+          const bolt = el('div.smite-bolt', { style: { left: sx + 'px', height: Math.max(200, sy + 20) + 'px' } });
+          this.root.appendChild(bolt);
+          setTimeout(() => bolt.remove(), 750);
+          if (this.fx3 && wp) {
+            this.fx3.ring(wp, '#56c8ff', 0.6, 4.4, 620);
+            this.fx3.burst(wp, { n: 28, colors: ['#56c8ff', '#ffe173', '#ffffff'], spd: 5.2, up: 3.4, dur: 620 });
+            this.fx3.flashLight(wp, '#7cd8ff', 8.0, 14, 620);
+          }
+          if (this.shakeCam) this.shakeCam(0.45);
+          G.audio.play('hit');
+          this.render();
+          return this.wait(650);
+        }
+        case 'banish': {
+          const wp = this.worldPosOf(d.u);
+          if (this.fx3 && wp) {
+            this.fx3.ring(wp, '#b85eff', 0.5, 3.8, 620);
+            this.fx3.burst(wp, { n: 24, colors: ['#b85eff', '#ff6ba8', '#ffffff'], spd: 3.6, up: 2.8, dur: 580 });
+          }
+          G.audio.play('rare');
+          this.render();
+          if (this.humans[d.p] || this.cfg.spectate) G.ui.toast(t('d.banToast', { n: G.cardName(g.inst[d.u].id), t: d.turns }));
+          return this.wait(500);
+        }
+        case 'banishReturn': {
+          G.audio.play('rare');
+          this.render();
+          const wp = this.worldPosOf(d.u);
+          if (this.fx3 && wp) {
+            this.fx3.ring(wp, '#b85eff', 0.5, 3.6, 560);
+          }
+          return this.wait(420);
+        }
         case 'play': {
           G.audio.play('place'); this.render(); await this.wait(340);
           const pos = this.worldPosOf(d.u);

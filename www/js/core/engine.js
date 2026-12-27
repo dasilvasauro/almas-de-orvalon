@@ -3,7 +3,7 @@
    Controladores (humano/IA) recebem main() e ask(). */
 (function (root) {
   const G = root.G;
-  const CFG = G.CFG = { DECK: 40, HAND: 6, PRIZES: 4, BENCH: 4, TURN_LIMIT: 60, MAX_MARKERS: 4, CONT_SLOTS: 2, MAX_MULLIGAN_BONUS: 3 };
+  const CFG = G.CFG = { DECK: 40, HAND: 6, PRIZES: 4, BENCH: 4, TURN_LIMIT: 60, MAX_MARKERS: 4, MAX_UNIQUE: 1, CONT_SLOTS: 2, MAX_MULLIGAN_BONUS: 3 };
   class Abort extends Error { constructor() { super('abort'); this.abort = true; } }
   G.Abort = Abort;
 
@@ -200,7 +200,7 @@
     if (ids.length !== CFG.DECK) errs.push({ k: 'deckSize', n: ids.length });
     const fmt = G.getFormat(formatId);
     const cnt = {};
-    let markers = 0, gods = 0, legends = 0;
+    let markers = 0, gods = 0, legends = 0, uniques = 0;
     const crAffs = new Set();
     ids.forEach((id) => { const b = G.baseId ? G.baseId(id) : id; cnt[b] = (cnt[b] || 0) + 1; });
     Object.keys(cnt).forEach((id) => {
@@ -209,6 +209,7 @@
       if (cnt[id] > lim) errs.push({ k: fmt && fmt.singleton ? 'singleton' : 'copies', id, n: cnt[id], max: lim });
       if (c.kind === 'marker') markers += cnt[id];
       if (c.kind === 'god') gods += cnt[id];
+      if (c.kind === 'unique') uniques += cnt[id];
       if (c.legend) legends += cnt[id];
       if (c.kind === 'creature') crAffs.add(c.aff);
       if (fmt) {
@@ -217,6 +218,7 @@
       }
     });
     if (markers > CFG.MAX_MARKERS) errs.push({ k: 'markers', n: markers });
+    if (uniques > CFG.MAX_UNIQUE) errs.push({ k: 'unique', n: uniques, max: CFG.MAX_UNIQUE });
     if (!ids.some((id) => G.CARDS[id] && G.isBasicCreature(G.CARDS[id]))) errs.push({ k: 'noBasic' });
     if (fmt) {
       if (fmt.maxGods != null && gods > fmt.maxGods) errs.push({ k: 'maxGods', n: gods, max: fmt.maxGods });
@@ -244,7 +246,7 @@
     }
     makePlayer(i, p) {
       const pl = {
-        i, name: p.name, avatar: p.avatar, title: p.title || '', deck: [], hand: [], discard: [], prizes: [], active: null, bench: [], conts: [], god: null, trap: null, flags: {}, mulligans: 0, pendingMk: [],
+        i, name: p.name, avatar: p.avatar, title: p.title || '', deck: [], hand: [], discard: [], prizes: [], active: null, bench: [], conts: [], banished: [], god: null, trap: null, flags: {}, mulligans: 0, pendingMk: [],
         st: { dmg: 0, kos: 0, kosAff: {}, prizes: 0, effects: [], relics: [], creatures: [], gods: [], actions: 0, traps: 0, conds: {}, heals: 0, attacks: 0, ascends: 0, maxHit: 0, turns: 0, charges: 0, retreats: 0, abilities: 0, markers: 0, legendKos: 0, minDiff: 0 }
       };
       p.deck.forEach((id) => pl.deck.push(this.newInst(id, i)));
@@ -542,6 +544,7 @@
       pl.flags = {}; this.turnEnded = false; pl.st.turns++;
       this.addLog('turn', { p, n: this.turn });
       await this.emit('turn', { p });
+      await this.returnBanished(p);
       if (!pl.deck.length) { await this.fatigue(p); if (this.over) return; }
       else await this.draw(p, 1);
       if (this.contsOf(p, 'drawExtra').length) await this.draw(p, 1);
@@ -607,6 +610,103 @@
     canTrap(p, u) {
       const pl = this.P[p]; const c = this.c(u);
       return pl.hand.includes(u) && c.kind === 'trap' && !pl.trap && !pl.flags.trap;
+    }
+    canUnique(p, u) {
+      const pl = this.P[p]; const op = this.P[1 - p]; const c = this.c(u);
+      if (!pl.hand.includes(u) || c.kind !== 'unique' || pl.flags.unique) return false;
+      switch (c.uq) {
+        case 'heal': return this.inPlay(p).some((x) => (this.inst[x].dmg || 0) > 0 && this.canBeHealed(x));
+        case 'smite': return !(p === this.first && this.turn === 1) && !!pl.active && !!op.active;
+        case 'banish': return !(p === this.first && this.turn === 1) && op.bench.length > 0;
+      }
+      return false;
+    }
+    async rollD6(p, label, cardId) {
+      const v = 1 + this.rng.int(6);
+      this.addLog('dice', { p, v, id: cardId });
+      await this.emit('dice', { p, v, label, id: cardId });
+      return v;
+    }
+    async doUnique(p, u) {
+      const pl = this.P[p]; const op = this.P[1 - p]; const c = this.c(u);
+      pl.flags.unique = true;
+      this.removeFromZones(u); pl.discard.push(u);
+      this.addLog('unique', { p, id: c.id });
+      await this.emit('reveal', { p, u });
+      switch (c.uq) {
+        case 'heal': {
+          const opts = this.inPlay(p).filter((x) => (this.inst[x].dmg || 0) > 0 && this.canBeHealed(x));
+          if (!opts.length) break;
+          const [t] = await this.ask(p, { purpose: 'uniqueHeal', options: opts, from: 'board', src: u });
+          if (!t) break;
+          const roll = await this.rollD6(p, 'heal', c.id);
+          const amt = roll * 10;
+          const h = this.heal(t, amt);
+          if (h) await this.emit('heal', { u: t, v: h });
+          break;
+        }
+        case 'smite': {
+          if (!pl.active || !op.active) break;
+          const ac = this.c(pl.active);
+          const maxBase = Math.max(0, ...(ac.attacks || []).map((a) => a.dmg || 0));
+          const roll = await this.rollD6(p, 'smite', c.id);
+          const dmg = maxBase + roll * 10;
+          this.placeDamage(op.active, dmg);
+          this.addLog('smiteHit', { p, id: this.inst[op.active].id, v: dmg, roll });
+          await this.emit('smite', { p, to: op.active, v: dmg, roll, maxBase });
+          await this.resolveKOs({ attacker: pl.active, byAttack: false });
+          break;
+        }
+        case 'banish': {
+          const opts = op.bench.concat(op.active ? [op.active] : []);
+          if (!opts.length || !op.bench.length) break;
+          const [t] = await this.ask(p, { purpose: 'uniqueBanish', options: opts, from: 'board', src: u });
+          if (!t) break;
+          const roll = await this.rollD6(p, 'banish', c.id);
+          const wasActive = op.active === t;
+          this.removeFromZones(t);
+          op.banished.push({ u: t, returnTurn: this.turn + roll, owner: 1 - p });
+          this.addLog('banish', { p, id: this.inst[t].id, turns: roll });
+          await this.emit('banish', { p, u: t, owner: 1 - p, turns: roll });
+          if (wasActive && op.bench.length) {
+            const [pr] = await this.ask(1 - p, { purpose: 'promote', options: op.bench.slice(), from: 'board' });
+            if (pr) {
+              this.removeFromZones(pr); op.active = pr; this.clearTurnState(pr);
+              this.addLog('promote', { p: 1 - p, id: this.inst[pr].id });
+              await this.emit('promote', { p: 1 - p, u: pr });
+            }
+          }
+          break;
+        }
+      }
+      await this.sync();
+    }
+    async returnBanished(p) {
+      const pl = this.P[p];
+      if (!pl || !pl.banished || !pl.banished.length) return;
+      const keep = [];
+      let changed = false;
+      for (const entry of pl.banished) {
+        if (this.turn >= entry.returnTurn) {
+          if (!pl.active) {
+            pl.active = entry.u;
+            this.addLog('banishReturn', { p, id: this.inst[entry.u].id });
+            await this.emit('banishReturn', { p, u: entry.u });
+            changed = true;
+          } else if (pl.bench.length < CFG.BENCH) {
+            pl.bench.push(entry.u);
+            this.addLog('banishReturn', { p, id: this.inst[entry.u].id });
+            await this.emit('banishReturn', { p, u: entry.u });
+            changed = true;
+          } else {
+            keep.push(entry);
+          }
+        } else {
+          keep.push(entry);
+        }
+      }
+      pl.banished = keep;
+      if (changed) await this.sync();
     }
     canAction(p, u) {
       const pl = this.P[p]; const c = this.c(u);
@@ -748,6 +848,7 @@
         case 'action': return this.canAction(p, a.u);
         case 'god': return this.canGod(p, a.u);
         case 'trap': return this.canTrap(p, a.u);
+        case 'unique': return this.canUnique(p, a.u);
         case 'ability': return this.canAbility(p, a.u, a.src);
         case 'retreat': return this.canRetreat(p, a.target);
         case 'attack': return this.canAttack(p, a.i);
@@ -771,6 +872,7 @@
         else if (c.kind === 'action') { if (!seen['x' + key] && this.canAction(p, u)) { seen['x' + key] = 1; out.push({ type: 'action', u }); } }
         else if (c.kind === 'god') { if (!seen['g' + key] && this.canGod(p, u)) { seen['g' + key] = 1; out.push({ type: 'god', u }); } }
         else if (c.kind === 'trap') { if (!seen['t' + key] && this.canTrap(p, u)) { seen['t' + key] = 1; out.push({ type: 'trap', u }); } }
+        else if (c.kind === 'unique') { if (!seen['u' + key] && this.canUnique(p, u)) { seen['u' + key] = 1; out.push({ type: 'unique', u }); } }
       });
       mine.forEach((u) => this.abilitySource(u).forEach((s) => { if (this.canAbility(p, u, s.src)) out.push({ type: 'ability', u, src: s.src }); }));
       if (this.retreatBlocked(p) === null) pl.bench.forEach((t) => out.push({ type: 'retreat', target: t }));
@@ -796,6 +898,7 @@
           case 'action': await this.doAction(p, a.u); break;
           case 'god': await this.doGod(p, a.u); break;
           case 'trap': await this.doTrap(p, a.u); break;
+          case 'unique': await this.doUnique(p, a.u); break;
           case 'ability': await this.doAbility(p, a.u, a.src); break;
           case 'retreat': await this.doRetreat(p, a.target); break;
           case 'attack': await this.doAttack(p, a.i); break;

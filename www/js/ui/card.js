@@ -73,6 +73,7 @@
     if (c.kind === 'creature') { art.appendChild(el('span.cbadge', c.stage ? t('stage.asc') : t('stage.basic'))); if (c.legend) art.appendChild(el('span.cbadge.leg', t('legend'))); if (c.variantOf) art.appendChild(el('span.cbadge.var', t('variant'))); if (c.faction && G.FACTIONS) art.appendChild(el('span.cfac.s-' + G.FACTIONS[c.faction].side, G.L(G.FACTIONS[c.faction].name))); }
     if (c.kind === 'effect' && c.mode === 'cont') art.appendChild(el('span.cbadge', t('cont')));
     if (c.kind === 'trap') art.appendChild(el('span.cbadge.trap', t('trap.badge')));
+    if (c.kind === 'unique') art.appendChild(el('span.cbadge.uniq', t('unique.badge')));
     const reg = c.region ? G.L(G.REGIONS[c.region].name) : '';
     const type = el('div.ctype', el('span', G.kindLabel(c) + (c.kind === 'creature' ? ' · ' + G.L(G.AFF[c.aff]) : '')), el('span', reg));
     const cin = el('div.cin',
@@ -163,9 +164,106 @@
     let m; let settled = false; const done = (v) => { if (settled) return; settled = true; res(v); m.close(); };
     m = G.ui.modal(el('div.col', el('p', text), el('div.row', { style: { justifyContent: 'flex-end' } }, el('button.btn.ghost', { onclick: () => done(false) }, cancel || G.t('cancel')), el('button.btn.primary', { onclick: () => done(true) }, ok || G.t('confirm')))), { narrow: true, onClose: () => { if (!settled) { settled = true; res(false); } } });
   });
-  G.ui.zoom = function (id, extra) {
+  G.ui.getTextZoom = function () {
+    let v = 1.2;
+    try {
+      const s = G.Prog && G.Prog.d && G.Prog.d.settings;
+      if (s && s.textZoom) v = s.textZoom;
+      else { const ls = parseFloat(localStorage.getItem('orvalon_text_zoom') || ''); if (ls >= 1 && ls <= 1.8) v = ls; }
+    } catch (e) { }
+    return Math.min(1.8, Math.max(1.0, Math.round(v * 5) / 5));
+  };
+  G.ui.setTextZoom = function (v) {
+    v = Math.min(1.8, Math.max(1.0, Math.round(v * 5) / 5));
+    try {
+      if (G.Prog && G.Prog.d && G.Prog.d.settings) { G.Prog.d.settings.textZoom = v; G.Prog.save(); }
+      localStorage.setItem('orvalon_text_zoom', String(v));
+    } catch (e) { }
+    return v;
+  };
+  G.ui.cardReader = function (id, fontScale) {
+    const c = G.CARDS[id]; if (!c) return el('div.creader');
+    const t = G.t; const sc = fontScale || G.ui.getTextZoom();
+    const meta = [G.kindLabel(c)];
+    if (c.aff) meta.push(G.L(G.AFF[c.aff]));
+    if (c.kind === 'creature') meta.push(c.stage ? t('stage.asc') : t('stage.basic'));
+    if (c.legend) meta.push(t('legend'));
+    if (c.variantOf) meta.push(t('variant'));
+    if (c.kind === 'unique') meta.push(t('unique.badge'));
+    if (c.region && G.REGIONS[c.region]) meta.push(G.L(G.REGIONS[c.region].name));
+    if (c.faction && G.FACTIONS && G.FACTIONS[c.faction]) meta.push(G.L(G.FACTIONS[c.faction].name));
+    const head = el('div.cr-head',
+      el('div.cr-title-row',
+        c.aff ? G.orb(c.aff) : null,
+        el('div.cr-title', el('h3', G.L(c.name)), c.sub ? el('small.cr-sub', G.L(c.sub)) : null),
+        c.kind === 'creature' ? el('div.cr-hp', el('small', t('hp')), el('b', String(c.hp))) : null),
+      el('div.cr-meta', meta.join(' · ')),
+      el('div.cr-rar', el('i.rar.' + c.rarity), ' ', G.L(G.RARITY[c.rarity]), c.from ? ' · ' + t('ascFrom', { n: G.cardName(c.from) }) : ''));
+    const body = el('div.cr-body');
+    if (c.kind === 'creature') {
+      if (c.ab) {
+        body.appendChild(el('div.cr-sec',
+          el('div.cr-sec-h', t('gift') + ': ' + G.L(c.ab.name)),
+          el('p.cr-txt', G.abilityText(c.ab, G.lang))));
+      }
+      if (c.attacks && c.attacks.length) {
+        const atkBox = el('div.cr-sec', el('div.cr-sec-h', t('zoom.attacks')));
+        c.attacks.forEach((a) => {
+          let d = a.dmg ? String(a.dmg) : '';
+          if (a.fx.some((f) => f.t === 'coins')) d = a.dmg ? a.dmg + '+' : a.fx.find((f) => f.t === 'coins').v + '×';
+          if (a.fx.some((f) => ['perCharge', 'perDmg', 'perBench', 'tag', 'vsCond', 'vsDamaged', 'vsRace', 'coinPlus', 'twinShot', 'roulette', 'vengeance', 'perHeat'].includes(f.t)) && a.dmg) d += '+';
+          const tx = G.attackText(a, G.lang);
+          atkBox.appendChild(el('div.cr-atk',
+            el('div.cr-atk-h', G.costEl(a.cost), el('b.cr-atk-n', G.L(a.name)), d ? el('span.cr-atk-d', d) : null),
+            tx ? el('p.cr-txt', tx) : null));
+        });
+        body.appendChild(atkBox);
+      }
+      const wk = G.WEAK && G.WEAK[c.aff];
+      body.appendChild(el('div.cr-sec.cr-attrs',
+        el('div.cr-sec-h', t('zoom.attrs')),
+        el('div.cr-attr-row', el('b', t('weak') + ': '), wk ? el('span.cr-val', G.orb(wk), ' ', G.L(G.AFF[wk]), ' +30') : '—'),
+        el('div.cr-attr-row', el('b', t('resist') + ': '), c.res ? el('span.cr-val', G.orb(c.res), ' ', G.L(G.AFF[c.res]), ' −20') : '—'),
+        el('div.cr-attr-row', el('b', t('retreat') + ': '), c.ret ? el('span.cr-val', G.costEl(Array(c.ret).fill('neu')), ' ', String(c.ret)) : '0')));
+    } else {
+      body.appendChild(el('div.cr-sec',
+        el('div.cr-sec-h', t('zoom.rules')),
+        el('p.cr-txt', G.cardText(c, G.lang))));
+    }
+    if (c.flavor) {
+      body.appendChild(el('div.cr-sec.cr-lore',
+        el('div.cr-sec-h', t('zoom.lore')),
+        el('p.cr-flav', G.L(c.flavor))));
+    }
+    return el('div.creader', { style: { '--zscale': String(sc) } }, head, body);
+  };
+  G.ui.zoom = function (id, extra, opts) {
+    opts = opts || {};
+    const t = G.t;
     const w = Math.min(window.innerWidth * 0.82, 330);
-    return G.ui.modal(el('div.col', { style: { alignItems: 'center' } }, G.ui.card(id, { w }), extra || null), { narrow: true });
+    let textMode = !!opts.textMode;
+    let scale = G.ui.getTextZoom();
+    const stage = el('div.zoom-stage');
+    const toggleBtn = el('button.btn.small', { type: 'button' });
+    const minusBtn = el('button.btn.small.ghost', { type: 'button', 'aria-label': 'A-' }, 'A−');
+    const pctLbl = el('span.zoom-pct');
+    const plusBtn = el('button.btn.small.ghost', { type: 'button', 'aria-label': 'A+' }, 'A+');
+    const sizeGroup = el('div.zoom-size', minusBtn, pctLbl, plusBtn);
+    const draw = () => {
+      toggleBtn.textContent = textMode ? ('🃏 ' + t('zoom.cardBtn')) : ('A+ ' + t('zoom.textBtn'));
+      toggleBtn.classList.toggle('gilded', textMode);
+      sizeGroup.style.display = textMode ? 'flex' : 'none';
+      pctLbl.textContent = Math.round(scale * 100) + '%';
+      minusBtn.disabled = scale <= 1.0;
+      plusBtn.disabled = scale >= 1.8;
+      G.fill(stage, textMode ? G.ui.cardReader(id, scale) : G.ui.card(id, { w }));
+    };
+    toggleBtn.addEventListener('click', () => { textMode = !textMode; G.click(); draw(); });
+    minusBtn.addEventListener('click', () => { scale = G.ui.setTextZoom(scale - 0.2); G.click(); draw(); });
+    plusBtn.addEventListener('click', () => { scale = G.ui.setTextZoom(scale + 0.2); G.click(); draw(); });
+    draw();
+    const bar = el('div.zoom-bar', toggleBtn, sizeGroup);
+    return G.ui.modal(el('div.col.zoom-wrap', { style: { alignItems: 'center', width: '100%' } }, bar, stage, extra || null), { narrow: !textMode });
   };
   // cursores estilo RPG (só em dispositivos com mouse)
   G.ui.installCursors = function () {

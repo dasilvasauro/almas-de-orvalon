@@ -192,6 +192,7 @@
         case 'action': return this.scoreAction(g, p, g.c(a.u), drawFirst);
         case 'god': return this.scoreGod(g, p, g.c(a.u));
         case 'trap': return this.scoreTrap(g, p, g.c(a.u));
+        case 'unique': return this.scoreUnique(g, p, g.c(a.u));
         case 'ability': return this.scoreAbility(g, p, a, drawFirst);
         case 'retreat': return this.scoreRetreat(g, p, a);
       }
@@ -395,6 +396,22 @@
       else if (c.trig === 'onEquip') s += 12;
       return s + (c.rarity === 'E' ? 8 : c.rarity === 'R' ? 5 : 0);
     }
+    scoreUnique(g, p, c) {
+      const pl = g.P[p]; const op = g.P[1 - p];
+      if (c.uq === 'heal') {
+        const best = Math.max(0, ...g.inPlay(p).filter((u) => g.canBeHealed(u)).map((u) => g.I(u).dmg || 0));
+        return best >= 40 ? 78 : best >= 20 ? 45 : 0;
+      }
+      if (c.uq === 'smite') {
+        if (!pl.active || !op.active) return 0;
+        const maxBase = Math.max(0, ...(g.c(pl.active).attacks || []).map((a) => a.dmg || 0));
+        return maxBase + 35 >= g.hpLeft(op.active) ? 110 : 72;
+      }
+      if (c.uq === 'banish') {
+        return op.bench.length > 0 ? 76 : 0;
+      }
+      return 0;
+    }
     scoreAbility(g, p, a, drawFirst) {
       const s0 = g.abilitySource(a.u).find((x) => x.src === (a.src || 'ab')); if (!s0) return 0; const pl = g.P[p]; const df = drawFirst || 0;
       switch (s0.a.k) {
@@ -515,7 +532,7 @@
         case 'setupBench': return O.slice(0, max);
         case 'promote': case 'switchOwn': case 'forcedSwitch': return by((u) => this.promoteScore(g, u), 1);
         case 'switchSelf': { const b = by((u) => this.promoteScore(g, u), 1)[0]; return this.promoteScore(g, b) > this.promoteScore(g, pl.active) + 15 ? [b] : []; }
-        case 'heal': return by((u) => {
+        case 'heal': case 'uniqueHeal': return by((u) => {
           const v = req.v || 30; const gain = Math.min(g.I(u).dmg || 0, v);
           let sc = gain + H.value(g, u) * 0.1 + (g.isActive(u) ? 5 : 0);
           if (this.skill >= 0.5 && g.isActive(u)) {
@@ -525,7 +542,7 @@
           return sc;
         }, 1);
         case 'attachTo': { const aff = req.aff || (req.charge ? g.c(req.charge).aff : null); return by((u) => (aff ? H.progress(g, u, aff) : 20 - H.need(g, u)) + (g.isActive(u) ? 10 : 0) - (g.hpLeft(u) <= 10 ? 100 : 0), 1); }
-        case 'gust': case 'benchHit': return by((u) => this.targetScore(g, p, u, req.purpose, req.v), 1);
+        case 'gust': case 'benchHit': case 'uniqueBanish': return by((u) => this.targetScore(g, p, u, req.purpose === 'uniqueBanish' ? 'gust' : req.purpose, req.v), 1);
         case 'snipe': { if (this._snipe && O.includes(this._snipe)) return [this._snipe]; return by((u) => this.targetScore(g, p, u, 'snipe', req.v), 1); }
         case 'searchBasic': case 'searchAsc': case 'searchRelic': case 'tutor': case 'topLook': case 'recover': case 'revive':
           return by((u) => this.cardWant(g, p, u), Math.min(max, O.length));
@@ -597,6 +614,7 @@
       if (opt.cap && opt.cap[c.rarity] != null && deck.filter((x) => G.CARDS[x].rarity === c.rarity).length >= opt.cap[c.rarity]) return false;
       if (fmt && fmt.maxGods != null && c.kind === 'god' && deck.filter((x) => G.CARDS[x].kind === 'god').length >= fmt.maxGods) return false;
       if (fmt && fmt.maxLegends != null && c.legend && deck.filter((x) => G.CARDS[x].legend).length >= fmt.maxLegends) return false;
+      if (c.kind === 'unique' && deck.filter((x) => G.CARDS[x].kind === 'unique').length >= (G.CFG.MAX_UNIQUE || 1)) return false;
       return true;
     };
     const addC = (id, n) => {
@@ -637,7 +655,7 @@
       const nTraps = opt.minTraps || (1 + (q > 0.55 && rng() < 0.6 ? 1 : 0));
       for (let k = 0; k < nTraps; k++) addC(trapPool[rng.int(trapPool.length)].id, 1);
     }
-    const trainers = G.CARD_ORDER.map((id) => G.CARDS[id]).filter((c) => ['effect', 'trap', 'relic', 'action', 'god', 'marker'].includes(c.kind) && allowed(c) && have(c.id) > 0);
+    const trainers = G.CARD_ORDER.map((id) => G.CARDS[id]).filter((c) => ['effect', 'trap', 'relic', 'action', 'god', 'marker', 'unique'].includes(c.kind) && allowed(c) && have(c.id) > 0);
     const markersIn = () => deck.filter((id) => G.CARDS[id].kind === 'marker').length;
     const trapsIn = () => deck.filter((id) => G.CARDS[id].kind === 'trap').length;
     const ncTarget = 25 + rng.int(3);
