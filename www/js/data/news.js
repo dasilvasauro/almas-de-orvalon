@@ -6,6 +6,86 @@
 
   G.NEWS = [
     {
+      id: 'v1_21_0_unique_heroes',
+      version: 'v1.21.0',
+      date: L('27 Dez 2026', 'Dec 27, 2026'),
+      tag: L('Habilidades Únicas · Novos Heróis & D6 3D', 'Unique Abilities · New Heroes & 3D D6'),
+      title: L('Habilidades Únicas (Dado 3D), Merilel, Nova, Demônios Circenses & Troca de Postos!', 'Unique Abilities (3D D6), Merilel, Nova, Circus Demons & Changing of the Guard!'),
+      bannerArt: 'u_02',
+      summary: L(
+        'As lendárias Habilidades Únicas chegaram com um Dado 3D temático (rolável ao chacoalhar o celular!) e já foram recalibradas matematicamente com Input RNG para premiar decisões táticas. Também estreiam 3 novos personagens Incomuns — Merilel, Nova e Os Demônios Circenses — e o novo efeito Troca de Postos!',
+        'Legendary Unique Abilities have arrived with a thematic 3D D6 (shake your phone to roll!) and are mathematically tuned with Input RNG to reward tactical choices. Joining them: 3 new Uncommon characters — Merilel, Nova and The Circus Demons — plus the new Changing of the Guard effect!'
+      ),
+      spotlights: [
+        {
+          cardId: 'u_02',
+          badge: L('Lendárias · Máx. 1 por Deck · Dado 3D', 'Legendary · Max 1 per Deck · 3D D6'),
+          title: L('Habilidades Únicas: Cura, Julgamento Celeste & Banimento', 'Unique Abilities: Heal, Celestial Judgment & Banishment'),
+          desc: L(
+            'Um novo tipo de carta especial cujo poder depende de um D6 rúnico em 3D! Cada deck pode levar no máximo 1 Habilidade Única, transformando o dado em um momento decisivo sem poluir a consistência do duelo.',
+            'A new special card type powered by a runic 3D D6! Each deck may run at most 1 Unique Ability, turning the die roll into a dramatic climax without undermining deck consistency.'
+          ),
+          points: [
+            L('Cura (Lendária): role 1 D6 primeiro; depois escolha 1 criatura aliada para curar 20 + (10 × dado) (30 a 80 PV) e purificar todas as Condições.', 'Heal (Legendary): roll 1 D6 first; then choose 1 ally creature to heal 20 + (10 × die) (30–80 HP) and cleanse all Conditions.'),
+            L('Julgamento Celeste (Lendária): role 1 D6; um raio celeste causa ao Ativo inimigo o maior dano base do seu Ativo + (10 × dado, até +60). Encerra seu turno.', 'Celestial Judgment (Legendary): roll 1 D6; a sky bolt deals your Active’s highest base damage + (10 × die, up to +60) to the enemy Active. Ends your turn.'),
+            L('Banimento (Lendária): role 1 D6 primeiro (1–2: 1t · 3–4: 2t · 5–6: 3t do oponente); depois bana 1 criatura inimiga (Ativo ou Reserva) preservando Cargas e Relíquia até retornar.', 'Banishment (Legendary): roll 1 D6 first (1–2: 1t · 3–4: 2t · 5–6: 3t opponent turns); then banish 1 enemy creature (Active or Reserve), keeping Charges & Relic until it returns.')
+          ],
+          buttons: [
+            { id: 'u_01', label: L('Ver Cura', 'View Heal') },
+            { id: 'u_02', label: L('Ver Julgamento', 'View Judgment') },
+            { id: 'u_03', label: L('Ver Banimento', 'View Banishment') }
+          ]
+        },
+        {
+          cardId: 'h5_10',
+          badge: L('Novos Personagens · Incomuns', 'New Characters · Uncommon'),
+          title: L('Merilel, Nova & Os Demônios Circenses', 'Merilel, Nova & The Circus Demons'),
+          desc: L(
+            'Três novas criaturas com artes inéditas chegam para fortalecer estratégias Primais, Sagradas e Ocultas!',
+            'Three brand-new creatures with bespoke artwork arrive to bolster Primal, Sacred and Occult decks!'
+          ),
+          points: [
+            L('Merilel (Primal · 90 PV · Fraqueza Ígnea): Triplo Ataque (NN · 20 + moeda para 10 em até 2 da Reserva) e Ataque Fatal (NNN · 40 + 2 moedas para 20 em até 2 da Reserva).', 'Merilel (Primal · 90 HP · Ember Weakness): Triple Shot (NN · 20 + coin for 10 to up to 2 Reserve) and Fatal Strike (NNN · 40 + 2 coins for 20 to up to 2 Reserve).'),
+            L('Nova (Sagrada · 90 PV): Dom Invólucro Sagrado (−20 de dano recebido) e Choque Equalizador (SN · 30 + moeda para Atordoar).', 'Nova (Sacred · 90 HP): Sacred Shroud Gift (−20 damage taken) and Equalizing Shock (SN · 30 + coin to Stun).'),
+            L('Os Demônios Circenses (Oculta · 100 PV): Hananon (O · 10 + moeda Veneno), Anon (ON · 20) e Atraxas (OON · 3 moedas × 10; 3 Sóis deixam em Transe).', 'The Circus Demons (Occult · 100 HP): Hananon (O · 10 + coin Poison), Anon (ON · 20) and Atraxas (OON · 3 coins × 10; 3 Suns inflict Trance).')
+          ],
+          buttons: [
+            { id: 'h5_10', label: L('Ver Merilel', 'View Merilel') },
+            { id: 'h5_11', label: L('Ver Nova', 'View Nova') },
+            { id: 'h5_12', label: L('Ver Demônios', 'View Demons') }
+          ]
+        },
+        {
+          cardId: 'e2_29',
+          badge: L('Efeito · Incomum', 'Effect · Uncommon'),
+          title: L('Troca de Postos', 'Changing of the Guard'),
+          desc: L(
+            'Um momento cotidiano no pátio de treinamento: troque as Relíquias entre duas criaturas companheiras em jogo, respeitando afinidades!',
+            'An everyday scene in the training yard: swap Relics between two allied creatures in play, respecting affinity restrictions!'
+          ),
+          points: [
+            L('Permite passar rapidamente uma Relíquia ofensiva para o novo Ativo ou proteger um aliado ferido sem descartar nada.', 'Lets you swiftly hand an offensive Relic to your new Active or move a defensive one without discarding anything.')
+          ],
+          buttons: [
+            { id: 'e2_29', label: L('Ver Troca de Postos', 'View Changing of the Guard') }
+          ]
+        }
+      ],
+      gallery: ['u_01', 'u_02', 'u_03', 'h5_10', 'h5_11', 'h5_12', 'e2_29'],
+      whereToFind: L(
+        'Onde encontrar: Habilidades Únicas em "Decretos dos Deuses", "Selo Áureo", "Relicário Lendário" e "Selos de Orvalon". Merilel, Nova e Os Demônios Circenses em "Hoste de Almas" e boosters de suas regiões. Troca de Postos em "Grimório Proibido"!',
+        'Where to pull: Find Unique Abilities in "Decrees of the Gods", "Golden Seal", "Legendary Reliquary" and "Seals of Orvalon". Find Merilel, Nova and The Circus Demons in "Host of Souls" and their region boosters. Find Changing of the Guard in "Forbidden Grimoire"!'
+      ),
+      shopPack: 'decretos',
+      shopTab: 'kind',
+      highlights: [
+        L('<b>Zoom de Texto Acessível:</b> ao inspecionar qualquer carta (inclusive durante o duelo), alterne para Texto Ampliado (100% a 180%) para ler Doms, ataques, fraquezas e lore com alto contraste.', '<b>Accessible Card Text Zoom:</b> when inspecting any card (including mid-duel), toggle to Text Zoom (100%–180%) to read Gifts, attacks, weaknesses and lore in high contrast.'),
+        L('<b>Promoções Sazonais na Loja:</b> selos selecionados agora entram em oferta especial ao longo do ano, com desconto cumulativo no pacote de 5×!', '<b>Seasonal Shop Sales:</b> selected seals now rotate through special limited-time discounts year-round, stacking with the 5× bundle discount!'),
+        L('<b>Inglês 100% revisado & HUD 3D:</b> detalhes de runas no log de batalha e botões de câmera/zoom traduzidos corretamente; etiquetas flutuantes de efeitos (Weak/Expose/Condições) super legíveis em 3D e feixe suave com névoa mística na Ascensão!', '<b>Complete English Fixes & 3D HUD:</b> battle log rune details and camera/zoom controls properly localized; crisp floating 3D status badges (Weak/Expose/Conditions) visible from afar plus a soft volumetric beam and mystical fog on Ascension!'),
+        L('<b>Correção do Atualizador Android:</b> o app agora lê diretamente a versão nativa instalada no APK, eliminando o loop de atualização.', '<b>Android Updater Fix:</b> the app now reads the native installed APK version directly, eliminating the update loop.')
+      ]
+    },
+    {
       id: 'v1_19_0_vespera_poison_mkt',
       version: 'v1.19.0',
       date: L('25 Dez 2026', 'Dec 25, 2026'),

@@ -147,7 +147,8 @@
       case 'banish': P.turns = a.turns; break;
       case 'rune': {
         const rn = G.RUNES && G.RUNES[a.id];
-        return '✦ ' + nm(a.p) + ' · ' + (rn ? G.L(rn.name) : a.id) + (a.detail ? ' (' + a.detail + ')' : '');
+        const det = a.detail && G.trRuneDetail ? G.trRuneDetail(a.detail) : (a.detail || '');
+        return '✦ ' + nm(a.p) + ' · ' + (rn ? G.L(rn.name) : a.id) + (det ? ' (' + det + ')' : '');
       }
     }
     return t('log.' + e.k, P);
@@ -484,6 +485,59 @@
       x.beginPath(); x.arc(256, 256, 178, 0, Math.PI * 2); x.stroke();
       this.fieldAuraTex = this.makeTex(c, false);
       return this.fieldAuraTex;
+    }
+    // Textura suave de feixe volumétrico de Ascensão (fade vertical 0 -> pico -> 0 longo, sem bordas rígidas!)
+    getBeamTex() {
+      if (this.beamTex) return this.beamTex;
+      const W = 256, H = 512;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d');
+      x.clearRect(0, 0, W, H);
+      // Gradiente vertical suave: base difusa -> núcleo intenso -> topo evanescente
+      const vg = x.createLinearGradient(0, H, 0, 0);
+      vg.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+      vg.addColorStop(0.08, 'rgba(255,255,255,0.88)');
+      vg.addColorStop(0.24, 'rgba(255,255,255,0.72)');
+      vg.addColorStop(0.52, 'rgba(255,255,255,0.34)');
+      vg.addColorStop(0.78, 'rgba(255,255,255,0.10)');
+      vg.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      x.fillStyle = vg;
+      x.fillRect(0, 0, W, H);
+      // Raios verticais sutis orgânicos
+      x.globalCompositeOperation = 'source-atop';
+      for (let i = 0; i < 14; i++) {
+        const px = (i + 0.5) * (W / 14);
+        const rw = 8 + (i % 3) * 6;
+        const rg = x.createLinearGradient(px - rw, 0, px + rw, 0);
+        rg.addColorStop(0, 'rgba(255,255,255,0)');
+        rg.addColorStop(0.5, i % 2 === 0 ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.32)');
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = rg;
+        x.fillRect(px - rw, 0, rw * 2, H);
+      }
+      x.globalCompositeOperation = 'source-over';
+      this.beamTex = this.makeTex(c, false);
+      this.beamTex.wrapS = THREE.RepeatWrapping;
+      this.beamTex.wrapT = THREE.ClampToEdgeWrapping;
+      return this.beamTex;
+    }
+    // Textura suave de névoa/fog mística para envolver a carta durante a Ascensão
+    getFogTex() {
+      if (this.fogTex) return this.fogTex;
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const x = c.getContext('2d');
+      x.clearRect(0, 0, 256, 256);
+      const puffs = [[128, 128, 108, 0.52], [92, 118, 72, 0.34], [164, 124, 68, 0.32], [126, 152, 64, 0.28], [134, 96, 58, 0.25]];
+      puffs.forEach(([px, py, r, a]) => {
+        const g = x.createRadialGradient(px, py, 4, px, py, r);
+        g.addColorStop(0, `rgba(255,255,255,${a})`);
+        g.addColorStop(0.55, `rgba(255,255,255,${(a * 0.42).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = g;
+        x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+      });
+      this.fogTex = this.makeTex(c, false);
+      return this.fogTex;
     }
     // Textura lisa e precisa de barreira energética hexagonal (Guarda / Égide / Proteção) alinhada à carta
     getHexShieldTex() {
@@ -1012,7 +1066,8 @@
           this.roundRect(ctx, inX + 10, fy, inW - 20, 20, 4); ctx.fill();
           ctx.fillStyle = isFullArt ? '#dfd0b4' : '#4b3a28';
           ctx.font = '700 12px "Alegreya Sans", sans-serif';
-          const wk = G.WEAK && G.WEAK[c.aff] ? G.L(G.AFF[G.WEAK[c.aff]]) + ' +30' : '—';
+          const wkId = G.weakOf ? G.weakOf(c) : (G.WEAK && G.WEAK[c.aff]);
+          const wk = wkId ? G.L(G.AFF[wkId]) + ' +30' : '—';
           const rs = c.res && G.AFF[c.res] ? G.L(G.AFF[c.res]) + ' −20' : '—';
           ctx.fillText(t('weak').toUpperCase() + ' ' + wk, inX + 16, fy + 11);
           ctx.textAlign = 'center'; ctx.fillText(t('resist').toUpperCase() + ' ' + rs, W / 2, fy + 11);
@@ -1191,6 +1246,10 @@
       this.mesh.add(this.statusGroup);
       this.statusSig = '';
       this.statusParts = [];
+      // Etiqueta flutuante 3D legível de longe (Weak / Expose / Guarda / Condições múltiplas)
+      this.badgeSprite = null;
+      this.badgeTex = null;
+      this.badgeSig = '';
       // Camada 2D translúcida de respingos sutis sobre a carta em golpes fortes
       this.cardBloodMesh = null;
 
@@ -1437,6 +1496,76 @@
       });
       this.statusParts = [];
       this.statusSig = '';
+    }
+    setStatusBadges(badges) {
+      const list = (badges || []).slice(0, 6);
+      const sig = list.map((b) => (b.ico || '') + b.txt + (b.col || '')).join('|');
+      if (this.badgeSig === sig) return;
+      this.badgeSig = sig;
+      if (this.badgeSprite) {
+        this.mesh.remove(this.badgeSprite);
+        this.badgeSprite.material.dispose();
+        this.badgeSprite = null;
+      }
+      if (this.badgeTex) { this.badgeTex.dispose(); this.badgeTex = null; }
+      if (!list.length) return;
+
+      const W = 768, H = list.length > 3 ? 176 : 96;
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+      ctx.font = '800 34px "Alegreya Sans", sans-serif';
+      ctx.textBaseline = 'middle';
+      const rows = list.length > 3 ? [list.slice(0, 3), list.slice(3, 6)] : [list];
+      const padX = 22, gap = 14, pillH = 66, rowGap = 16;
+      const startY = (H - (rows.length * pillH + (rows.length - 1) * rowGap)) / 2;
+
+      rows.forEach((row, rIdx) => {
+        const items = row.map((b) => {
+          const label = ((b.ico ? b.ico + ' ' : '') + b.txt).trim();
+          const w = Math.min(242, Math.max(118, ctx.measureText(label).width + padX * 2));
+          return { b, label, w };
+        });
+        const totalW = items.reduce((s, it) => s + it.w, 0) + gap * (items.length - 1);
+        let x = (W - totalW) / 2;
+        const y = startY + rIdx * (pillH + rowGap);
+        items.forEach(({ b, label, w }) => {
+          ctx.save();
+          ctx.fillStyle = b.bg || 'rgba(18,12,28,0.95)';
+          const r = pillH / 2;
+          ctx.beginPath();
+          ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+          ctx.quadraticCurveTo(x + w, y + pillH, x + w - r, y + pillH);
+          ctx.lineTo(x + r, y + pillH);
+          ctx.quadraticCurveTo(x, y + pillH, x, y + r);
+          ctx.quadraticCurveTo(x, y, x + r, y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = b.col || '#ffd978';
+          ctx.lineWidth = 5;
+          ctx.stroke();
+          ctx.fillStyle = b.col || '#fff5dc';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, x + w / 2, y + pillH / 2 + 1, w - 24);
+          ctx.restore();
+          x += w + gap;
+        });
+      });
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false });
+      const sp = new THREE.Sprite(mat);
+      const sw = this.isActive ? 3.25 : 2.75;
+      const sh = sw * (H / W);
+      sp.scale.set(sw, sh, 1);
+      sp.position.set(0, this.isActive ? 1.15 : 0.92, -(this.isActive ? AH : CH) * 0.42);
+      sp.renderOrder = 35;
+      this.mesh.add(sp);
+      this.badgeSprite = sp;
+      this.badgeTex = tex;
     }
     updateStatuses(now) {
       const tt = now * 0.001;
@@ -2235,29 +2364,97 @@
         }
       });
     }
-    // Coluna de luz 3D (Ascensão / Invocação de Deus)
+    // Coluna volumétrica suave de luz 3D + névoa mística (Ascensão / Invocação de Deus)
     pillar(pos, color, dur) {
-      const geo = new THREE.CylinderGeometry(1.35, 1.55, 14, 24, 1, true);
-      const mat = new THREE.MeshBasicMaterial({
-        color: hexToInt(color), transparent: true, opacity: 0.7, side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending, depthWrite: false
+      const D = dur || 1050;
+      const tex = this.texFac.getBeamTex();
+      const fogTex = this.texFac.getFogTex();
+      const gTex = this.texFac.getGlowTex();
+      const colInt = hexToInt(color);
+      const group = new THREE.Group();
+      group.position.set(pos.x, 0.04, pos.z);
+
+      // Feixe externo largo e sedoso (sem bordas rígidas)
+      const gOuter = new THREE.CylinderGeometry(1.75, 2.25, 11.5, 32, 1, true);
+      const mOuter = new THREE.MeshBasicMaterial({
+        map: tex, color: colInt, transparent: true, opacity: 0, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
       });
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(pos.x, 7, pos.z);
-      this.scene.add(m);
-      this.flashLight(pos, color, 6.0, 12, dur);
-      this.ring(pos, color, 1.0, 5.8, dur);
+      const outer = new THREE.Mesh(gOuter, mOuter);
+      outer.position.y = 5.4;
+      group.add(outer);
+
+      // Núcleo interno fino e luminoso
+      const gInner = new THREE.CylinderGeometry(0.65, 1.05, 10.5, 24, 1, true);
+      const mInner = new THREE.MeshBasicMaterial({
+        map: tex, color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      const inner = new THREE.Mesh(gInner, mInner);
+      inner.position.y = 4.9;
+      group.add(inner);
+
+      // Névoa mística (fog) abraçando a carta e se dissipando suavemente para cima/fora
+      const fogs = [];
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2;
+        const rad = 0.55 + (i % 3) * 0.42;
+        const fMat = new THREE.SpriteMaterial({
+          map: fogTex, color: i % 3 === 0 ? 0xffffff : colInt, transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        });
+        const sp = new THREE.Sprite(fMat);
+        sp.position.set(Math.cos(ang) * rad, 0.22 + (i % 3) * 0.14, Math.sin(ang) * rad);
+        sp.scale.set(1.8, 1.4, 1);
+        group.add(sp);
+        fogs.push({ sp, mat: fMat, ang, rad, spd: 0.45 + (i % 3) * 0.22, lift: 1.0 + (i % 4) * 0.45, s0: 1.45 + (i % 3) * 0.4 });
+      }
+
+      // Base brilhante difusa sobre a carta
+      const baseMat = new THREE.SpriteMaterial({
+        map: gTex, color: colInt, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      const baseSp = new THREE.Sprite(baseMat);
+      baseSp.position.y = 0.35;
+      baseSp.scale.set(4.2, 4.2, 1);
+      group.add(baseSp);
+
+      this.scene.add(group);
+      this.flashLight(pos, color, 6.2, 12, D);
+      this.ring(pos, color, 0.9, 5.4, D);
       const t0 = performance.now();
       this.add({
         update: (now) => {
-          const k = clamp((now - t0) / (dur || 850), 0, 1);
-          const sc = Math.sin(k * Math.PI);
-          m.scale.set(0.35 + sc * 0.85, 1, 0.35 + sc * 0.85);
-          m.rotation.y += 0.08;
-          mat.opacity = sc * 0.58;
+          const k = clamp((now - t0) / D, 0, 1);
+          // Curva suave: fade-in rápido (0..0.22), sustentação macia, fade-out longo e sedoso
+          const fade = k < 0.22 ? Math.sin((k / 0.22) * Math.PI * 0.5) : Math.pow(1 - (k - 0.22) / 0.78, 1.65);
+          const scXZ = 0.55 + fade * 0.58;
+          outer.scale.set(scXZ * 1.08, 1, scXZ * 1.08);
+          inner.scale.set(0.4 + fade * 0.72, 1, 0.4 + fade * 0.72);
+          outer.rotation.y += 0.018;
+          inner.rotation.y -= 0.028;
+          mOuter.opacity = fade * 0.52;
+          mInner.opacity = fade * 0.36;
+          baseMat.opacity = fade * 0.55;
+          baseSp.scale.setScalar(3.4 + k * 2.2);
+          fogs.forEach((f) => {
+            const drift = k * 1.15 * f.spd;
+            const rr = f.rad + drift * 0.95;
+            f.sp.position.set(Math.cos(f.ang + k * 0.5) * rr, 0.2 + k * f.lift, Math.sin(f.ang + k * 0.5) * rr);
+            const sc = f.s0 + k * 1.9;
+            f.sp.scale.set(sc, sc * 0.78, 1);
+            f.mat.opacity = Math.sin(clamp(k * 1.08, 0, 1) * Math.PI) * 0.42;
+          });
           return k < 1;
         },
-        dispose: () => { this.scene.remove(m); geo.dispose(); mat.dispose(); }
+        dispose: () => {
+          this.scene.remove(group);
+          gOuter.dispose(); mOuter.dispose();
+          gInner.dispose(); mInner.dispose();
+          baseMat.dispose();
+          fogs.forEach((f) => f.mat.dispose());
+        }
       });
     }
     // MOEDA METÁLICA 3D BRILHANTE (Sol / Lua grande, clara, com glow 3D, arremessada no centro da arena e tocando o chão!)
@@ -3300,11 +3497,36 @@
       if (c.kind !== 'creature') return null;
       const maxHp = g.maxHP(uid);
       const leftHp = Math.max(0, maxHp - (I.dmg || 0));
-      const badges = Object.keys(I.conds || {}).filter((k) => I.conds[k]).map((k) => ({ txt: t('cs.' + k), col: CC[k] }));
+      const condMeta = {
+        poison: { ico: '☠', col: '#6bff5e', bg: 'rgba(12,42,18,0.95)' },
+        burn: { ico: '🔥', col: '#ff8a47', bg: 'rgba(54,22,10,0.95)' },
+        trance: { ico: '🌀', col: '#d89eff', bg: 'rgba(38,18,58,0.95)' },
+        stun: { ico: '⚡', col: '#ffe266', bg: 'rgba(54,44,10,0.95)' },
+        madness: { ico: '👁', col: '#ff70b8', bg: 'rgba(54,14,38,0.95)' }
+      };
+      const badges = Object.keys(I.conds || {}).filter((k) => I.conds[k]).map((k) => {
+        const cm = condMeta[k] || { ico: '✦', col: CC[k] || '#ffd978', bg: 'rgba(18,12,28,0.95)' };
+        return { ico: cm.ico, txt: G.L(G.COND[k]), col: cm.col, bg: cm.bg };
+      });
       const isOh = !!(c.ab && c.ab.k === 'overheat');
+      const effMeta = {
+        noRetreat: { k: 'es.seal', ico: '🔒', col: '#ff7890', bg: 'rgba(54,16,28,0.95)' },
+        noAtk: { k: 'es.tired', ico: '💤', col: '#cbd5e1', bg: 'rgba(26,30,44,0.95)' },
+        guard: { k: 'es.guard', ico: '🛡', col: '#6ce8ff', bg: 'rgba(12,42,56,0.95)', val: '-' },
+        atk: { k: 'es.atk', ico: '⚔', col: '#ffd978', bg: 'rgba(52,36,12,0.95)', val: '+' },
+        force: { k: 'es.force', ico: '⚔', col: '#ffcf5c', bg: 'rgba(54,34,10,0.95)' },
+        aegis: { k: 'es.aegis', ico: '🛡', col: '#a8f0ff', bg: 'rgba(16,42,56,0.95)' },
+        ward: { k: 'es.ward', ico: '✦', col: '#b8f0ff', bg: 'rgba(16,42,56,0.95)' },
+        feeble: { k: 'es.feeble', ico: '↓', col: '#9ec5ff', bg: 'rgba(20,34,68,0.95)', val: '-' },
+        expose: { k: 'es.expose', ico: '🎯', col: '#ff8da6', bg: 'rgba(58,18,36,0.95)', val: '+' }
+      };
+      const seenEff = new Set();
       (I.effs || []).forEach((e) => {
-        const k = { noRetreat: 'es.seal', noAtk: 'es.tired', guard: 'es.guard', atk: 'es.atk', force: 'es.force', aegis: 'es.aegis', ward: 'es.ward', feeble: 'es.feeble', expose: 'es.expose' }[e.k];
-        if (k) badges.push({ txt: t(k), col: '#ffd978' });
+        const em = effMeta[e.k];
+        if (!em || seenEff.has(e.k)) return;
+        seenEff.add(e.k);
+        const suf = em.val && e.v ? ' ' + em.val + e.v : '';
+        badges.push({ ico: em.ico, txt: t(em.k) + suf, col: em.col, bg: em.bg });
       });
       return {
         maxHp, leftHp,
@@ -3392,9 +3614,11 @@
           c3.setSize(true); c3.zone = 'board'; c3.owner = p; c3.faceDown = false;
           c3.isPlayable = can && p === g.cur;
           c3.isPick = !!(pk && pk.has(u));
-          c3.setTexture(this.texFac.getLiveCardTex(u, I.id, this.liveInfo(u)));
+          const li = this.liveInfo(u);
+          c3.setTexture(this.texFac.getLiveCardTex(u, I.id, li));
           c3.setRelic(I.relic || null, I.relic && g.inst[I.relic] ? g.inst[I.relic].id : null);
           c3.setStatuses(statusKeysOf(u));
+          c3.setStatusBadges(li && li.badges);
           const ap = SLOTS.active(sl);
           c3.flyTo(new THREE.Vector3(ap.x, ap.y, ap.z), new THREE.Euler(0, 0, 0, 'YXZ'), new THREE.Vector3(1, 1, 1), this.dur(360));
         }
@@ -3407,9 +3631,11 @@
           c3.setSize(false); c3.zone = 'board'; c3.owner = p; c3.faceDown = false;
           c3.isPlayable = false;
           c3.isPick = !!(pk && pk.has(u));
-          c3.setTexture(this.texFac.getLiveCardTex(u, I.id, this.liveInfo(u)));
+          const li = this.liveInfo(u);
+          c3.setTexture(this.texFac.getLiveCardTex(u, I.id, li));
           c3.setRelic(I.relic || null, I.relic && g.inst[I.relic] ? g.inst[I.relic].id : null);
           c3.setStatuses(statusKeysOf(u));
+          c3.setStatusBadges(li && li.badges);
           const bp = SLOTS.bench(sl, idx);
           c3.flyTo(new THREE.Vector3(bp.x, bp.y, bp.z), new THREE.Euler(0, 0, 0, 'YXZ'), new THREE.Vector3(1, 1, 1), this.dur(360));
         });
@@ -3581,11 +3807,11 @@
           sb ? el('b.sh-score', `${sb.score[0]} × ${sb.score[1]}`) : null));
       } else G.fill(this.z.specSlot);
       tools.push(el('button.btn.small.ghost', {
-        title: 'Alternar inclinação da câmera',
+        title: t('d.camToggleTitle'),
         onclick: () => { this.camPreset = this.camPreset ? 0 : 1; G.click(); this.renderHUD(); }
-      }, this.camPreset ? '🎥 Câmera Alta' : '🎥 Câmera Mesa'));
+      }, this.camPreset ? t('d.camHigh') : t('d.camTable')));
       tools.push(el('button.btn.small.ghost.d3d-zoombtn', {
-        title: 'Use o scroll do mouse para ajustar o zoom (clique para resetar)',
+        title: t('d.zoomTitle'),
         onclick: () => { this.camZoomTarget = 0; G.click(); this.updateZoomBtn(); }
       }, '🔍 100%'));
       if (this.mp) tools.push(el('button.btn.icon.ghost', { 'aria-label': t('mp.emotes'), title: t('mp.emotes'), onclick: () => this.openEmotes() }, '💬'));
@@ -4645,7 +4871,8 @@
           const rc = G.RUNE_COLOR || '#c084fc';
           const u = d.u != null ? d.u : (g.P[d.p] && g.P[d.p].active);
           const pos = u != null ? this.worldPosOf(u) : new THREE.Vector3(0, 0.2, d.p === this.viewP ? 2.6 : -2.6);
-          const label = '✦ ' + (d.name ? G.L(d.name) : 'Runa') + (d.detail ? ' · ' + d.detail : '');
+          const det = d.detail && G.trRuneDetail ? G.trRuneDetail(d.detail) : (d.detail || '');
+          const label = '✦ ' + (d.name ? G.L(d.name) : t('d.runeFallback')) + (det ? ' · ' + det : '');
           // Mandala violeta rúnica girando no chão + luz violeta refletida no cenário + banner claro no topo
           this.fx3.sigil(pos, 'rune', rc, 1.0, 5.2, 860, 1.8);
           this.fx3.burst(pos, { n: 32, colors: [rc, '#e879f9', '#f5d0fe', '#ffffff'], spd: 2.8, up: 4.6, grav: -1.1, dur: 760 });
