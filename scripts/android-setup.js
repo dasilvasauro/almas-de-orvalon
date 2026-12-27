@@ -42,6 +42,24 @@ public class AppUpdaterPlugin extends Plugin {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     @PluginMethod
+    public void getAppVersion(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            android.content.pm.PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            JSObject res = new JSObject();
+            res.put("version", info.versionName != null ? info.versionName : "0.0.0");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                res.put("code", info.getLongVersionCode());
+            } else {
+                res.put("code", info.versionCode);
+            }
+            call.resolve(res);
+        } catch (Exception e) {
+            call.reject("Could not read app version: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
     public void downloadAndInstall(PluginCall call) {
         final String downloadUrl = call.getString("url");
         if (downloadUrl == null || downloadUrl.isEmpty()) {
@@ -172,6 +190,12 @@ if (fs.existsSync(ksSrc) && fs.existsSync('android/app')) {
 if (fs.existsSync(gr)) {
   const v = require('../package.json').version;
   const [a, b, c] = v.split('.').map(Number);
+  const upPath = 'www/js/core/updater.js';
+  if (fs.existsSync(upPath)) {
+    let up = fs.readFileSync(upPath, 'utf8');
+    const nextUp = up.replace(/G\.VERSION\s*=\s*'[^']*';/, "G.VERSION = '" + v + "';");
+    if (nextUp !== up) fs.writeFileSync(upPath, nextUp);
+  }
   let g = fs.readFileSync(gr, 'utf8');
   g = g.replace(/versionCode\s+\d+/, 'versionCode ' + (a * 10000 + b * 100 + c)).replace(/versionName\s+"[^"]*"/, 'versionName "' + v + '"');
   // Garante que o AGP 8+ SEMPRE assine assembleDebug com a chave fixa do repositório (evita erro de compatibilidade ao atualizar in-app)

@@ -1,7 +1,7 @@
 /* Almas de Orvalon — atualizador in-game (Android APK, Linux AppImage/DEB e PWA) */
 (function (root) {
   const G = root.G;
-  G.VERSION = '1.18.0';
+  G.VERSION = '1.20.0';
   G.REPO = 'dasilvasauro/almas-de-orvalon';
   G.UPDATE_CHANNEL = 'mobile';
 
@@ -39,6 +39,12 @@
     async currentVersion() {
       if (typeof window !== 'undefined' && window.orvalonDesktop && window.orvalonDesktop.getEnv) {
         try { const env = await window.orvalonDesktop.getEnv(); if (env && env.version) return env.version; } catch (e) { }
+      }
+      if (typeof window !== 'undefined' && U.platform() === 'android') {
+        const plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppUpdater;
+        if (plug && plug.getAppVersion) {
+          try { const res = await plug.getAppVersion(); if (res && res.version) return String(res.version); } catch (e) { }
+        }
       }
       return G.VERSION;
     },

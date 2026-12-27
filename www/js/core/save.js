@@ -39,7 +39,7 @@
   const coll = () => P.collectible().map((id) => G.CARDS[id]);
   const F = {
     any: () => true, creature: (c) => c.kind === 'creature', relic: (c) => c.kind === 'relic', effect: (c) => c.kind === 'effect', trap: (c) => c.kind === 'trap',
-    decree: (c) => ['action', 'god', 'marker', 'trap'].includes(c.kind), actionish: (c) => ['action', 'effect', 'god', 'marker', 'trap'].includes(c.kind),
+    decree: (c) => ['action', 'god', 'marker', 'trap', 'unique'].includes(c.kind), actionish: (c) => ['action', 'effect', 'god', 'marker', 'trap', 'unique'].includes(c.kind),
     aff: (a) => (c) => c.aff === a || (c.kind === 'effect' && c.fx.some((f) => f.aff === a)), region: (r) => (c) => c.region === r,
     tag: (tg) => (c) => c.kind === 'creature' && (c.tags || []).includes(tg), theme: (th) => (c) => c.theme === th, variant: (c) => !!c.variantOf, base: (c) => c.kind === 'creature' && !c.variantOf,
     neuCreature: (c) => c.kind === 'creature' && c.aff === 'neu',
@@ -100,7 +100,55 @@
     });
     P.d.stats.boosters++; P.save(); return items;
   };
-  P.packPrice = (pack, n) => Math.round(pack.price * n * (n >= 5 ? 0.9 : 1));
+  // ---------- Calendário Sazonal de Promoções (oculto do usuário) ----------
+  P.PROMO_CALENDAR = [
+    { id: 'inverno_luz', name: L('Solstício da Luz', 'Solstice of Light'), start: [12, 20], end: [1, 5], packs: ['natal', 'aureo', 'basic', 'relicario'], discount: 0.30 },
+    { id: 'ano_cinzas', name: L('Chamas do Novo Ciclo', 'Flames of the New Cycle'), start: [1, 6], end: [1, 19], packs: ['aff_ign', 'hoste', 'aprendiz'], discount: 0.25 },
+    { id: 'sands_jan', name: L('Caravana de Sahrim', 'Caravan of Sahrim'), start: [1, 20], end: [2, 5], packs: ['reg_sahr', 'arsenal', 'fr_rel'], discount: 0.25 },
+    { id: 'valc_fev', name: L('Festival de Valcoroa', 'Valcrown Festival'), start: [2, 6], end: [2, 22], packs: ['reg_valc', 'aff_neu', 'bau'], discount: 0.25 },
+    { id: 'lua_sangue', name: L('Lua Sangrenta', 'Blood Moon Sale'), start: [2, 23], end: [3, 12], packs: ['th_blood', 'aff_occ', 'fr_var'], discount: 0.30 },
+    { id: 'despertar_primal', name: L('Despertar Primal', 'Primal Awakening'), start: [3, 13], end: [3, 31], packs: ['aff_pri', 'tag_matilha', 'tag_arqueira'], discount: 0.25 },
+    { id: 'solen_abr', name: L('Procissão de Solênia', 'Solenne Procession'), start: [4, 1], end: [4, 18], packs: ['aff_sac', 'decretos', 'aureo'], discount: 0.25 },
+    { id: 'sombras_abr', name: L('Véu das Sombras', 'Veil of Shadows'), start: [4, 19], end: [5, 6], packs: ['traps', 'grimorio', 'fr_acao'], discount: 0.25 },
+    { id: 'tempestade_mai', name: L('Tempestade de Vórtica', 'Vortica Storm'), start: [5, 7], end: [5, 24], packs: ['aff_ene', 'fr_raro', 'basic'], discount: 0.25 },
+    { id: 'ancestral_jun', name: L('Ecos Ancestrais', 'Ancestral Echoes'), start: [5, 25], end: [6, 14], packs: ['th_ancestral', 'reflexos', 'fr_cri'], discount: 0.30 },
+    { id: 'coliseu_jun', name: L('Grande Torneio', 'Grand Tournament'), start: [6, 15], end: [7, 5], packs: ['bau', 'aureo', 'hoste'], discount: 0.25 },
+    { id: 'forja_jul', name: L('Semana da Forja', 'Forge Week'), start: [7, 6], end: [7, 25], packs: ['fr_cri', 'fr_acao', 'fr_rel', 'fr_var'], discount: 0.35 },
+    { id: 'espectral_ago', name: L('Noite Espectral', 'Spectral Night'), start: [7, 26], end: [8, 15], packs: ['th_spectral', 'tag_coro', 'aff_occ'], discount: 0.25 },
+    { id: 'arsenal_ago', name: L('Armas do Império', 'Empire Armory'), start: [8, 16], end: [9, 5], packs: ['arsenal', 'decretos', 'aff_ign'], discount: 0.25 },
+    { id: 'equinocio_set', name: L('Equinócio de Orvalon', 'Equinox of Orvalon'), start: [9, 6], end: [9, 25], packs: ['basic', 'aff_sac', 'aff_pri'], discount: 0.25 },
+    { id: 'eclipse_out', name: L('Eclipse de Umbravel', 'Eclipse of Umbravel'), start: [9, 26], end: [10, 15], packs: ['th_eclipse', 'reflexos', 'fr_raro'], discount: 0.30 },
+    { id: 'noite_armadilhas', name: L('Noite das Armadilhas', 'Night of Traps'), start: [10, 16], end: [11, 2], packs: ['traps', 'grimorio', 'aff_occ'], discount: 0.30 },
+    { id: 'finados_nov', name: L('Colheita das Almas', 'Soul Harvest'), start: [11, 3], end: [11, 22], packs: ['relicario', 'aureo', 'tag_coro'], discount: 0.25 },
+    { id: 'penumbra_nov', name: L('Feira de Valcoroa', 'Valcrown Fair'), start: [11, 23], end: [12, 10], packs: ['aprendiz', 'basic', 'bau', 'arsenal', 'hoste'], discount: 0.35 },
+    { id: 'advento_dez', name: L('Vigília de Inverno', 'Winter Vigil'), start: [12, 11], end: [12, 19], packs: ['natal', 'aff_neu', 'aff_ene'], discount: 0.25 }
+  ];
+  P.activePromos = function (date) {
+    const dt = date instanceof Date ? date : new Date();
+    const md = (dt.getMonth() + 1) * 100 + dt.getDate();
+    return (P.PROMO_CALENDAR || []).filter((pr) => {
+      const s = pr.start[0] * 100 + pr.start[1];
+      const e = pr.end[0] * 100 + pr.end[1];
+      return s <= e ? (md >= s && md <= e) : (md >= s || md <= e);
+    });
+  };
+  P.packPromo = function (packOrId, date) {
+    const id = typeof packOrId === 'string' ? packOrId : (packOrId && packOrId.id);
+    if (!id) return null;
+    const active = P.activePromos(date);
+    let best = null;
+    for (const pr of active) {
+      if (pr.packs.includes('*') || pr.packs.includes(id)) {
+        if (!best || pr.discount > best.discount) best = pr;
+      }
+    }
+    return best ? { discount: best.discount, pct: Math.round(best.discount * 100), promo: best } : null;
+  };
+  P.packUnitPrice = (pack, date) => {
+    const pr = P.packPromo(pack, date);
+    return pr ? Math.max(10, Math.round(pack.price * (1 - pr.discount))) : pack.price;
+  };
+  P.packPrice = (pack, n, date) => Math.round(P.packUnitPrice(pack, date) * n * (n >= 5 ? 0.9 : 1));
   P.buyPack = (id, n) => { const pack = P.packById(id); n = n || 1; if (!pack) return false; const cost = P.packPrice(pack, n); if (P.d.level < pack.lvl || P.d.shards < cost) return false; P.d.shards -= cost; P.addPack(id, n); P.save(); return true; };
   P.addPack = (id, n) => { P.d.packs[id] = (P.d.packs[id] || 0) + (n || 1); };
   P.totalPacks = () => G.sum(Object.values(P.d.packs || {}));

@@ -34,7 +34,8 @@
   };
   G.KIND = {
     creature: L('Criatura', 'Creature'), effect: L('Efeito', 'Effect'), relic: L('Relíquia', 'Relic'), god: L('Deus', 'God'),
-    marker: L('Marcador', 'Marker'), charge: L('Carga', 'Charge'), action: L('Ação', 'Action'), trap: L('Armadilha', 'Trap')
+    marker: L('Marcador', 'Marker'), charge: L('Carga', 'Charge'), action: L('Ação', 'Action'), trap: L('Armadilha', 'Trap'),
+    unique: L('Habilidade Única', 'Unique Ability')
   };
 
   // ---------- Lore ----------
@@ -742,6 +743,12 @@
   // Gatilho: quando o oponente tentar envenenar o seu Ativo (onPoison)
   tr('t1_16', 'R', 'Espelho Peçonhento', 'Venomous Mirror', 'onPoison', { reverse: true });
 
+  // ======================= HABILIDADES ÚNICAS (D6) =======================
+  const uq = (id, rar, uqKey, pt, en, flavPt, flavEn) => add({ id, kind: 'unique', art: id, rarity: rar, uq: uqKey, name: L(pt, en), flavor: L(flavPt, flavEn) });
+  uq('u_01', 'L', 'heal', 'Cura', 'Heal', 'A luz das antigas catedrais fecha até as feridas da alma.', 'The light of ancient cathedrals mends even wounds of the soul.');
+  uq('u_02', 'L', 'smite', 'Julgamento Celeste', 'Celestial Judgment', 'Quando o céu sentencia, nenhum escudo em Orvalon resiste.', 'When the heavens pass sentence, no shield in Orvalon endures.');
+  uq('u_03', 'L', 'banish', 'Banimento', 'Banishment', 'Arrancado do tempo e do campo, suspenso no vazio entre mundos.', 'Torn from time and battlefield, suspended in the void between worlds.');
+
   // ======================= GERADOR DE TEXTO =======================
   const aN = (aff, lang, pl) => { const a = G.AFF[aff]; return lang === 'en' ? a.en : (pl ? a.ptPl : a.pt); };
   const cN = (c, lang) => G.COND[c][lang];
@@ -1021,6 +1028,19 @@
     return (TRAP_TRIG[card.trig] ? TRAP_TRIG[card.trig](f, lang) : '') + out.join(' ');
   };
 
+  const UQT = {
+    heal: (l) => l === 'en'
+      ? 'Roll 1 D6. Heal up to 60 damage (10 × die roll) from 1 of your creatures in play.'
+      : 'Role 1 D6. Cure até 60 de dano (10 × resultado do dado) de 1 de suas criaturas em jogo.',
+    smite: (l) => l === 'en'
+      ? 'Roll 1 D6. A bolt from the sky deals damage to the opponent’s Active equal to your Active’s highest base attack damage + (10 × die roll, up to +60).'
+      : 'Role 1 D6. Um raio do céu causa ao Ativo do oponente dano igual ao maior dano base do seu Ativo + (10 × resultado do dado, até +60).',
+    banish: (l) => l === 'en'
+      ? 'Roll 1 D6. Banish 1 opponent creature (Active or Reserve) for turns equal to the die roll (1–6). If Active, they promote 1 from Reserve.'
+      : 'Role 1 D6. Bane 1 criatura do oponente (Ativo ou Reserva) por turnos igual ao resultado do dado (1–6). Se banir o Ativo, o oponente promove 1 da Reserva.'
+  };
+  G.uniqueText = (card, lang) => (UQT[card.uq] ? UQT[card.uq](lang) : '') + (lang === 'en' ? ' (Max 1 Unique Ability in your deck.)' : ' (Máx. 1 Habilidade Única no deck.)');
+
   G.cardText = function (c, lang) {
     switch (c.kind) {
       case 'effect': return G.effectText(c, lang);
@@ -1030,6 +1050,7 @@
       case 'marker': return G.markerText(c, lang);
       case 'charge': return G.chargeText(c, lang);
       case 'trap': return G.trapText(c, lang);
+      case 'unique': return G.uniqueText(c, lang);
       default: return '';
     }
   };
@@ -1037,6 +1058,7 @@
   // Limites de cópia por carta no deck
   G.copyLimit = function (c) {
     if (c.kind === 'charge') return 99;
+    if (c.kind === 'unique') return 1;
     if (c.legend) return 2;
     if (c.kind === 'god') return 2;
     return 3;

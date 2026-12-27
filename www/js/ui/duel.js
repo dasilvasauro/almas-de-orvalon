@@ -68,6 +68,9 @@
       case 'win': return a.p == null ? t('log.draw') : t('log.win', { name: nm(a.p) });
       case 'lose': P.r = t('reason.' + a.reason); break;
       case 'overheatTick': P.h = a.h; P.max = a.max; break;
+      case 'dice': P.v = a.v; break;
+      case 'smiteHit': P.v = a.v; P.roll = a.roll; break;
+      case 'banish': P.turns = a.turns; break;
       case 'rune': {
         const rn = G.RUNES && G.RUNES[a.id];
         return '✦ ' + nm(a.p) + ' · ' + (rn ? G.L(rn.name) : a.id) + (a.detail ? ' (' + a.detail + ')' : '');
@@ -792,7 +795,21 @@
       const godCard = pl.god ? (() => { const c = G.ui.card(g.inst[pl.god].id, { mini: true, noW: true }); c.dataset.u = pl.god; return c; })() : t('d.dominion');
       const godAff = pl.god ? G.AFF[g.c(pl.god).aff] : null;
       const dom = el('div.dom.pdom' + (pl.god ? '.hasgod' : ''), { dataset: { god: p }, style: godAff ? { '--gc': godAff.color, '--gg': godAff.glow } : null }, godCard);
-      G.fill(z, conts, pl.active ? this.token(pl.active, true) : el('div.aslot', el('small.muted', t('d.active'))), el('div.side.godside', dom));
+      const banList = pl.banished || [];
+      const banBadge = banList.length
+        ? el('button.ban-pill', {
+            type: 'button',
+            title: t('d.banished'),
+            onclick: () => {
+              const items = banList.map((b) => el('div.ban-item',
+                { onclick: () => G.ui.zoom(g.inst[b.u].id) },
+                el('div.thumb', { style: { backgroundImage: `url(${G.artUrl(g.c(b.u).art)})` } }),
+                el('div.grow', el('b', G.cardName(g.inst[b.u].id)), el('div', el('small.muted', t('d.banReturns', { n: Math.max(1, b.returnTurn - g.turn) }))))));
+              G.ui.modal(el('div.list', items), { title: t('d.banished') + ' — ' + pl.name, narrow: true });
+            }
+          }, '◈ ' + banList.length)
+        : null;
+      G.fill(z, conts, pl.active ? this.token(pl.active, true) : el('div.aslot', el('small.muted', t('d.active'))), el('div.side.godside', dom, banBadge));
     }
     renderMid() {
       const g = this.g; const z = this.z;
@@ -901,6 +918,7 @@
         case 'action': return pl.flags.action ? t('why.actionUsed') : (p === g.first && g.turn === 1) ? t('why.firstAction') : t('why.noEffect');
         case 'god': return pl.flags.god ? t('why.godUsed') : t('why.sameGod');
         case 'trap': return pl.trap ? t('why.trapFull') : t('why.trapUsed');
+        case 'unique': return pl.flags.unique ? t('why.uniqueUsed') : (p === g.first && g.turn === 1 && c.uq !== 'heal') ? t('why.firstUnique') : t('why.noEffect');
         case 'effect': return c.mode === 'cont' && pl.conts.length >= G.CFG.CONT_SLOTS ? t('why.contFull') : t('why.noEffect');
         case 'marker': return t('why.marker');
       }
@@ -916,6 +934,7 @@
           case 'bench': lb = t('act.bench'); break; case 'ascend': lb = t('act.ascend', { n: G.cardName(g.inst[a.target].id) }); break;
           case 'attach': lb = t('act.attach', { n: G.cardName(g.inst[a.target].id), p: pos(a.target) }); break; case 'relic': lb = t('act.relic', { n: G.cardName(g.inst[a.target].id), p: pos(a.target) }); break;
           case 'trap': lb = t('act.trap'); break;
+          case 'unique': lb = t('act.unique'); break;
           default: lb = t('act.play');
         }
         box.appendChild(el('button.btn.primary', { onclick: () => { sh.close(); this.doAct(a); } }, lb));
@@ -923,6 +942,7 @@
       if (!acts.length && this.humans[g.inst[u].owner] && !this.cfg.spectate) { const w2 = this.whyNot(u); if (w2) box.appendChild(el('div.why', w2)); }
       if (acts.some((a) => a.target || a.type === 'bench')) box.appendChild(el('button.btn', { onclick: () => { sh.close(); this.enterTarget(u); } }, t('d.pickOnBoard')));
       if (acts.length) box.appendChild(el('small.muted', t('d.dragHint')));
+      box.appendChild(el('button.btn.small', { onclick: () => G.ui.zoom(id, null, { textMode: true }) }, 'A+ ' + t('zoom.textBtn')));
       box.appendChild(el('button.btn.ghost', { onclick: () => sh.close() }, t('close')));
       sh = G.ui.sheet([G.ui.card(id, { w }), box]);
     }
@@ -955,6 +975,7 @@
         }
         g.abilitySource(u).forEach((s) => { const ok = g.canAbility(p, u, s.src); box.appendChild(el('button.btn' + (ok ? '.gilded' : ''), { disabled: !ok, onclick: () => { sh.close(); this.doAct({ type: 'ability', u, src: s.src }); } }, t('gift') + ': ' + G.L(s.a.name))); });
       }
+      box.appendChild(el('button.btn.small', { onclick: () => G.ui.zoom(I.id, null, { textMode: true }) }, 'A+ ' + t('zoom.textBtn')));
       box.appendChild(el('button.btn.ghost', { onclick: () => sh.close() }, t('close')));
       sh = G.ui.sheet([G.ui.card(I.id, { w, hpBonus: g.maxHP(u) - c.hp }), box]);
     }
@@ -1074,6 +1095,7 @@
         case 'action': txt = t('m.action', { c: n(a.u), d: G.actionText(g.c(a.u), G.lang) }); break;
         case 'god': txt = t('m.god', { c: n(a.u), a: G.L(G.AFF[g.c(a.u).aff]) }); break;
         case 'trap': txt = t('m.trap', { c: n(a.u) }); break;
+        case 'unique': txt = t('m.unique', { c: n(a.u) }); break;
         case 'ability': txt = t('m.ability', { c: n(a.u) }); break;
         case 'retreat': txt = t('m.retreat', { c: n(g.P[p].active), b: n(a.target) }); break;
         case 'attack': {
@@ -1344,6 +1366,60 @@
         case 'shuffle': G.audio.play('shuffle'); return this.wait(160);
         case 'turn': this.render(); this.resetTurnTimer(); G.audio.play('turn'); return this.banner(this.humans[d.p] && d.p === this.handP() && !this.hotseat && !this.cfg.spectate ? t('d.yourTurn') : t('d.turnOf', { n: g.P[d.p].name }), t('d.turnN', { n: g.turn }), 1000);
         case 'coin': return this.coin(d);
+        case 'dice': {
+          const isInter = !!(this.humans[d.p] && d.p === this.handP() && !this.cfg.spectate && !this.hotseat);
+          const cardName = d.id && G.CARDS[d.id] ? G.cardName(d.id) : 'D6';
+          if (G.ui && G.ui.rollDice3D) {
+            await G.ui.rollDice3D({ value: d.v, theme: d.label || 'default', title: cardName, interactive: isInter });
+          } else {
+            await this.banner(cardName, 'D6: ' + d.v, 1100);
+          }
+          return;
+        }
+        case 'smite': {
+          const n = this.tokEl(d.to);
+          if (n) {
+            const pt = this.center(n);
+            const rr = this.rootRect();
+            const bolt = el('div.smite-bolt', { style: { left: (pt[0] - rr.left) + 'px', height: Math.max(200, pt[1] - rr.top + 30) + 'px' } });
+            this.root.appendChild(bolt);
+            setTimeout(() => bolt.remove(), 750);
+            this.beam(pt[0], pt[1], '#7cd8ff');
+            this.groundPulse(pt[0], pt[1], '#ffd866', 310, 1100, 'impact');
+            G.fx.burst(pt[0], pt[1], { n: 32, color: ['#56c8ff', '#ffe173', '#ffffff'], spd: 6.2, grav: 0.06, size: 2.6, life: 36, streak: true });
+            G.fx.ring(pt[0], pt[1], ['#56c8ff', '#ffe173']);
+            this.floatAt(n, '−' + d.v, 'dmg', 0, pt);
+            this.shake(9);
+            G.audio.play('hit');
+          }
+          this.render();
+          return this.wait(650);
+        }
+        case 'banish': {
+          const n = this.tokEl(d.u);
+          if (n) {
+            const pt = this.center(n);
+            this.mcircleXY(pt[0], pt[1], '#b85eff');
+            this.groundPulse(pt[0], pt[1], '#a64dff', 260, 1000);
+            G.fx.spiral(pt[0], pt[1], ['#b85eff', '#ff6ba8', '#ffffff']);
+            G.audio.play('rare');
+            await this.wait(420);
+          }
+          this.render();
+          if (this.humans[d.p] || this.cfg.spectate) G.ui.toast(t('d.banToast', { n: G.cardName(g.inst[d.u].id), t: d.turns }));
+          return this.wait(420);
+        }
+        case 'banishReturn': {
+          this.render();
+          const n = this.tokEl(d.u);
+          if (n) {
+            const pt = this.center(n);
+            this.mcircleXY(pt[0], pt[1], '#b85eff');
+            G.fx.ring(pt[0], pt[1], ['#b85eff', '#ffd866']);
+            G.audio.play('rare');
+          }
+          return this.wait(420);
+        }
         case 'play': G.audio.play('place'); this.render(); await this.wait(380); { const n = this.tokEl(d.u); if (n) { const [x, y] = this.center(n); G.fx.burst(x, y, { n: 18, color: ['#e8dcc2', '#c9a24e'], spd: 2.2, grav: 0.05, size: 2, life: 30 }); this.groundPulse(x, y, G.AFF[g.c(d.u).aff].color, 180, 750); } } return;
         case 'attach': {
           const chAff = g.c(d.u).aff || 'neu';

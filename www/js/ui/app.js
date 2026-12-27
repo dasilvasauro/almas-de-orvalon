@@ -252,6 +252,7 @@
     if (e.k === 'deckSize') return (e.n || 0) + '/40';
     if (e.k === 'copies') return `${c} (${e.n}/${e.max})`;
     if (e.k === 'markers') return t('deck.markers');
+    if (e.k === 'unique') return t('deck.unique');
     return e.k;
   }
 
@@ -1276,6 +1277,7 @@
       }
       if (cards.length >= 40) { G.ui.toast(t('deck.full')); return; }
       if (c.kind === 'marker' && cards.filter((x) => G.CARDS[x].kind === 'marker').length >= G.CFG.MAX_MARKERS) { G.ui.toast(t('deck.markers')); return; }
+      if (c.kind === 'unique' && cards.filter((x) => G.CARDS[x].kind === 'unique').length >= (G.CFG.MAX_UNIQUE || 1)) { G.ui.toast(t('deck.unique')); G.audio.play('error'); return; }
       cards.push(cid); G.audio.play('card'); refreshDeckOnly(cid);
     };
     const remCard = (cid) => { const i = cards.lastIndexOf(cid); if (i >= 0) { cards.splice(i, 1); G.audio.play('card'); refreshDeckOnly(cid); } };
@@ -1319,7 +1321,7 @@
     };
     const drawDeck = () => {
       const fmtId = activeFmt !== 'free' ? activeFmt : null;
-      const groups = [['creature', G.KIND.creature], ['effect', G.KIND.effect], ['trap', G.KIND.trap], ['relic', G.KIND.relic], ['action', G.KIND.action], ['god', G.KIND.god], ['marker', G.KIND.marker], ['charge', G.KIND.charge]];
+      const groups = [['unique', G.KIND.unique], ['creature', G.KIND.creature], ['effect', G.KIND.effect], ['trap', G.KIND.trap], ['relic', G.KIND.relic], ['action', G.KIND.action], ['god', G.KIND.god], ['marker', G.KIND.marker], ['charge', G.KIND.charge]];
       G.fill(deckList);
       if (fmtId) {
         const errs = G.validateDeck(cards, fmtId).filter((e) => e.k !== 'deckSize');
@@ -1437,7 +1439,7 @@
     }, el('span.muted', label), co[2] || null, el('span.v', co[1]), el('span', '▾'));
     wrap.appendChild(btn); return wrap;
   };
-  const KOPTS = () => ['all', 'creature', 'effect', 'trap', 'relic', 'action', 'god', 'marker', 'charge'].map((k) => [k, k === 'all' ? t('all') : G.L(G.KIND[k])]);
+  const KOPTS = () => ['all', 'creature', 'unique', 'effect', 'trap', 'relic', 'action', 'god', 'marker', 'charge'].map((k) => [k, k === 'all' ? t('all') : G.L(G.KIND[k])]);
   const AOPTS = (neu) => [['all', t('allAff')]].concat(G.AFF_LIST.map((a) => [a, G.L(G.AFF[a]), G.orb(a)]), [['neu', t('neutral'), G.orb('neu')]]);
   const ROPTS = () => [['all', t('all')]].concat('CUREL'.split('').map((r) => [r, G.L(G.RARITY[r]), el('i.rar.' + r)]));
   App.filterBar = (f, st, redraw, o) => el('div.fbar2',
@@ -1479,10 +1481,18 @@
   S.shop = function (tab) {
     tab = tab || App._shopTab || 'all'; App._shopTab = tab; const ready = G.Prog.craftableCount();
     const tabs = el('div.tabs', TABS.map(([k, l]) => el('button.chip' + (tab === k ? '.on' : ''), { onclick: () => App.go('shop', k) }, t(l), k === 'forge' && ready ? el('b.badge', String(ready)) : null)));
+    const promos = G.Prog.activePromos ? G.Prog.activePromos() : [];
+    const promoBanner = (tab !== 'forge' && promos.length)
+      ? el('div.promo-banner',
+          el('span.promo-ic', '✦'),
+          el('div.promo-txt',
+            el('b', t('shop.promoBanner', { n: G.L(promos[0].name), p: Math.round(promos[0].discount * 100) })),
+            el('small', t('shop.promoActive'))))
+      : null;
     let body;
     if (tab === 'forge') body = App.forge();
     else body = el('div.packgrid', G.Prog.PACKS.filter((p) => tab === 'all' || (tab === 'premium' ? ['premium', 'legend'].includes(p.tier) : p.tier === tab)).map((p) => App.packTile(p)));
-    return el('div.scr', top(t('nav.shop')), tabs, el('div.scroll', el('div.section', el('p.muted', tab === 'forge' ? t('forge.intro') : t('shop.intro')), body)));
+    return el('div.scr', top(t('nav.shop')), tabs, el('div.scroll', el('div.section', promoBanner, el('p.muted', tab === 'forge' ? t('forge.intro') : t('shop.intro')), body)));
   };
   App.packVars = (p) => { const pl = G.pal(p.art); return { '--p1': G.shade(pl[0], -0.18), '--p2': G.shade(pl[1], -0.58) }; };
   App.packQtyLabel = (p) => {
@@ -1508,14 +1518,17 @@
     el('div.tear'));
   App.packTile = (p) => {
     const d = P(); const locked = d.level < p.lvl; const own = d.packs[p.id] || 0;
-    return el('button.ptile.t-' + p.tier + (locked ? '.locked' : ''), { onclick: () => App.packDetail(p), style: App.packVars(p) },
+    const pr = G.Prog.packPromo ? G.Prog.packPromo(p) : null;
+    const unit = G.Prog.packUnitPrice ? G.Prog.packUnitPrice(p) : p.price;
+    return el('button.ptile.t-' + p.tier + (locked ? '.locked' : '') + (pr ? '.on-sale' : ''), { onclick: () => App.packDetail(p), style: App.packVars(p) },
       el('div.pt-crimp.top'),
+      pr ? el('div.pt-sale', '−' + pr.pct + '%') : null,
       el('div.pt-pouch',
         el('div.pt-foil'),
         el('div.pt-brand', 'ORVALON'),
         el('div.part', { style: { backgroundImage: `url(${G.artUrl(p.art)})` } }),
         el('div.pt-qty', App.packQtyLabel(p)),
-        el('div.pin', el('small.ptier', t('tier.' + p.tier)), el('h3', G.L(p.name)), el('div.row', el('span.price', G.res('shard', G.fmtN(p.price))), own ? el('span.owned', '×' + own) : null))),
+        el('div.pin', el('small.ptier', t('tier.' + p.tier)), el('h3', G.L(p.name)), el('div.row', el('span.price' + (pr ? '.sale' : ''), pr ? el('del.old-price', G.fmtN(p.price)) : null, G.res('shard', G.fmtN(unit))), own ? el('span.owned', '×' + own) : null))),
       el('div.pt-crimp.bot'),
       locked ? el('div.plock', t('shop.lvl', { l: p.lvl })) : null);
   };
@@ -1529,9 +1542,18 @@
   };
   App.packDetail = (p) => {
     const d = P(); let m; const own = d.packs[p.id] || 0; const locked = d.level < p.lvl;
+    const pr = G.Prog.packPromo ? G.Prog.packPromo(p) : null;
+    const unit = G.Prog.packUnitPrice ? G.Prog.packUnitPrice(p) : p.price;
+    const price5 = G.Prog.packPrice(p, 5);
     const buy = (n) => { if (G.Prog.buyPack(p.id, n)) { G.audio.play('coin'); G.ui.toast(t('shop.bought', { n, p: G.L(p.name) })); m.close(); App.go('shop'); setTimeout(() => App.packDetail(p), 380); } else G.ui.toast(locked ? t('shop.lvl', { l: p.lvl }) : t('shop.noEss')); };
-    const body = el('div.pdetail', App.packEl(p), el('div.col.grow', el('p', G.L(p.desc)), el('h3', t('shop.contents')), el('ul.odds', App.packOdds(p).map((s) => el('li', s))),
-      el('div.row.wrap', el('button.btn.gilded', { disabled: locked || d.shards < p.price, onclick: () => buy(1) }, t('shop.buy1', { n: G.fmtN(p.price) })), el('button.btn', { disabled: locked || d.shards < G.Prog.packPrice(p, 5), onclick: () => buy(5) }, t('shop.buy5', { n: G.fmtN(G.Prog.packPrice(p, 5)) })), el('button.btn.primary', { disabled: !own, onclick: () => { m.close(); setTimeout(() => App.openPack(p.id), 240); } }, t('shop.openN', { n: own }))),
+    const body = el('div.pdetail', App.packEl(p), el('div.col.grow',
+      pr ? el('div.pdetail-promo', '✦ ' + G.L(pr.promo.name) + ' · ' + t('shop.promoTag', { p: pr.pct })) : null,
+      el('p', G.L(p.desc)), el('h3', t('shop.contents')), el('ul.odds', App.packOdds(p).map((s) => el('li', s))),
+      el('div.row.wrap',
+        el('button.btn.gilded', { disabled: locked || d.shards < unit, onclick: () => buy(1) },
+          pr ? el('span', el('del.old-price', G.fmtN(p.price)), ' ', t('shop.buy1', { n: G.fmtN(unit) })) : t('shop.buy1', { n: G.fmtN(unit) })),
+        el('button.btn', { disabled: locked || d.shards < price5, onclick: () => buy(5) }, t('shop.buy5', { n: G.fmtN(price5) })),
+        el('button.btn.primary', { disabled: !own, onclick: () => { m.close(); setTimeout(() => App.openPack(p.id), 240); } }, t('shop.openN', { n: own }))),
       locked ? el('small.muted', t('shop.lvl', { l: p.lvl })) : null));
     m = G.ui.modal(body, { title: G.L(p.name) });
   };
